@@ -109,11 +109,14 @@ module Do
       @view.ledger.items.select { |item| item.kind == :sub_issue }
     end
 
+    def verified_sub_issues
+      @verified_sub_issues ||= sub_issue_items.filter_map { |item| item.sub_issue.number if closes?(item) }
+    end
+
     # A sub-issue with an open sub-issue of its own is a parent held open,
     # as the issue is.
-    def verified_sub_issues
-      verified = sub_issue_items.select { |item| verified?(item) }.map(&:sub_issue)
-      verified.reject { |sub_issue| waiting?(sub_issue) || @view.open_sub_issues?(sub_issue) }.map(&:number)
+    def closes?(item)
+      verified?(item) && !waiting?(item.sub_issue) && !@view.open_sub_issues?(item.sub_issue)
     end
 
     def sub_issues_held
