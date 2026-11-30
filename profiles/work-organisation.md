@@ -23,12 +23,12 @@ A plain HLR knows *what* it wants and leaves *how* open. It captures:
 
 Label `project:hlr`; title prefix `[HLR] ` (e.g. `[HLR] Implement incremental analysis capability`).
 
-**A discovery HLR** doesn't yet know *what*. That is worked out with whoever decides (the repository's owner unless the issue names someone else) before any build, and the answers are theirs. Label it `discovery` too, creating the label in a repository on first use; a plain HLR stays unmarked.
+**A discovery HLR** doesn't yet know *what*. That is worked out with whoever decides (the repository's owner, or someone they name) before any build, and the answers are theirs. Label it `discovery` too, creating the label in a repository on first use; a plain HLR stays unmarked.
 
 Its body needs no headings, checkboxes or acceptance criteria. It makes clear why it matters and what isn't known, the questions (grouped as the subject suggests), what would resolve it as far as known, and anything parked behind it. It holds questions, not answers: an existing approach is linked or parked, not laid out for choosing; an ADR already covering the area is linked and developed, not restarted, and the two kept consistent.
 
-**It is resolved, not delivered,** by a written result in whatever shape fits: requirements, a model or vocabulary, a choice between options, an ADR, a plan, a policy, a reasoned "no". Usually a PR commits it and closes the issue. A result that fits in an issue goes in a follow-up issue, or is added in place below the discovery text with new acceptance criteria, and only then does the label come off. Before it closes, the result is written somewhere durable and linked from the issue, and nothing parked behind it still states what the discovery overturned.
+**It is resolved, not delivered,** by a written result in whatever shape fits: requirements, a model or vocabulary, a choice between options, an ADR, a plan, a policy, a reasoned "no". Usually a PR commits it and closes the issue. A result that fits in an issue goes in a follow-up issue, or in place: it is added below the discovery text with new acceptance criteria, any outcome boxes are ticked, and only then does the label come off. Before it closes, the result is written somewhere durable and linked from the issue, and nothing parked behind it still states what the discovery overturned.
 
-**What waits on it** is blocked by it (the strict dependency above), never its sub-issue. Resolving in place closes nothing: revise each waiting issue and remove its link.
+**What waits on it** is blocked by it (the strict dependency above), never its sub-issue. Resolving in place closes nothing: revise each waiting issue and remove a link that no longer holds.
 
 **Sub-issues don't inherit closure.** GitHub's sub-issue link (GraphQL `addSubIssue`) doesn't propagate closing, so the PR needs its own `Closes #N` for each sub-issue as well as the parent, written `Closes owner/repo#N` for an issue outside the PR's base repository. Closing keywords in a PR's description act only when the PR targets the default branch: into any other branch (a release or project branch), close the issues by hand.
