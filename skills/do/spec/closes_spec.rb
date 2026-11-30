@@ -38,6 +38,13 @@ RSpec.describe Do::Closes do
     record_response(ledger: ledger) { |issue| issue['subIssues'] = connection(nodes) }
   end
 
+  # closes with every acceptance box verified, then with the criteria in
+  # the ledger instead; QA verified +items+ either way.
+  def in_both_modes(response, items: 'L1', **options)
+    [closes(response, boxes: '1,2,3', items: items, **options).last,
+     closes(response, body: '', items: items, **options).last]
+  end
+
   describe "the issue's acceptance boxes" do
     it 'closes the issue once QA verified every box outside code fences, a nested one included' do
       exit_code, output = closes(boxes: '1,2,3')
@@ -130,32 +137,68 @@ RSpec.describe Do::Closes do
     end
 
     it 'closes each in the ledger whose box QA verified or an earlier run ticked, beside the issue' do
-      _exit_code, output = closes(response, items: '#31', boxes: '1,2,3')
+      response = with_sub_issues(sub_issue_node(31), sub_issue_node(32), ledger: ledger)
 
-      expect(output['closes_lines']).to eq(['Closes #24', 'Closes #31', 'Closes #32'])
+      in_both_modes(response, items: 'L1,#31').each do |output|
+        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24', 'Closes #31', 'Closes #32'], []])
+      end
     end
 
-    it 'leaves one whose box is unverified open, without holding the issue, and one not in the ledger' do
+    it 'holds the issue open for one whose box is unverified and one not in the ledger, closing what it can' do
       _exit_code, output = closes(response, boxes: '1,2,3')
 
       expect([output['closes_lines'], output['held']])
-        .to eq([['Closes #24', 'Closes #32'], [{ 'reference' => '#31', 'reasons' => ['unverified_items'] },
-                                               { 'reference' => '#33', 'reasons' => ['not_in_ledger'] }]])
+        .to eq([['Closes #32'], [{ 'reference' => '#24', 'reasons' => ['sub_issue_open'] },
+                                 { 'reference' => '#31', 'reasons' => ['unverified_items'] },
+                                 { 'reference' => '#33', 'reasons' => ['not_in_ledger'] }]])
+    end
+  end
+
+  describe 'the issue while a sub-issue here is open' do
+    let(:open_held) { { 'reference' => '#24', 'reasons' => ['sub_issue_open'] } }
+
+    it 'holds it open for one not in the ledger, whoever wrote it, every box and item verified' do
+      stranger = sub_issue_node(31, by: authored_by('example-stranger', association: 'NONE'))
+
+      [sub_issue_node(31), stranger].each do |node|
+        in_both_modes(with_sub_issues(node)).each do |output|
+          expect(output.values_at('closes_lines', 'held'))
+            .to eq([[], [open_held, { 'reference' => '#31', 'reasons' => ['not_in_ledger'] }]])
+        end
+      end
+    end
+
+    it "holds it open for one whose ledger box is unticked and unverified, beside the ledger's own reason" do
+      response = with_sub_issues(sub_issue_node(31), ledger: "- [ ] **L1 One.**\n- [ ] #31 Ours\n")
+      boxes, items = in_both_modes(response)
+      sub_issue = { 'reference' => '#31', 'reasons' => ['unverified_items'] }
+
+      expect([boxes, items].map { |output| output['closes_lines'] }).to eq([[], []])
+      expect(boxes['held']).to eq([open_held, sub_issue])
+      expect(items['held'])
+        .to eq([{ 'reference' => '#24', 'reasons' => %w[unverified_items sub_issue_open], 'unverified' => ['#31'] },
+                sub_issue])
+    end
+
+    it 'is not held for a closed one' do
+      in_both_modes(with_sub_issues(sub_issue_node(31, state: 'CLOSED'))).each do |output|
+        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []])
+      end
+    end
+
+    it 'leaves it off close_by_hand on a base other than the default branch' do
+      in_both_modes(with_sub_issues(sub_issue_node(31)), base: 'feat/20-parent').each do |output|
+        expect(output.values_at('closes_lines', 'close_by_hand', 'held'))
+          .to eq([[], [], [open_held, { 'reference' => '#31', 'reasons' => ['not_in_ledger'] }]])
+      end
     end
   end
 
   describe "this repository's sub-issues that wait to be built" do
     let(:waits) { blocked_node(31, open: 1) }
 
-    # closes with every acceptance box verified, then with the criteria in
-    # the ledger instead; QA verified +items+ either way.
-    def in_both_modes(response, items: 'L1', **options)
-      [closes(response, boxes: '1,2,3', items: items, **options).last,
-       closes(response, body: '', items: items, **options).last]
-    end
-
     def waiting_held(*reasons)
-      [{ 'reference' => '#24', 'reasons' => ['sub_issue_waiting'] },
+      [{ 'reference' => '#24', 'reasons' => ['sub_issue_open'] },
        { 'reference' => '#31', 'reasons' => reasons.empty? ? ['waiting_blocked'] : reasons }]
     end
 
@@ -218,7 +261,7 @@ RSpec.describe Do::Closes do
       _exit_code, output = closes(response, boxes: '1,2,3')
 
       expect(output.values_at('closes_lines', 'held'))
-        .to eq([[], [{ 'reference' => '#24', 'reasons' => %w[boxes_ambiguous sub_issue_waiting] },
+        .to eq([[], [{ 'reference' => '#24', 'reasons' => %w[boxes_ambiguous sub_issue_open] },
                      { 'reference' => '#31', 'reasons' => %w[boxes_ambiguous waiting_blocked] }]])
     end
   end
@@ -280,7 +323,7 @@ RSpec.describe Do::Closes do
       exit_code, output = closes(response, items: '#31,L9', boxes: '1,2,3')
 
       expect([exit_code, output.values_at('closes_lines', 'held')])
-        .to eq([0, [[], [{ 'reference' => '#24', 'reasons' => %w[boxes_ambiguous open_elsewhere] },
+        .to eq([0, [[], [{ 'reference' => '#24', 'reasons' => %w[boxes_ambiguous sub_issue_open open_elsewhere] },
                          { 'reference' => '#31', 'reasons' => ['boxes_ambiguous'] },
                          { 'reference' => 'example-owner/upstream#5', 'reasons' => ['open_elsewhere'] }]]])
     end

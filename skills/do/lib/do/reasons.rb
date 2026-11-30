@@ -68,10 +68,12 @@ module Do
     # body or the ledger reads like a box /do can't place, so no box QA
     # verified can be placed; this sub-issue waits to be built, as it is
     # labelled discovery or has an open "blocked by" link; a sub-issue here
-    # waits. Named apart from the stops discovery and blocked, which end a
-    # run, as these never do.
+    # is still open, as the PR doesn't close it. The issue closes only once
+    # no sub-issue is still open, here or in another repository. Named apart
+    # from the stops discovery and blocked, which end a run, as these never
+    # do.
     HELD = %i[unverified_boxes unverified_items open_elsewhere untrusted_elsewhere not_in_ledger boxes_changed
-              boxes_ambiguous waiting_discovery waiting_blocked sub_issue_waiting].freeze
+              boxes_ambiguous waiting_discovery waiting_blocked sub_issue_open].freeze
 
     module_function
 

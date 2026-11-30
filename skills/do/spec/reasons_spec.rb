@@ -23,7 +23,7 @@ RSpec.describe Do::Reasons do
   it 'lists why record closes holds an issue open apart from any stop or ask' do
     expect(described_class::HELD)
       .to eq(%i[unverified_boxes unverified_items open_elsewhere untrusted_elsewhere not_in_ledger boxes_changed
-                boxes_ambiguous waiting_discovery waiting_blocked sub_issue_waiting])
+                boxes_ambiguous waiting_discovery waiting_blocked sub_issue_open])
     expect(described_class::HELD & described_class::ALL).to be_empty
   end
 

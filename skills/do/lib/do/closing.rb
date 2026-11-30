@@ -3,12 +3,12 @@
 module Do
   # The owner's closing rule (sgbett/dotfiles-claude#24), which replaced two
   # that disagreed: the issue closes only when QA has verified every
-  # acceptance box, and no sub-issue in another repository is still open,
-  # one whose author isn't trusted counting as open. Each of this
-  # repository's sub-issues in the ledger closes once its box is verified.
-  # A box already ticked was verified by an earlier run. A sub-issue here
-  # that waits to be built (IssueView#waiting) never closes, whatever its
-  # box says, and holds the issue open (sgbett/dotfiles-claude#46).
+  # acceptance box, and no sub-issue is still open, here or in another
+  # repository, one elsewhere whose author isn't trusted counting as open.
+  # Each of this repository's sub-issues in the ledger closes once its box
+  # is verified, beside the issue. A box already ticked was verified by an
+  # earlier run. A sub-issue here that waits to be built (IssueView#waiting)
+  # never closes, whatever its box says (sgbett/dotfiles-claude#46).
   class Closing
     # An issue left open: the issue itself, a sub-issue here, or one
     # elsewhere. +unverified+, for the issue, lists the boxes (positions) or
@@ -58,12 +58,12 @@ module Do
     end
 
     def issue_reasons
-      @issue_reasons ||= [*@unplaced, criteria_reason, waiting_reason, *elsewhere_reasons(elsewhere)].compact
+      @issue_reasons ||= [*@unplaced, criteria_reason, open_reason, *elsewhere_reasons(elsewhere)].compact
     end
 
-    # Whoever wrote it and wherever its box is, or whether it has one.
-    def waiting_reason
-      :sub_issue_waiting if @view.query.sub_issues.any? { |sub_issue| waiting?(sub_issue) }
+    # Whoever wrote it, whether it waits and whether it has a box.
+    def open_reason
+      :sub_issue_open unless left_open.empty?
     end
 
     def criteria_reason
@@ -107,12 +107,17 @@ module Do
       verified.reject { |sub_issue| waiting?(sub_issue) }.map(&:number)
     end
 
-    # This repository's open sub-issues that QA hasn't verified or that
-    # wait, in the ledger or not: every one, when its boxes can't be placed.
     def sub_issues_held
-      held = open_here
-      held = held.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) } if @unplaced.empty?
-      held.map { |sub_issue| Held.new(record: sub_issue, reasons: sub_issue_reasons(sub_issue)) }
+      left_open.map { |sub_issue| Held.new(record: sub_issue, reasons: sub_issue_reasons(sub_issue)) }
+    end
+
+    # This repository's open sub-issues the PR doesn't close, as QA hasn't
+    # verified them or they wait, in the ledger or not: every one, when its
+    # boxes can't be placed.
+    def left_open
+      return open_here unless @unplaced.empty?
+
+      @left_open ||= open_here.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) }
     end
 
     # A waiting sub-issue's reasons stand in for its ledger box's.
