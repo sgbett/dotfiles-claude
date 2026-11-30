@@ -79,7 +79,8 @@ RSpec.describe Do::CiSignal do
         .map { |commits| [ci_response([with_commits(commits)]), /without its head/] }
     end
     let(:uncounted) do
-      [{ 'nodes' => [{ 'commit' => { 'statusCheckRollup' => 7 } }] },
+      [{ 'nodes' => [{ 'commit' => {} }] },
+       { 'nodes' => [{ 'commit' => { 'statusCheckRollup' => 7 } }] },
        { 'nodes' => [{ 'commit' => { 'statusCheckRollup' => { 'contexts' => nil } } }] },
        { 'nodes' => [{ 'commit' => { 'statusCheckRollup' => { 'contexts' => { 'totalCount' => '5' } } } }] }]
         .map { |commits| [ci_response([with_commits(commits)]), /without its count of checks/] }

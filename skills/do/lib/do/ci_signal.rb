@@ -61,20 +61,25 @@ module Do
       nodes
     end
 
-    # A head with no rollup has had no check at all; any other shape is an
-    # answer this can't read, never a guess that there were none.
+    # A head whose rollup is null has had no check at all; any other shape,
+    # a missing rollup included, is an answer this can't read, never a guess
+    # that there were none.
     def checks_on_head(node)
-      heads = node.dig('commits', 'nodes')
-      head = heads.last['commit'] if heads.is_a?(Array) && heads.last.is_a?(Hash)
-      raise SkillSupport::UnexpectedResponse, HEADLESS unless head.is_a?(Hash)
-
-      rollup = head['statusCheckRollup']
+      rollup = head_commit(node).fetch('statusCheckRollup') { raise SkillSupport::UnexpectedResponse, UNCOUNTED }
       return 0 if rollup.nil?
 
       count = rollup.dig('contexts', 'totalCount') if rollup.is_a?(Hash)
       raise SkillSupport::UnexpectedResponse, UNCOUNTED unless count.is_a?(Integer)
 
       count
+    end
+
+    def head_commit(node)
+      heads = node.dig('commits', 'nodes')
+      head = heads.last['commit'] if heads.is_a?(Array) && heads.last.is_a?(Hash)
+      raise SkillSupport::UnexpectedResponse, HEADLESS unless head.is_a?(Hash)
+
+      head
     end
   end
 end
