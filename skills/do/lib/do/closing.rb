@@ -104,9 +104,11 @@ module Do
       @view.ledger.items.select { |item| item.kind == :sub_issue }
     end
 
+    # A sub-issue with an open sub-issue of its own is a parent held open,
+    # as the issue is.
     def verified_sub_issues
       verified = sub_issue_items.select { |item| verified?(item) }.map(&:sub_issue)
-      verified.reject { |sub_issue| waiting?(sub_issue) }.map(&:number)
+      verified.reject { |sub_issue| waiting?(sub_issue) || @view.open_sub_issues?(sub_issue) }.map(&:number)
     end
 
     def sub_issues_held
@@ -122,11 +124,12 @@ module Do
       @left_open ||= open_here.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) }
     end
 
-    # A waiting sub-issue's reasons stand in for its ledger box's.
+    # Why a sub-issue waits, or is a parent held open, stands in for its
+    # ledger box's reason.
     def sub_issue_reasons(sub_issue)
-      waiting = @view.waiting(sub_issue)
-      return [*@unplaced, *waiting] unless @unplaced.empty?
-      return waiting unless waiting.empty?
+      own = [*@view.waiting(sub_issue), (:sub_issue_open if @view.open_sub_issues?(sub_issue))].compact
+      return [*@unplaced, *own] unless @unplaced.empty?
+      return own unless own.empty?
 
       [in_ledger?(sub_issue) ? :unverified_items : :not_in_ledger]
     end

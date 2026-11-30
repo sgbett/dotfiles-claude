@@ -31,13 +31,18 @@ module Do
 
   # The issue, its parent or a sub-issue. The title and +labels+, its label
   # names, are GitHub text. A sub-issue's alone carries +open_blockers+, the
-  # count of the open issues it is blocked by, nil on the issue's and its
-  # parent's.
+  # count of the open issues it is blocked by, and +open_sub_issues+, the
+  # count of its own sub-issues that are open; both are nil on the issue's
+  # and its parent's.
   IssueRecord = Struct.new(:id, :number, :title, :state, :author, :repository, :edits, :labels, :open_blockers,
-                           keyword_init: true) do
+                           :open_sub_issues, keyword_init: true) do
     # A state GitHub didn't give counts as open.
-    def open?
+    def self.open_state?(state)
       state != 'CLOSED'
+    end
+
+    def open?
+      self.class.open_state?(state)
     end
   end
 

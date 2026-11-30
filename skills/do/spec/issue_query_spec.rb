@@ -125,6 +125,22 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse)
   end
 
+  it "counts each sub-issue's own open sub-issues, a null one or one without a state among them" do
+    nodes = [with_own_sub_issues(blocked_node(31), ['OPEN', 'CLOSED', nil]),
+             with_own_sub_issues(blocked_node(32), ['CLOSED']), blocked_node(33)]
+    nodes.first['subIssues']['nodes'] << {}
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection(nodes) })
+
+    expect(fetch.sub_issues.map(&:open_sub_issues)).to eq([3, 0, 0])
+  end
+
+  it "raises IncompleteResults when a sub-issue's own sub-issues overflow a page, as one could be open" do
+    cut_off = with_own_sub_issues(blocked_node(31), ['CLOSED'], more: true)
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([cut_off]) })
+
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
   it "counts an open blocker it lists but can't name, should GitHub's count leave it out" do
     expect_issue_query(issue_response { |issue| block!(issue, 0, [blocker_node(6).merge('repository' => nil)]) })
     result = fetch

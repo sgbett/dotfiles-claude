@@ -65,6 +65,14 @@ module Do
        (:waiting_blocked if record.open_blockers.positive?)].compact
     end
 
+    # Whether +record+, a sub-issue, has an open sub-issue of its own, so is
+    # itself a parent the PR mustn't close.
+    def open_sub_issues?(record)
+      raise ArgumentError, "not a sub-issue's record" if record.open_sub_issues.nil?
+
+      record.open_sub_issues.positive?
+    end
+
     # :issue and :parent when their authors aren't trusted.
     def untrusted_authors
       untrusted = []

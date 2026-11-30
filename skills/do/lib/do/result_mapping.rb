@@ -63,8 +63,15 @@ module Do
 
     def sub_issues
       nodes(@node, 'subIssues').map do |node|
-        issue_record(node, open_blockers: BlockerMapping.new(node).open_blockers)
+        issue_record(node, open_blockers: BlockerMapping.new(node).open_blockers,
+                           open_sub_issues: open_sub_issues(node))
       end
+    end
+
+    # A sub-issue's own sub-issues: a cut-off page could hide an open one,
+    # and a node that came back null counts as open.
+    def open_sub_issues(node)
+      nodes(node, 'subIssues').count { |child| IssueRecord.open_state?(child.is_a?(Hash) ? child['state'] : nil) }
     end
 
     def comments

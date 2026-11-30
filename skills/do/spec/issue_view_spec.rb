@@ -62,4 +62,18 @@ RSpec.describe Do::IssueView do
       end
     end
   end
+
+  describe '#open_sub_issues?' do
+    it 'reads whether a sub-issue has an open sub-issue of its own, refusing the issue or its parent' do
+      issue_view = view(with_own_sub_issues(blocked_node(31), %w[CLOSED OPEN]),
+                        with_own_sub_issues(blocked_node(32), ['CLOSED']), blocked_node(33),
+                        parent: issue_node(20, recorded_repository))
+
+      expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.open_sub_issues?(sub_issue) })
+        .to eq([true, false, false])
+      [issue_view.query.issue, issue_view.query.parent].each do |record|
+        expect { issue_view.open_sub_issues?(record) }.to raise_error(ArgumentError)
+      end
+    end
+  end
 end

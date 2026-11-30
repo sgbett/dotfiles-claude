@@ -64,13 +64,15 @@ module Do
       end
 
       # A parent or sub-issue node, edited by its author alone; +labels+ are
-      # the names of its labels. Like a sub-issue's, it has no blockers.
+      # the names of its labels. Like a sub-issue's, it has no blockers and
+      # no sub-issues of its own.
       def issue_node(number, repository, by: viewer_authored, visibility: 'PUBLIC', labels: [])
         { 'id' => "I_example#{number}", 'number' => number, 'title' => "Example issue #{number}", 'state' => 'OPEN',
           **by, 'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
                                   'owner' => { 'login' => repository.split('/').first } },
           'labels' => connection(labels.map { |name| { 'name' => name } }),
           'issueDependenciesSummary' => { 'blockedBy' => 0 }, 'blockedBy' => { 'nodes' => [] },
+          'subIssues' => connection([]),
           'userContentEdits' => editors([by.dig('author', 'login')]), 'timelineItems' => connection([]) }
       end
 
@@ -81,6 +83,12 @@ module Do
         issue_node(number, repository, **options).tap do |node|
           block!(node, open, states.map { |state| { 'state' => state } })
         end
+      end
+
+      # +node+, a sub-issue, with sub-issues of its own in +states+, the
+      # only thing the query asks of them; +more+ cuts the page off.
+      def with_own_sub_issues(node, states, more: false)
+        node.merge('subIssues' => connection(states.map { |state| state && { 'state' => state } }, more: more))
       end
 
       # A node of the issue's blockedBy list, with only what the query asks

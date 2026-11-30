@@ -180,6 +180,36 @@ RSpec.describe Do::Closes do
                 sub_issue])
     end
 
+    it 'never closes one with an open sub-issue of its own, a parent held open as the issue is, its box verified' do
+      own = with_own_sub_issues(sub_issue_node(31), %w[CLOSED OPEN])
+      response = with_sub_issues(own, ledger: "- [ ] **L1 One.**\n- [x] #31 Ours\n")
+
+      in_both_modes(response).each do |output|
+        expect(output.values_at('closes_lines', 'held'))
+          .to eq([[], [open_held, { 'reference' => '#31', 'reasons' => ['sub_issue_open'] }]])
+      end
+    end
+
+    it 'closes one whose own sub-issues are all closed, or that has none, beside the issue' do
+      [with_own_sub_issues(sub_issue_node(31), %w[CLOSED CLOSED]), sub_issue_node(31)].each do |node|
+        response = with_sub_issues(node, ledger: "- [ ] **L1 One.**\n- [ ] #31 Ours\n")
+
+        in_both_modes(response, items: 'L1,#31').each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([['Closes #31', 'Closes #24'], []])
+        end
+      end
+    end
+
+    it 'names why it waits beside its own open sub-issue' do
+      own = with_own_sub_issues(blocked_node(31, open: 1), [nil])
+      response = with_sub_issues(own, ledger: "- [ ] **L1 One.**\n- [x] #31 Ours\n")
+
+      in_both_modes(response).each do |output|
+        expect(output['held'])
+          .to eq([open_held, { 'reference' => '#31', 'reasons' => %w[waiting_blocked sub_issue_open] }])
+      end
+    end
+
     it 'is not held for a closed one' do
       in_both_modes(with_sub_issues(sub_issue_node(31, state: 'CLOSED'))).each do |output|
         expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []])
