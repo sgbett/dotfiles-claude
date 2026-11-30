@@ -13,7 +13,7 @@ module Do
     extend Forwardable
 
     def_delegators :@view, :query, :trust, :ledger, :ignored_markers, :nameable?, :here?, :reference,
-                   :untrusted_authors, :discovery?, :blocked?
+                   :untrusted_authors, :discovery?, :parent_discovery?, :blocked?
 
     attr_reader :gate, :issue_boxes
 
@@ -29,7 +29,7 @@ module Do
     # The first stop that applies. An advisory finding comes first, as its
     # "Push nothing" must never hide behind a stop the user can clear.
     def stop_reason
-      [gate_advisory, discovery, blocked].compact.first
+      [gate_advisory, discovery, parent_discovery, blocked].compact.first
     end
 
     # The ask entries that apply, in the order the lead should put them.
@@ -55,6 +55,10 @@ module Do
 
     def discovery
       Reasons::DISCOVERY if discovery?
+    end
+
+    def parent_discovery
+      Reasons::PARENT_DISCOVERY if parent_discovery?
     end
 
     def blocked

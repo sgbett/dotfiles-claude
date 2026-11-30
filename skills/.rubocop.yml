@@ -11,6 +11,10 @@ Naming/FileName:
   Exclude:
     - '*/lib/*-*.rb'
 
+# A table of messages is one thing, however many lines it takes.
+Metrics/ModuleLength:
+  CountAsOne: ['hash']
+
 # RSpec example groups are long blocks by design.
 Metrics/BlockLength:
   Exclude:

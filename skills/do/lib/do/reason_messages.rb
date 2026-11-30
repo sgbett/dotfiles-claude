@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'record_messages'
-
 module Do
   module Reasons
     # Why a reference names no issue, keyed by what it turned out to be.
@@ -16,8 +14,7 @@ module Do
 
     RUN_FROM_A_CHECKOUT = "Run /do owner/repo#N from a checkout of the issue's repository or of a fork of it."
 
-    # Each stop and ask reason's message, keyed by the reason; those only
-    # record gives are in record_messages.rb.
+    # Each stop and ask reason's message, keyed by the reason.
     MESSAGES = {
       host_not_logged_in: "gh has no account logged in to the issue's host (the host field), and /do sends a " \
                           'request only to a host the user has logged in to. Tell the user, who can log in with ' \
@@ -28,6 +25,10 @@ module Do
                  "comes before /do. Tell the user, and change no label yourself. Once the issue's body states " \
                  'what was worked out and its acceptance criteria, the owner removing the discovery label is the ' \
                  'override; removed before then, /do would take the questions as its brief.',
+      parent_discovery: "The issue's parent is labelled discovery: what to do there is still open, and working " \
+                        'that out with the owner comes before /do builds any part of it. Tell the user, and ' \
+                        'change no label or sub-issue link yourself. The way on is the owner resolving the ' \
+                        "parent's discovery and removing its label, or moving this issue out from under it.",
       blocked: 'The issue has an open "blocked by" link (blocked_by, and session_only.blocked_by for a blocker ' \
                'that may not be named on GitHub), and /do never delivers a blocked issue. Tell the user, and ' \
                'neither remove a link nor close a blocker yourself. The way on is the blocker closing, or the ' \
@@ -83,7 +84,37 @@ module Do
                           'default branch, so they may not be the reviewed scripts (session_only.scripts_changes). ' \
                           'Ask the user whether to go on with them; on a yes, run the same call again with ' \
                           'accept_with added.',
-      **RECORD_MESSAGES
+      no_ledger: "None of the issue's first 100 comments is a ledger: none by a trusted author begins with " \
+                 '<!-- do:breakdown -->. Nothing was written.',
+      box_missing: 'Each box the call names must match exactly one box as GitHub renders it, at any depth in ' \
+                   'the issue body and at the top level in the ledger, and those under missing match none or ' \
+                   'several (sub-issue also needs a plain item, with no box for the sub-issue yet). Nothing was ' \
+                   'written.',
+      body_changed: "The issue body's boxes are no longer those preflight facts counted, whose boxes digest the " \
+                    'call was given, or the body changed between this call reading it and writing it: someone ' \
+                    'else has edited it. Nothing was written; /do can resume once they have finished.',
+      untrusted_issue_author: "The issue's author isn't trusted, so record never edits its body. Nothing was " \
+                              'written.',
+      not_a_sub_issue: "That number isn't one of this issue's sub-issues in this repository, as GitHub lists " \
+                       'them. Nothing was written.',
+      untrusted_sub_issue: "That sub-issue's author isn't trusted, so its title never goes in the ledger. " \
+                           'Nothing was written.',
+      no_such_finding: 'The gate file has no finding with that G<k>. Nothing was written.',
+      gate_answered: 'The gate file already holds a different answer from the owner for that finding, which ' \
+                     'only the owner changes. Nothing was written.',
+      gate_unanswered: 'This repository is public, and the gate file holds no answer from the owner for that ' \
+                       'finding. Ask the user whether to fix it here or stop so the owner can use a private ' \
+                       'security advisory, saying whether the flaw predates the branch; record the answer with ' \
+                       'gate answer, then run gate publish again.',
+      gate_line_missing: 'The ledger has no Gate line for that finding, so marking it would leave no record of ' \
+                         'it there. Nothing was written.',
+      ambiguous_checkbox: 'Lines of the issue body or the ledger (target; lines, counting from 1) read like ' \
+                          'checklist boxes that /do cannot place as GitHub renders them: a box with no list ' \
+                          'marker, with a tab, odd spacing or nothing after it, behind an escape, a character ' \
+                          'reference or a non-ASCII space, inside HTML or a footnote, where GitHub may not start ' \
+                          'a list or may make a heading or a table, a carriage return GitHub reads as a line ' \
+                          'break, or a form feed or vertical tab. Nothing was written. Tell the user, who can fix ' \
+                          'those lines and run /do again.'
     }.transform_values(&:freeze).freeze
   end
 end

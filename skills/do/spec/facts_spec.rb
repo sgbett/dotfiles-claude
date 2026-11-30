@@ -440,6 +440,28 @@ RSpec.describe Do::Facts do
       expect(facts(labelled('discovery')).last.values_at('reason', 'issue'))
         .to match(['gate_advisory', include('discovery' => true)])
     end
+
+    def under(parent_labels, *own_labels)
+      labelled(*own_labels) do |issue|
+        issue['parent'] = issue_node(3, 'example-owner/upstream', labels: parent_labels)
+      end
+    end
+
+    it 'stops on a parent labelled discovery, as a sub-issue made before the question reopened has no label' do
+      exit_code, output = facts(under(%w[project:hlr Discovery]))
+
+      expect([exit_code, output.values_at('status', 'reason', 'message')])
+        .to eq([2, ['stop', 'parent_discovery', Do::Reasons::MESSAGES[:parent_discovery]]])
+      expect([output['issue']['discovery'], output['parent']['discovery']]).to eq([false, true])
+    end
+
+    it "stops on the issue's own label before its parent's, and goes on under a parent without one" do
+      reasons = [under(['discovery'], 'discovery'), under(['project:hlr'])].map do |response|
+        facts(response).last.values_at('status', 'reason')
+      end
+
+      expect(reasons).to eq([%w[stop discovery], ['proceed', nil]])
+    end
   end
 
   describe 'a blocked issue' do
@@ -468,6 +490,13 @@ RSpec.describe Do::Facts do
 
     it 'stops on an open blocker in the list though the count says none' do
       expect(stop_reason(blocked(0, [blocker_node(30)]))).to eq(%w[stop blocked])
+    end
+
+    it "stops on an open blocker in the list that it can't name, naming none" do
+      exit_code, output = facts(blocked(0, [blocker_node(30).merge('repository' => nil)]))
+
+      expect([exit_code, output['reason'], output['blocked_by']]).to eq([2, 'blocked', { 'open' => 1, 'issues' => [] }])
+      expect(output['session_only']['blocked_by']).to eq([])
     end
 
     it 'goes on when every blocker is closed, still listing them' do

@@ -22,7 +22,13 @@ query PreflightFacts($owner: String!, $name: String!, $number: Int!, $branchQuer
         blockedBy(first: 100) {
           nodes { number state repository { nameWithOwner visibility owner { login } } }
         }
-        parent { ...issueFacts }
+        parent {
+          ...issueFacts
+          labels(first: 100) {
+            pageInfo { hasNextPage hasPreviousPage }
+            nodes { name }
+          }
+        }
         subIssues(first: 100) {
           pageInfo { hasNextPage hasPreviousPage }
           nodes { ...issueFacts }

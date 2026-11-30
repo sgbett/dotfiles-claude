@@ -6,8 +6,8 @@ require_relative 'slug'
 
 module Do
   # Turns the data IssueQuery's GraphQL query returned into an
-  # IssueQuery::Result of records. The issue's labels, its sub-issues, the
-  # branches and their pull requests must have come back whole
+  # IssueQuery::Result of records. The issue's labels, its parent's, its
+  # sub-issues, the branches and their pull requests must have come back whole
   # (IncompleteResults otherwise); for the repository's labels, comments,
   # editors and renamers it records whether they did, for the caller to fail
   # closed on or report.
@@ -45,8 +45,10 @@ module Do
     end
 
     def issue_facts
-      { issue_labels: issue_labels, **BlockerMapping.new(@node).fields,
-        parent: @node['parent'] && issue_record(@node['parent']), sub_issues: sub_issues,
+      parent = @node['parent']
+      { issue_labels: label_names(@node), **BlockerMapping.new(@node).fields,
+        parent: parent && issue_record(parent), parent_labels: parent ? label_names(parent) : [],
+        sub_issues: sub_issues,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end
@@ -57,8 +59,8 @@ module Do
 
     # A cut-off list could hide the discovery label, and an issue holds at
     # most 100 labels, so one page is the whole list.
-    def issue_labels
-      nodes(@node, 'labels').map { |label| label['name'] }
+    def label_names(issue)
+      nodes(issue, 'labels').map { |label| label['name'] }
     end
 
     def sub_issues

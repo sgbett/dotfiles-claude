@@ -78,7 +78,7 @@ module Do
     end
 
     def parent
-      @query.parent && related(@query.parent)
+      @query.parent && related(@query.parent).merge(discovery: @assessment.parent_discovery?)
     end
 
     def sub_issues

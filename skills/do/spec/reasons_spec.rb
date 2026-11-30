@@ -5,8 +5,9 @@ require_relative '../lib/do/reasons'
 RSpec.describe Do::Reasons do
   it "is each script's whole enum of stops and asks, none of them both" do
     expect(described_class::PREFLIGHT)
-      .to eq(%i[not_an_issue host_not_logged_in gate_advisory discovery blocked remote_missing host_mismatch
-                remote_unresolvable push_remote_not_this_repository fork_not_writable pr_target_not_this_repository
+      .to eq(%i[not_an_issue host_not_logged_in gate_advisory discovery parent_discovery blocked remote_missing
+                host_mismatch remote_unresolvable push_remote_not_this_repository fork_not_writable
+                pr_target_not_this_repository
                 branch_is_base_or_default base_missing checked_out_pr remote_tips_differ untrusted_pull_request
                 no_origin comments_truncated untrusted_author_criteria gate_record_missing local_branch_unpushed
                 scripts_unreviewed])
@@ -52,8 +53,10 @@ RSpec.describe Do::Reasons do
   end
 
   it "stops only preflight facts on the issue's own state, never record, which runs inside a run facts cleared" do
-    expect(described_class::PREFLIGHT_STOPS).to include(:discovery, :blocked)
-    expect(described_class::PREFLIGHT_ASKS + described_class::RECORD).not_to include(:discovery, :blocked)
+    stops = %i[discovery parent_discovery blocked]
+
+    expect(described_class::PREFLIGHT_STOPS).to include(*stops)
+    expect(described_class::PREFLIGHT_ASKS + described_class::RECORD).not_to include(*stops)
   end
 
   it 'has the user run /do owner/repo#N when a bare number has no origin, as a run never changes its issue' do

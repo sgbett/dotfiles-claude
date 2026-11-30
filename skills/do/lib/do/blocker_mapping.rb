@@ -4,28 +4,37 @@ require_relative 'records'
 
 module Do
   # The issue's "blocked by" links in IssueQuery's data. GitHub's count of
-  # the open ones decides, as it has no page limit; the list only names
-  # them, so a node that came back null or partial, as for a blocker the
-  # viewer can't see, is skipped, never a failure that would hide a stop;
-  # so is one whose repository's name isn't a name's shape, as the name is
+  # the open ones decides, as it has no page limit, raised to the open ones
+  # it lists should the two disagree. The list otherwise only names them,
+  # so a node that came back null or partial, as for a blocker the viewer
+  # can't see, isn't named, never a failure that would hide a stop; nor is
+  # one whose repository's name isn't a name's shape, as the name is
   # printed.
   class BlockerMapping
+    OPEN = 'OPEN'
+
     def initialize(node)
       @node = node
+      @listed = Array(node.dig('blockedBy', 'nodes'))
     end
 
     def fields
-      { open_blockers: open_blockers,
-        blockers: Array(@node.dig('blockedBy', 'nodes')).filter_map { |blocker| blocker(blocker) } }
+      { open_blockers: [counted, listed_open].max, blockers: @listed.filter_map { |blocker| blocker(blocker) } }
     end
 
     private
 
-    def open_blockers
+    def counted
       count = @node.dig('issueDependenciesSummary', 'blockedBy')
       return count if count.is_a?(Integer)
 
       raise SkillSupport::UnexpectedResponse, 'the issue query returned no count of open blockers'
+    end
+
+    # Counted before any is skipped: an open one that can't be named still
+    # blocks.
+    def listed_open
+      @listed.count { |blocker| blocker.is_a?(Hash) && blocker['state'] == OPEN }
     end
 
     def blocker(node)

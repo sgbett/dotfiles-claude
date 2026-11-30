@@ -95,6 +95,24 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
+  it "reads the parent's labels, empty without a parent, and raises IncompleteResults when they overflow a page" do
+    parent = issue_node(20, recorded_repository, labels: %w[project:hlr discovery])
+    cut_off = issue_node(20, recorded_repository).merge('labels' => connection([], more: true))
+    expect_issue_query(issue_response)
+    expect_issue_query(issue_response { |issue| issue['parent'] = parent })
+    expect_issue_query(issue_response { |issue| issue['parent'] = cut_off })
+
+    expect([fetch, fetch].map(&:parent_labels)).to eq([[], %w[project:hlr discovery]])
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
+  it "counts an open blocker it lists but can't name, should GitHub's count leave it out" do
+    expect_issue_query(issue_response { |issue| block!(issue, 0, [blocker_node(6).merge('repository' => nil)]) })
+    result = fetch
+
+    expect([result.open_blockers, result.blockers]).to eq([1, []])
+  end
+
   it "reads the issue's blockers, skipping any node it can't read, as the count decides" do
     expect_issue_query(issue_response do |issue|
       block!(issue, 2, [nil, { 'number' => 5 }, blocker_node(6, 'example-owner/not a name'),
