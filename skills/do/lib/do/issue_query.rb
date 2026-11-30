@@ -19,16 +19,15 @@ module Do
     # +kind+ is :issue, :pull_request, :missing_issue, :missing_repository,
     # or :moved when the issue now lives in another repository; only an
     # :issue carries the rest. +labels+ are the repository's, for creating
-    # sub-issues, +issue_labels+ the names of the issue's own and
-    # +parent_labels+ those of its parent's, empty without one.
-    # +open_blockers+ is GitHub's count of the open issues it is blocked by,
-    # and +blockers+ the Blockers it could list.
+    # sub-issues; each IssueRecord carries its own. +open_blockers+ is
+    # GitHub's count of the open issues it is blocked by, and +blockers+ the
+    # Blockers it could list.
     # +labels_complete+ and +comments_complete+ are false when the repository
     # has more labels, or the issue more comments, than the page that came
     # back.
     Result = Struct.new(:kind, :viewer, :repository, :repository_id, :default_branch_ref, :labels, :labels_complete,
-                        :issue, :issue_labels, :open_blockers, :blockers, :parent, :parent_labels, :sub_issues,
-                        :project_items, :comments, :comments_complete, :branches, keyword_init: true)
+                        :issue, :open_blockers, :blockers, :parent, :sub_issues, :project_items, :comments,
+                        :comments_complete, :branches, keyword_init: true)
 
     def self.variables(repository, number)
       owner, name = SkillSupport::Identifiers.repository!(repository).split('/')
@@ -53,9 +52,9 @@ module Do
     end
 
     # What issue +number+ of +repository+ ("owner/repo") is, as a Result.
-    # Raises IncompleteResults when the issue's labels, its parent's, its
-    # sub-issues or theirs, the branches or their pull requests overflow a
-    # page.
+    # Raises IncompleteResults when the labels of the issue, its parent or a
+    # sub-issue, the sub-issues, the branches or their pull requests overflow
+    # a page.
     def fetch(repository, number)
       data = @github.graphql(QUERY, self.class.variables(repository, number))
       ResultMapping.new(data).result

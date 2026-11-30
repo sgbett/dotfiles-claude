@@ -38,13 +38,13 @@ module Do
 
     # Whether what to do is still open: the issue is labelled discovery.
     def discovery?
-      discovery_label?(query.issue_labels)
+      discovery_label?(query.issue.labels)
     end
 
     # Whether what the issue is part of is still open: a sub-issue made
     # before its parent's question was reopened carries no label of its own.
     def parent_discovery?
-      discovery_label?(query.parent_labels)
+      !query.parent.nil? && discovery_label?(query.parent.labels)
     end
 
     # Whether the issue has an open "blocked by" link. A closed one never
@@ -58,7 +58,7 @@ module Do
     # "blocked by" link. Only an open sub-issue here waits, as one elsewhere
     # is never built here.
     def waiting(record)
-      raise ArgumentError, "not a sub-issue's record" if record.labels.nil? || record.open_blockers.nil?
+      raise ArgumentError, "not a sub-issue's record" if record.open_blockers.nil?
       return [] unless here?(record) && record.open?
 
       [(:waiting_discovery if discovery_label?(record.labels)),

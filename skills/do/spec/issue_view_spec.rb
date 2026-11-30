@@ -50,12 +50,13 @@ RSpec.describe Do::IssueView do
       expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.waiting(sub_issue) }).to eq([[], []])
     end
 
-    it "refuses the issue's record or its parent's, which carry no labels or blocker count of their own" do
+    it "refuses the issue's record or its parent's, which carry their labels but no blocker count of their own" do
       issue_view = view(parent: issue_node(20, recorded_repository, labels: ['discovery']))
 
       records = [issue_view.query.issue, issue_view.query.parent]
 
-      expect(records.map { |record| record.to_h.values_at(:labels, :open_blockers) }).to eq([[nil, nil], [nil, nil]])
+      expect(records.map { |record| record.to_h.values_at(:labels, :open_blockers) })
+        .to eq([[['project:hlr'], nil], [['discovery'], nil]])
       records.each do |record|
         expect { issue_view.waiting(record) }.to raise_error(ArgumentError)
       end

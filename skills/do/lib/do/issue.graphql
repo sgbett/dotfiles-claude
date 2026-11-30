@@ -14,29 +14,15 @@ query PreflightFacts($owner: String!, $name: String!, $number: Int!, $branchQuer
       __typename
       ... on Issue {
         ...issueFacts
-        labels(first: 100) {
-          pageInfo { hasNextPage hasPreviousPage }
-          nodes { name }
-        }
         issueDependenciesSummary { blockedBy }
         blockedBy(first: 100) {
           nodes { number state repository { nameWithOwner visibility owner { login } } }
         }
-        parent {
-          ...issueFacts
-          labels(first: 100) {
-            pageInfo { hasNextPage hasPreviousPage }
-            nodes { name }
-          }
-        }
+        parent { ...issueFacts }
         subIssues(first: 100) {
           pageInfo { hasNextPage hasPreviousPage }
           nodes {
             ...issueFacts
-            labels(first: 100) {
-              pageInfo { hasNextPage hasPreviousPage }
-              nodes { name }
-            }
             issueDependenciesSummary { blockedBy }
             blockedBy(first: 100) { nodes { state } }
           }
@@ -70,6 +56,10 @@ fragment issueFacts on Issue {
   authorAssociation
   viewerDidAuthor
   repository { nameWithOwner visibility owner { login } }
+  labels(first: 100) {
+    pageInfo { hasNextPage hasPreviousPage }
+    nodes { name }
+  }
   userContentEdits(first: 100) {
     pageInfo { hasNextPage hasPreviousPage }
     nodes { editor { login } }

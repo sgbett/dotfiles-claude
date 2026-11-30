@@ -6,9 +6,9 @@ require_relative 'slug'
 
 module Do
   # Turns the data IssueQuery's GraphQL query returned into an
-  # IssueQuery::Result of records. The issue's labels, its parent's, its
-  # sub-issues and theirs, the branches and their pull requests must have
-  # come back whole (IncompleteResults otherwise); for the repository's
+  # IssueQuery::Result of records. Every issue record's labels, the
+  # sub-issues, the branches and their pull requests must have come back
+  # whole (IncompleteResults otherwise); for the repository's
   # labels, comments, editors and renamers it records whether they did, for
   # the caller to fail closed on or report.
   class ResultMapping
@@ -46,9 +46,7 @@ module Do
 
     def issue_facts
       parent = @node['parent']
-      { issue_labels: label_names(@node), **BlockerMapping.new(@node).fields,
-        parent: parent && issue_record(parent), parent_labels: parent ? label_names(parent) : [],
-        sub_issues: sub_issues,
+      { parent: parent && issue_record(parent), sub_issues: sub_issues, **BlockerMapping.new(@node).fields,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end
@@ -65,7 +63,7 @@ module Do
 
     def sub_issues
       nodes(@node, 'subIssues').map do |node|
-        issue_record(node, labels: label_names(node), open_blockers: BlockerMapping.new(node).open_blockers)
+        issue_record(node, open_blockers: BlockerMapping.new(node).open_blockers)
       end
     end
 
@@ -100,7 +98,7 @@ module Do
 
       IssueRecord.new(id: node['id'], number: node['number'], title: node['title'], state: node['state'],
                       author: author(node), repository: repository(node['repository']), edits: edits(node),
-                      **sub_issue_fields)
+                      labels: label_names(node), **sub_issue_fields)
     end
 
     def repository(node)

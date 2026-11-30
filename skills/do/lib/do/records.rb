@@ -29,10 +29,10 @@ module Do
   # came back whole.
   Edits = Struct.new(:logins, :complete, keyword_init: true)
 
-  # The issue, its parent or a sub-issue. The title is GitHub text. A
-  # sub-issue's alone carries +labels+, its label names, and
-  # +open_blockers+, the count of the open issues it is blocked by; both
-  # are nil on the issue's and its parent's.
+  # The issue, its parent or a sub-issue. The title and +labels+, its label
+  # names, are GitHub text. A sub-issue's alone carries +open_blockers+, the
+  # count of the open issues it is blocked by, nil on the issue's and its
+  # parent's.
   IssueRecord = Struct.new(:id, :number, :title, :state, :author, :repository, :edits, :labels, :open_blockers,
                            keyword_init: true) do
     # A state GitHub didn't give counts as open.
