@@ -43,13 +43,11 @@ module Do
 
     # +sub_issues+ are the IssueRecords GraphQL lists as the issue's
     # sub-issues; a box naming any other issue is a plain item. +home+ is
-    # this repository. +waiting+ are the numbers of its sub-issues here that
-    # wait to be built (IssueView#waiting), which first_unbuilt skips.
-    def initialize(comment, sub_issues:, home:, waiting: [])
+    # this repository.
+    def initialize(comment, sub_issues:, home:)
       @comment = comment
       @sub_issues = sub_issues
       @home = home
-      @waiting = waiting
       lines = BlockReader.read(comment.body)
       boxes, @ambiguous = Checklist.read(lines, target: :ledger)
       @items = boxes.map { |box| item(box) }
@@ -76,10 +74,11 @@ module Do
     end
 
     # The first unticked item this run builds, as placed: a line item or a
-    # sub-issue in this repository that isn't waiting. A sub-issue elsewhere
-    # is tracked, never built.
-    def first_unbuilt
-      placed_items.find { |item| !item.checked && item.kind != :sub_issue_elsewhere && !waiting?(item) }
+    # sub-issue in this repository whose number +except+ doesn't list, such
+    # as one that waits (IssueView#first_unbuilt). A sub-issue elsewhere is
+    # tracked, never built.
+    def first_unbuilt(except:)
+      placed_items.find { |item| !item.checked && buildable?(item, except) }
     end
 
     # The items each of +ids+ names, and the ids that name no box, or more
@@ -91,8 +90,12 @@ module Do
 
     private
 
-    def waiting?(item)
-      item.kind == :sub_issue && @waiting.include?(item.sub_issue.number)
+    def buildable?(item, except)
+      case item.kind
+      when :item then true
+      when :sub_issue then !except.include?(item.sub_issue.number)
+      else false
+      end
     end
 
     # The gate lines and the adopted heading, which no box, code or HTML

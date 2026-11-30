@@ -13,7 +13,7 @@ module Do
     extend Forwardable
 
     def_delegators :@view, :query, :trust, :ledger, :ignored_markers, :nameable?, :here?, :reference,
-                   :untrusted_authors, :discovery?, :parent_discovery?, :blocked?, :waiting
+                   :untrusted_authors, :discovery?, :parent_discovery?, :blocked?, :waiting, :first_unbuilt
 
     attr_reader :gate, :issue_boxes
 

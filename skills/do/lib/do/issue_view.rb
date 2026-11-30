@@ -73,6 +73,13 @@ module Do
       record.open_sub_issues.positive?
     end
 
+    # The ledger's first item this run builds, past any sub-issue that
+    # waits; nil without a ledger.
+    def first_unbuilt
+      waiting = query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
+      ledger&.first_unbuilt(except: waiting)
+    end
+
     # :issue and :parent when their authors aren't trusted.
     def untrusted_authors
       untrusted = []
@@ -89,12 +96,7 @@ module Do
 
     def locate_ledger
       comment, ignored = Ledger.locate(query.comments) { |marker| trust.here(marker.author).trusted }
-      [comment && Ledger.new(comment, sub_issues: query.sub_issues, home: query.repository, waiting: waiting_numbers),
-       ignored]
-    end
-
-    def waiting_numbers
-      query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
+      [comment && Ledger.new(comment, sub_issues: query.sub_issues, home: query.repository), ignored]
     end
   end
 end

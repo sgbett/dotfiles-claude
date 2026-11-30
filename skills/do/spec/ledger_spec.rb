@@ -9,8 +9,8 @@ RSpec.describe Do::Ledger do
   let(:marker) { described_class::MARKER }
   let(:trusted) { %w[example-owner example-member] }
 
-  def ledger(body, sub_issues: [], waiting: [])
-    described_class.new(comment("#{marker}\n#{body}"), sub_issues: sub_issues, home: home, waiting: waiting)
+  def ledger(body, sub_issues: [])
+    described_class.new(comment("#{marker}\n#{body}"), sub_issues: sub_issues, home: home)
   end
 
   def items(body, sub_issues: [])
@@ -76,7 +76,7 @@ RSpec.describe Do::Ledger do
       ambiguous = ledger("- [ ] **L1 One.**\n[ ] **L2 No marker.**\n\nGate G1: open\n")
 
       expect { ambiguous.items }.to raise_error(Do::AmbiguousCheckbox) { |error| expect(error.lines).to eq([3]) }
-      expect([ambiguous.ambiguous, ambiguous.placed_items.map(&:id), ambiguous.first_unbuilt.id,
+      expect([ambiguous.ambiguous, ambiguous.placed_items.map(&:id), ambiguous.first_unbuilt(except: []).id,
               ambiguous.gates.map(&:id)]).to eq([[3], ['L1'], 'L1', ['G1']])
     end
 
@@ -152,26 +152,32 @@ RSpec.describe Do::Ledger do
       body = "- [x] **L1 Done.**\n- [ ] example-owner/other-repo#9 Tracked only\n" \
              "- [ ] **L2 Next.**\n- [ ] **L3 After.**\n"
 
-      expect(ledger(body, sub_issues: [elsewhere]).first_unbuilt.id).to eq('L2')
+      expect(ledger(body, sub_issues: [elsewhere]).first_unbuilt(except: []).id).to eq('L2')
     end
 
     it 'includes a sub-issue in this repository' do
-      expect(ledger("- [x] **L1 Done.**\n- [ ] #5 Build me\n", sub_issues: [issue_record(number: 5)]).first_unbuilt.id)
-        .to eq('#5')
+      built = ledger("- [x] **L1 Done.**\n- [ ] #5 Build me\n", sub_issues: [issue_record(number: 5)])
+
+      expect(built.first_unbuilt(except: []).id).to eq('#5')
+    end
+
+    it 'requires the numbers to skip, so no caller forgets a waiting sub-issue' do
+      expect { ledger("- [ ] **L1 One.**\n").first_unbuilt }.to raise_error(ArgumentError)
     end
 
     it 'skips a sub-issue here it is told is waiting, and is nil when only waiting ones are left unticked' do
       sub_issues = [issue_record(number: 5), issue_record(number: 6)]
 
-      expect(ledger("- [ ] #5 Waits\n- [ ] #6 Next\n", sub_issues: sub_issues, waiting: [5]).first_unbuilt.id)
+      expect(ledger("- [ ] #5 Waits\n- [ ] #6 Next\n", sub_issues: sub_issues).first_unbuilt(except: [5]).id)
         .to eq('#6')
-      expect(ledger("- [x] **L1 Done.**\n- [ ] #5 Waits\n- [ ] #6 Too\n", sub_issues: sub_issues, waiting: [5, 6])
-               .first_unbuilt).to be_nil
+      expect(ledger("- [x] **L1 Done.**\n- [ ] #5 Waits\n- [ ] #6 Too\n", sub_issues: sub_issues)
+               .first_unbuilt(except: [5, 6])).to be_nil
     end
 
     it 'is nil when everything this run builds is ticked' do
-      expect(ledger("- [x] **L1 Done.**\n- [ ] example-owner/other-repo#9\n", sub_issues: [elsewhere]).first_unbuilt)
-        .to be_nil
+      ticked = ledger("- [x] **L1 Done.**\n- [ ] example-owner/other-repo#9\n", sub_issues: [elsewhere])
+
+      expect(ticked.first_unbuilt(except: [])).to be_nil
     end
   end
 

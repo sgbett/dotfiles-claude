@@ -7,7 +7,8 @@ module Do
   # run builds, and whether it records adopted criteria. No text of it is
   # printed.
   class LedgerReport
-    # +view+ answers why a sub-issue waits to be built (IssueView#waiting).
+    # +view+ answers why a sub-issue waits to be built and which item to
+    # build first (IssueView#waiting, #first_unbuilt).
     def initialize(ledger, view)
       @ledger = ledger
       @view = view
@@ -16,7 +17,7 @@ module Do
     def fields
       comment.merge(items: @ledger.placed_items.map { |item| item(item) }, boxes_ambiguous: !@ledger.ambiguous.empty?,
                     gates: @ledger.gates.map { |gate| { id: gate.id, state: gate.state } },
-                    first_unbuilt: @ledger.first_unbuilt&.id, adopted_criteria: @ledger.adopted_criteria?)
+                    first_unbuilt: @view.first_unbuilt&.id, adopted_criteria: @ledger.adopted_criteria?)
     end
 
     private

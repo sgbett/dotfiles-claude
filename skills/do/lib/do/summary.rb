@@ -29,7 +29,7 @@ module Do
     private
 
     def resume_point
-      @assessment.ledger&.first_unbuilt&.id
+      @assessment.first_unbuilt&.id
     end
 
     def ambiguous_boxes
