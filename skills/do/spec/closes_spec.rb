@@ -144,6 +144,85 @@ RSpec.describe Do::Closes do
     end
   end
 
+  describe "this repository's sub-issues that wait to be built" do
+    let(:waits) { blocked_node(31, open: 1) }
+
+    # closes with every acceptance box verified, then with the criteria in
+    # the ledger instead; QA verified +items+ either way.
+    def in_both_modes(response, items: 'L1', **options)
+      [closes(response, boxes: '1,2,3', items: items, **options).last,
+       closes(response, body: '', items: items, **options).last]
+    end
+
+    def waiting_held(*reasons)
+      [{ 'reference' => '#24', 'reasons' => ['sub_issue_waiting'] },
+       { 'reference' => '#31', 'reasons' => reasons.empty? ? ['waiting_blocked'] : reasons }]
+    end
+
+    it 'closes neither it nor the issue, which it holds open, every box and item verified, its own included' do
+      response = with_sub_issues(waits, ledger: "- [ ] **L1 One.**\n- [ ] #31 Waits\n")
+
+      in_both_modes(response, items: 'L1,#31').each do |output|
+        expect(output.values_at('closes_lines', 'close_by_hand', 'held')).to eq([[], [], waiting_held])
+      end
+    end
+
+    it 'never closes one whose ledger box is ticked' do
+      discovery = blocked_node(31, labels: ['discovery'])
+      response = with_sub_issues(discovery, ledger: "- [ ] **L1 One.**\n- [x] #31 Waits\n")
+
+      in_both_modes(response).each do |output|
+        expect(output.values_at('closes_lines', 'held')).to eq([[], waiting_held('waiting_discovery')])
+      end
+    end
+
+    it 'holds the issue open for one not in the ledger, whoever wrote it' do
+      stranger = blocked_node(31, open: 1, by: authored_by('example-stranger', association: 'NONE'))
+
+      [waits, stranger].each do |node|
+        in_both_modes(with_sub_issues(node)).each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([[], waiting_held])
+        end
+      end
+    end
+
+    it 'closes one that does not wait as before, its blockers closed' do
+      ready = blocked_node(31, states: ['CLOSED'], labels: ['project:hlr'])
+      response = with_sub_issues(ready, ledger: "- [ ] **L1 One.**\n- [ ] #31 Ready\n")
+
+      in_both_modes(response, items: 'L1,#31').each do |output|
+        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24', 'Closes #31'], []])
+      end
+    end
+
+    it 'adds no reason for one in another repository, which open_elsewhere holds the issue open for already' do
+      response = with_sub_issues(blocked_node(5, upstream, labels: ['discovery'], open: 1))
+
+      in_both_modes(response).each do |output|
+        expect(output['held']).to eq([{ 'reference' => '#24', 'reasons' => ['open_elsewhere'] },
+                                      { 'reference' => 'example-owner/upstream#5', 'reasons' => ['open_elsewhere'] }])
+      end
+    end
+
+    it 'gives none to close by hand on a base other than the default branch, beside one that is ready' do
+      ledger = "- [ ] **L1 One.**\n- [x] #31 Waits\n- [ ] #32 Ready\n"
+      response = with_sub_issues(waits, sub_issue_node(32), ledger: ledger)
+
+      in_both_modes(response, items: 'L1,#32', base: 'feat/20-parent').each do |output|
+        expect(output.values_at('closes_lines', 'close_by_hand', 'held')).to eq([[], [32], waiting_held])
+      end
+    end
+
+    it 'names why it waits beside a ledger line it cannot place' do
+      response = with_sub_issues(waits, ledger: "- [x] #31 Waits\n[ ] **L2 No list marker.**\n")
+      _exit_code, output = closes(response, boxes: '1,2,3')
+
+      expect(output.values_at('closes_lines', 'held'))
+        .to eq([[], [{ 'reference' => '#24', 'reasons' => %w[boxes_ambiguous sub_issue_waiting] },
+                     { 'reference' => '#31', 'reasons' => %w[boxes_ambiguous waiting_blocked] }]])
+    end
+  end
+
   describe 'the base' do
     it 'gives the numbers to close by hand, and no Closes lines, for a base other than the default branch' do
       response = with_sub_issues(sub_issue_node(31), ledger: "- [ ] #31 Ours\n")

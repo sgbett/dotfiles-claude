@@ -6,7 +6,9 @@ module Do
   # acceptance box, and no sub-issue in another repository is still open,
   # one whose author isn't trusted counting as open. Each of this
   # repository's sub-issues in the ledger closes once its box is verified.
-  # A box already ticked was verified by an earlier run.
+  # A box already ticked was verified by an earlier run. A sub-issue here
+  # that waits to be built (IssueView#waiting) never closes, whatever its
+  # box says, and holds the issue open (sgbett/dotfiles-claude#46).
   class Closing
     # An issue left open: the issue itself, a sub-issue here, or one
     # elsewhere. +unverified+, for the issue, lists the boxes (positions) or
@@ -56,7 +58,12 @@ module Do
     end
 
     def issue_reasons
-      @issue_reasons ||= [*@unplaced, criteria_reason, *elsewhere_reasons(elsewhere)].compact
+      @issue_reasons ||= [*@unplaced, criteria_reason, waiting_reason, *elsewhere_reasons(elsewhere)].compact
+    end
+
+    # Whoever wrote it and wherever its box is, or whether it has one.
+    def waiting_reason
+      :sub_issue_waiting if @view.query.sub_issues.any? { |sub_issue| waiting?(sub_issue) }
     end
 
     def criteria_reason
@@ -96,17 +103,29 @@ module Do
     end
 
     def verified_sub_issues
-      sub_issue_items.select { |item| verified?(item) }.map { |item| item.sub_issue.number }
+      verified = sub_issue_items.select { |item| verified?(item) }.map(&:sub_issue)
+      verified.reject { |sub_issue| waiting?(sub_issue) }.map(&:number)
     end
 
-    # This repository's open sub-issues that QA hasn't verified, in the
-    # ledger or not: every one, when its boxes can't be placed.
+    # This repository's open sub-issues that QA hasn't verified or that
+    # wait, in the ledger or not: every one, when its boxes can't be placed.
     def sub_issues_held
-      return open_here.map { |sub_issue| Held.new(record: sub_issue, reasons: @unplaced) } unless @unplaced.empty?
+      held = open_here
+      held = held.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) } if @unplaced.empty?
+      held.map { |sub_issue| Held.new(record: sub_issue, reasons: sub_issue_reasons(sub_issue)) }
+    end
 
-      open_here.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) }.map do |sub_issue|
-        Held.new(record: sub_issue, reasons: [in_ledger?(sub_issue) ? :unverified_items : :not_in_ledger])
-      end
+    # A waiting sub-issue's reasons stand in for its ledger box's.
+    def sub_issue_reasons(sub_issue)
+      waiting = @view.waiting(sub_issue)
+      return [*@unplaced, *waiting] unless @unplaced.empty?
+      return waiting unless waiting.empty?
+
+      [in_ledger?(sub_issue) ? :unverified_items : :not_in_ledger]
+    end
+
+    def waiting?(sub_issue)
+      !@view.waiting(sub_issue).empty?
     end
 
     def open_here
