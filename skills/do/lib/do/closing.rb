@@ -8,8 +8,6 @@ module Do
   # repository's sub-issues in the ledger closes once its box is verified.
   # A box already ticked was verified by an earlier run.
   class Closing
-    CLOSED = 'CLOSED'
-
     # An issue left open: the issue itself, a sub-issue here, or one
     # elsewhere. +unverified+, for the issue, lists the boxes (positions) or
     # ledger items (ids) QA has yet to verify.
@@ -69,7 +67,7 @@ module Do
 
     # Why +records+, sub-issues in other repositories, hold an issue open.
     def elsewhere_reasons(records)
-      [(:open_elsewhere if records.any? { |record| open?(record) }),
+      [(:open_elsewhere if records.any?(&:open?)),
        (:untrusted_elsewhere unless records.all? { |record| trusted?(record) })].compact
     end
 
@@ -112,7 +110,7 @@ module Do
     end
 
     def open_here
-      @view.query.sub_issues.select { |sub_issue| @view.here?(sub_issue) && open?(sub_issue) }
+      @view.query.sub_issues.select { |sub_issue| @view.here?(sub_issue) && sub_issue.open? }
     end
 
     def in_ledger?(sub_issue)
@@ -128,11 +126,6 @@ module Do
         reasons = elsewhere_reasons([sub_issue])
         Held.new(record: sub_issue, reasons: reasons) unless reasons.empty?
       end
-    end
-
-    # A state GitHub didn't give counts as open.
-    def open?(record)
-      record.state != CLOSED
     end
 
     def trusted?(record)

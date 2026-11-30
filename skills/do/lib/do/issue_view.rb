@@ -7,8 +7,8 @@ require_relative 'visibility'
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
   # trusted, what GitHub text may name, which comment is the ledger,
-  # whether the issue or its parent is a discovery and whether it waits on
-  # another.
+  # whether the issue or its parent is a discovery, whether it waits on
+  # another and which of its sub-issues wait to be built.
   class IssueView
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
@@ -51,6 +51,18 @@ module Do
     # counts.
     def blocked?
       query.open_blockers.positive?
+    end
+
+    # Why +record+, a sub-issue, waits to be built: :waiting_discovery when
+    # it is labelled discovery, :waiting_blocked while it has an open
+    # "blocked by" link. Only an open sub-issue here waits, as one elsewhere
+    # is never built here.
+    def waiting(record)
+      raise ArgumentError, "not a sub-issue's record" if record.labels.nil? || record.open_blockers.nil?
+      return [] unless here?(record) && record.open?
+
+      [(:waiting_discovery if discovery_label?(record.labels)),
+       (:waiting_blocked if record.open_blockers.positive?)].compact
     end
 
     # :issue and :parent when their authors aren't trusted.

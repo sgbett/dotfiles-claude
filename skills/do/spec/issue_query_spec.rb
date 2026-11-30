@@ -106,6 +106,25 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
+  it "reads each sub-issue's label names and open blockers, raised to the open ones it lists" do
+    nodes = [blocked_node(31, open: 1, states: ['CLOSED'], labels: %w[discovery x]),
+             blocked_node(32, states: %w[OPEN OPEN CLOSED])]
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection(nodes) })
+
+    expect(fetch.sub_issues.map { |sub_issue| sub_issue.to_h.values_at(:labels, :open_blockers) })
+      .to eq([[%w[discovery x], 1], [[], 2]])
+  end
+
+  it "raises IncompleteResults when a sub-issue's labels overflow a page, and UnexpectedResponse without its count" do
+    cut_off = issue_node(31, recorded_repository).merge('labels' => connection([], more: true))
+    uncounted = issue_node(31, recorded_repository).except('issueDependenciesSummary')
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([cut_off]) })
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([uncounted]) })
+
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+    expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse)
+  end
+
   it "counts an open blocker it lists but can't name, should GitHub's count leave it out" do
     expect_issue_query(issue_response { |issue| block!(issue, 0, [blocker_node(6).merge('repository' => nil)]) })
     result = fetch

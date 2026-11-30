@@ -31,7 +31,15 @@ query PreflightFacts($owner: String!, $name: String!, $number: Int!, $branchQuer
         }
         subIssues(first: 100) {
           pageInfo { hasNextPage hasPreviousPage }
-          nodes { ...issueFacts }
+          nodes {
+            ...issueFacts
+            labels(first: 100) {
+              pageInfo { hasNextPage hasPreviousPage }
+              nodes { name }
+            }
+            issueDependenciesSummary { blockedBy }
+            blockedBy(first: 100) { nodes { state } }
+          }
         }
         projectItems(first: 20) { totalCount }
         comments(first: 100) {

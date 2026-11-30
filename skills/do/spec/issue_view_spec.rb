@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require_relative '../lib/do/issue_query'
+require_relative '../lib/do/issue_view'
+require_relative 'support/issue_responses'
+
+RSpec.describe Do::IssueView do
+  include Do::Testing::IssueResponses
+
+  # The view of the recorded issue with sub-issues +nodes+ and, if given,
+  # a parent.
+  def view(*nodes, parent: nil)
+    expect_issue_query(issue_response do |issue|
+      issue['subIssues'] = connection(nodes)
+      issue['parent'] = parent
+    end)
+    described_class.new(Do::IssueQuery.new(SkillSupport::Gh.new(host: 'github.com', runner: fake_runner))
+                                      .fetch(recorded_repository, 24))
+  end
+
+  describe '#waiting' do
+    let(:upstream) { 'example-owner/upstream' }
+
+    it 'reads a sub-issue here as waiting while it is labelled discovery, in any case, or has an open blocker' do
+      cases = { {} => [],
+                { labels: %w[project:hlr discovery] } => [:waiting_discovery],
+                { labels: ['Discovery'] } => [:waiting_discovery],
+                { open: 1 } => [:waiting_blocked],
+                { states: %w[CLOSED OPEN] } => [:waiting_blocked],
+                { labels: ['discovery'], open: 2 } => %i[waiting_discovery waiting_blocked] }
+
+      cases.each do |options, reasons|
+        issue_view = view(blocked_node(31, **options))
+
+        expect(issue_view.waiting(issue_view.query.sub_issues.first)).to eq(reasons), options.inspect
+      end
+    end
+
+    it 'never reads a closed one as waiting, nor one whose only blockers are closed' do
+      closed = blocked_node(31, labels: ['discovery'], open: 1).merge('state' => 'CLOSED')
+      unblocked = blocked_node(32, states: ['CLOSED'])
+      issue_view = view(closed, unblocked)
+
+      expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.waiting(sub_issue) }).to eq([[], []])
+    end
+
+    it 'never reads one in another repository as waiting, as it is never built here' do
+      issue_view = view(issue_node(5, upstream, labels: ['discovery']), blocked_node(6, upstream, open: 1))
+
+      expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.waiting(sub_issue) }).to eq([[], []])
+    end
+
+    it "refuses the issue's record or its parent's, which carry no labels or blocker count of their own" do
+      issue_view = view(parent: issue_node(20, recorded_repository, labels: ['discovery']))
+
+      records = [issue_view.query.issue, issue_view.query.parent]
+
+      expect(records.map { |record| record.to_h.values_at(:labels, :open_blockers) }).to eq([[nil, nil], [nil, nil]])
+      records.each do |record|
+        expect { issue_view.waiting(record) }.to raise_error(ArgumentError)
+      end
+    end
+  end
+end

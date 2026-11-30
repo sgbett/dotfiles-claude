@@ -64,13 +64,23 @@ module Do
       end
 
       # A parent or sub-issue node, edited by its author alone; +labels+ are
-      # the names of a parent's labels.
+      # the names of its labels. Like a sub-issue's, it has no blockers.
       def issue_node(number, repository, by: viewer_authored, visibility: 'PUBLIC', labels: [])
         { 'id' => "I_example#{number}", 'number' => number, 'title' => "Example issue #{number}", 'state' => 'OPEN',
           **by, 'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
                                   'owner' => { 'login' => repository.split('/').first } },
           'labels' => connection(labels.map { |name| { 'name' => name } }),
+          'issueDependenciesSummary' => { 'blockedBy' => 0 }, 'blockedBy' => { 'nodes' => [] },
           'userContentEdits' => editors([by.dig('author', 'login')]), 'timelineItems' => connection([]) }
+      end
+
+      # A sub-issue node with GitHub's count of +open+ blockers and blockers
+      # listed in +states+, which is all the query asks of a sub-issue's;
+      # +options+ as for issue_node.
+      def blocked_node(number, repository = HERE, open: 0, states: [], **options)
+        issue_node(number, repository, **options).tap do |node|
+          block!(node, open, states.map { |state| { 'state' => state } })
+        end
       end
 
       # A node of the issue's blockedBy list, with only what the query asks

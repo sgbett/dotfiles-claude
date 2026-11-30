@@ -54,7 +54,8 @@ module Do
 
     # What issue +number+ of +repository+ ("owner/repo") is, as a Result.
     # Raises IncompleteResults when the issue's labels, its parent's, its
-    # sub-issues, the branches or their pull requests overflow a page.
+    # sub-issues or theirs, the branches or their pull requests overflow a
+    # page.
     def fetch(repository, number)
       data = @github.graphql(QUERY, self.class.variables(repository, number))
       ResultMapping.new(data).result
