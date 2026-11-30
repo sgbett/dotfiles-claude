@@ -56,7 +56,7 @@ Give an item a sub-issue only if it needs its own breakdown. Create it with one 
 
 ### 4. Build (developers)
 
-Spawn a developer per item, or per sub-issue in this repository — in parallel where independent and touching different files, else in sequence. Build no sub-issue `facts` marks `waiting`, nor its work under another item: leave its label, links and blockers alone, name it to the user and go on with the rest. Each reads its item and the relevant code; implements clean, idiomatic, tested code; runs the project's linter on changed files and fixes offences; runs the relevant tests; **commits only its own paths** (`git commit -- <paths>`; developers share one index) as a Conventional Commit referencing the issue, e.g. `feat: add X (#NN)`; and reports completion. Blockers go as a comment on the issue or sub-issue, never a silent work-around.
+Spawn a developer per item, or per sub-issue in this repository — in parallel where independent and touching different files, else in sequence. Build no sub-issue whose `waiting` list in `facts` isn't empty, nor its work under another item: leave its label, links and blockers alone, name it to the user and go on with the rest. Each reads its item and the relevant code; implements clean, idiomatic, tested code; runs the project's linter on changed files and fixes offences; runs the relevant tests; **commits only its own paths** (`git commit -- <paths>`; developers share one index) as a Conventional Commit referencing the issue, e.g. `feat: add X (#NN)`; and reports completion. Blockers go as a comment on the issue or sub-issue, never a silent work-around.
 
 ### 5. QA
 
