@@ -9,10 +9,15 @@ module Do
   # the Copilot reviewer's own run, and every repository with the Copilot
   # signal would read as having CI. GitHub can't sort pull requests by merge
   # time, so the latest merge is the latest among a page of recently updated
-  # merged pull requests, not the first one listed. A base with none merged
-  # into it has no CI to report.
+  # merged pull requests, not the first one listed. Anyone who can comment
+  # can make an older merged pull request recently updated, so enough such
+  # comments could push the latest merge off the page; either wrong answer
+  # only opens a draft or a ready pull request. A base with none merged into
+  # it has no CI to report.
   class CiSignal
     QUERY = File.read(File.join(__dir__, 'ci_signal.graphql'))
+    HEADLESS = 'a merged pull request came back without its head'
+    UNCOUNTED = "a merged pull request's head came back without its count of checks"
 
     # +pull_request+ is the number of the merged pull request read, nil when
     # there was none.
@@ -56,10 +61,20 @@ module Do
       nodes
     end
 
-    # A head with no rollup has had no check at all.
+    # A head with no rollup has had no check at all; any other shape is an
+    # answer this can't read, never a guess that there were none.
     def checks_on_head(node)
-      count = node.dig('commits', 'nodes', -1, 'commit', 'statusCheckRollup', 'contexts', 'totalCount')
-      count.is_a?(Integer) ? count : 0
+      heads = node.dig('commits', 'nodes')
+      head = heads.last['commit'] if heads.is_a?(Array) && heads.last.is_a?(Hash)
+      raise SkillSupport::UnexpectedResponse, HEADLESS unless head.is_a?(Hash)
+
+      rollup = head['statusCheckRollup']
+      return 0 if rollup.nil?
+
+      count = rollup.dig('contexts', 'totalCount') if rollup.is_a?(Hash)
+      raise SkillSupport::UnexpectedResponse, UNCOUNTED unless count.is_a?(Integer)
+
+      count
     end
   end
 end

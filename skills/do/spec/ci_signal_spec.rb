@@ -48,8 +48,8 @@ RSpec.describe Do::CiSignal do
     end
 
     it 'is the greater number of two merged in the same second' do
-      expect_ci_signal(response: ci_response([ci_node(42, '2026-11-01T09:00:00Z', checks: 1),
-                                              ci_node(41, '2026-11-01T09:00:00Z')]))
+      expect_ci_signal(response: ci_response([ci_node(41, '2026-11-01T09:00:00Z'),
+                                              ci_node(42, '2026-11-01T09:00:00Z', checks: 1)]))
 
       expect(read.to_h).to eq(present: true, pull_request: 42)
     end
@@ -68,12 +68,30 @@ RSpec.describe Do::CiSignal do
   end
 
   describe 'a read that fails' do
+    # A pull request whose commits came back as +commits+.
+    def with_commits(commits)
+      ci_node(41, '2026-11-01T09:00:00Z').merge('commits' => commits)
+    end
+
+    let(:headless) do
+      [nil, {}, { 'nodes' => 'x' }, { 'nodes' => [] }, { 'nodes' => [nil] }, { 'nodes' => [{ 'commit' => nil }] },
+       { 'nodes' => [{}] }]
+        .map { |commits| [ci_response([with_commits(commits)]), /without its head/] }
+    end
+    let(:uncounted) do
+      [{ 'nodes' => [{ 'commit' => { 'statusCheckRollup' => 7 } }] },
+       { 'nodes' => [{ 'commit' => { 'statusCheckRollup' => { 'contexts' => nil } } }] },
+       { 'nodes' => [{ 'commit' => { 'statusCheckRollup' => { 'contexts' => { 'totalCount' => '5' } } } }] }]
+        .map { |commits| [ci_response([with_commits(commits)]), /without its count of checks/] }
+    end
+
     it 'fails as a tool on an answer it cannot read, never guessing either way' do
       [[{ 'data' => { 'repository' => nil } }, /no repository/],
        [{ 'data' => { 'repository' => { 'pullRequests' => { 'nodes' => {} } } } }, /something other than a list/],
        [ci_response([1]), /something other than a list/],
        [ci_response([ci_node(41, nil, checks: 1)]), /without its number or merge time/],
-       [ci_response([ci_node(nil, '2026-11-01T09:00:00Z', checks: 1)]), /without its number or merge time/]]
+       [ci_response([ci_node(nil, '2026-11-01T09:00:00Z', checks: 1)]), /without its number or merge time/],
+       *headless, *uncounted]
         .each do |response, message|
           expect_ci_signal(response: response)
 
