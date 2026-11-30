@@ -97,7 +97,8 @@ RSpec.describe Do::IssueQuery do
 
   it "reads the issue's blockers, skipping any node it can't read, as the count decides" do
     expect_issue_query(issue_response do |issue|
-      block!(issue, 2, [nil, { 'number' => 5 }, blocker_node(8, 'example-owner/hidden', visibility: 'PRIVATE')])
+      block!(issue, 2, [nil, { 'number' => 5 }, blocker_node(6, 'example-owner/not a name'),
+                        blocker_node(8, 'example-owner/hidden', visibility: 'PRIVATE')])
     end)
     result = fetch
 

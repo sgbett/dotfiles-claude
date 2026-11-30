@@ -6,7 +6,9 @@ module Do
   # The issue's "blocked by" links in IssueQuery's data. GitHub's count of
   # the open ones decides, as it has no page limit; the list only names
   # them, so a node that came back null or partial, as for a blocker the
-  # viewer can't see, is skipped, never a failure that would hide a stop.
+  # viewer can't see, is skipped, never a failure that would hide a stop;
+  # so is one whose repository's name isn't a name's shape, as the name is
+  # printed.
   class BlockerMapping
     def initialize(node)
       @node = node
@@ -35,7 +37,7 @@ module Do
 
     def repository(node)
       name, owner = node.is_a?(Hash) ? [node['nameWithOwner'], node.dig('owner', 'login')] : []
-      return unless [name, owner].all?(String)
+      return unless [name, owner].all?(String) && SkillSupport::Identifiers::REPOSITORY.match?(name)
 
       Repository.new(name_with_owner: name, owner: owner, visibility: node['visibility'])
     end

@@ -9,9 +9,9 @@ module Do
   # trusted, what GitHub text may name, which comment is the ledger,
   # whether the issue is a discovery and whether it waits on another.
   class IssueView
+    OPEN = 'OPEN'
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
-    OPEN = 'OPEN'
 
     attr_reader :query, :trust, :ledger, :ignored_markers
 
@@ -22,7 +22,7 @@ module Do
       @ledger, @ignored_markers = locate_ledger
     end
 
-    # The issue's parent or one of its sub-issues: may GitHub text name it?
+    # The issue's parent, a sub-issue or a blocker: may GitHub text name it?
     def nameable?(record)
       Visibility.nameable?(record.repository, query.repository)
     end
