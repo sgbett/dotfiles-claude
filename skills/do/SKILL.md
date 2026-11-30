@@ -80,7 +80,7 @@ Never open the PR on red tests, draft or not: QA's local run is what counts. Run
 
 **Then record the work**, once the PR is open and never before: the step that habitually gets missed. Tick what QA verified with `"${CLAUDE_SKILL_DIR}/bin/record" tick '<facts.reference>' --ledger '<ids>'`; mark each open gate finding with `"${CLAUDE_SKILL_DIR}/bin/record" gate mark '<facts.reference>' --k G<k> --state <fixed | user-decided>`; close each issue in `close_by_hand` now, with a note naming the PR (`#P`), not a commit, which a rebase replaces; and last, `"${CLAUDE_SKILL_DIR}/bin/record" tick '<facts.reference>' --issue-boxes <positions> --boxes-digest <facts.issue.boxes_digest>`, each only when it has some. Report the PR URL.
 
-**Then, with `copilot_review.signal`, draft or ready,** run `Skill(skill: "copilot-check", args: "<P> chained")`, leaving out `chained` unless this run opened the PR, so the repository's rules decide promotion, and stop if its `setup` doesn't name the PR target. Until it ends, its Scripts rule governs its own calls, the Visibility invariant covers its findings in code this PR didn't change, and its Phase 6 report ends the run.
+**Then, with `closes`' `copilot_review.signal`, draft or ready,** run `Skill(skill: "copilot-check", args: "<P> chained")`, leaving out `chained` unless this run opened the PR, so the repository's rules decide promotion, and stop if its `setup` doesn't name the PR target. Until it ends, its Scripts rule governs its own calls, the Visibility invariant covers its findings in code this PR didn't change, and its Phase 6 report ends the run.
 
 ## Rewinds (any step)
 
