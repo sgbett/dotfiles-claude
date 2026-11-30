@@ -31,7 +31,7 @@ RSpec.describe Do::IssueQuery do
     expect([result.comments.map(&:database_id), result.comments_complete])
       .to eq([[6_867_069_660, 6_881_236_280], true])
     expect(result.labels.map(&:name)).to include('project:hlr', 'discovery')
-    expect(result.issue_labels).to eq(['project:hlr'])
+    expect(result.issue.labels).to eq(['project:hlr'])
     expect([result.open_blockers, result.blockers]).to eq([0, []])
     expect([result.parent, result.sub_issues, result.branches, result.project_items]).to eq([nil, [], [], 0])
   end
@@ -95,14 +95,49 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
-  it "reads the parent's labels, empty without a parent, and raises IncompleteResults when they overflow a page" do
+  it "reads the parent's labels, and raises IncompleteResults when they overflow a page" do
     parent = issue_node(20, recorded_repository, labels: %w[project:hlr discovery])
     cut_off = issue_node(20, recorded_repository).merge('labels' => connection([], more: true))
     expect_issue_query(issue_response)
     expect_issue_query(issue_response { |issue| issue['parent'] = parent })
     expect_issue_query(issue_response { |issue| issue['parent'] = cut_off })
 
-    expect([fetch, fetch].map(&:parent_labels)).to eq([[], %w[project:hlr discovery]])
+    expect([fetch.parent, fetch.parent.labels]).to eq([nil, %w[project:hlr discovery]])
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
+  it "reads each sub-issue's label names and open blockers, raised to the open ones it lists" do
+    nodes = [blocked_node(31, open: 1, states: ['CLOSED'], labels: %w[discovery x]),
+             blocked_node(32, states: %w[OPEN OPEN CLOSED])]
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection(nodes) })
+
+    expect(fetch.sub_issues.map { |sub_issue| sub_issue.to_h.values_at(:labels, :open_blockers) })
+      .to eq([[%w[discovery x], 1], [[], 2]])
+  end
+
+  it "raises IncompleteResults when a sub-issue's labels overflow a page, and UnexpectedResponse without its count" do
+    cut_off = issue_node(31, recorded_repository).merge('labels' => connection([], more: true))
+    uncounted = issue_node(31, recorded_repository).except('issueDependenciesSummary')
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([cut_off]) })
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([uncounted]) })
+
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+    expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse)
+  end
+
+  it "counts each sub-issue's own open sub-issues, a null one or one without a state among them" do
+    nodes = [with_own_sub_issues(blocked_node(31), ['OPEN', 'CLOSED', nil]),
+             with_own_sub_issues(blocked_node(32), ['CLOSED']), blocked_node(33)]
+    nodes.first['subIssues']['nodes'] << {}
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection(nodes) })
+
+    expect(fetch.sub_issues.map(&:open_sub_issues)).to eq([3, 0, 0])
+  end
+
+  it "raises IncompleteResults when a sub-issue's own sub-issues overflow a page, as one could be open" do
+    cut_off = with_own_sub_issues(blocked_node(31), ['CLOSED'], more: true)
+    expect_issue_query(issue_response { |issue| issue['subIssues'] = connection([cut_off]) })
+
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 

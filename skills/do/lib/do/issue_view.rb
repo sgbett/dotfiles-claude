@@ -7,8 +7,8 @@ require_relative 'visibility'
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
   # trusted, what GitHub text may name, which comment is the ledger,
-  # whether the issue or its parent is a discovery and whether it waits on
-  # another.
+  # whether the issue or its parent is a discovery, whether it waits on
+  # another and which of its sub-issues wait to be built.
   class IssueView
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
@@ -38,19 +38,46 @@ module Do
 
     # Whether what to do is still open: the issue is labelled discovery.
     def discovery?
-      discovery_label?(query.issue_labels)
+      discovery_label?(query.issue.labels)
     end
 
     # Whether what the issue is part of is still open: a sub-issue made
     # before its parent's question was reopened carries no label of its own.
     def parent_discovery?
-      discovery_label?(query.parent_labels)
+      !query.parent.nil? && discovery_label?(query.parent.labels)
     end
 
     # Whether the issue has an open "blocked by" link. A closed one never
     # counts.
     def blocked?
       query.open_blockers.positive?
+    end
+
+    # Why +record+, a sub-issue, waits to be built: :waiting_discovery when
+    # it is labelled discovery, :waiting_blocked while it has an open
+    # "blocked by" link. Only an open sub-issue here waits, as one elsewhere
+    # is never built here.
+    def waiting(record)
+      raise ArgumentError, "not a sub-issue's record" if record.open_blockers.nil?
+      return [] unless here?(record) && record.open?
+
+      [(:waiting_discovery if discovery_label?(record.labels)),
+       (:waiting_blocked if record.open_blockers.positive?)].compact
+    end
+
+    # Whether +record+, a sub-issue, has an open sub-issue of its own, so is
+    # itself a parent the PR mustn't close.
+    def open_sub_issues?(record)
+      raise ArgumentError, "not a sub-issue's record" if record.open_sub_issues.nil?
+
+      record.open_sub_issues.positive?
+    end
+
+    # The ledger's first item this run builds, past any sub-issue that
+    # waits; nil without a ledger.
+    def first_unbuilt
+      waiting = query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
+      ledger&.first_unbuilt(except: waiting)
     end
 
     # :issue and :parent when their authors aren't trusted.

@@ -7,14 +7,17 @@ module Do
   # run builds, and whether it records adopted criteria. No text of it is
   # printed.
   class LedgerReport
-    def initialize(ledger)
+    # +view+ answers why a sub-issue waits to be built and which item to
+    # build first (IssueView#waiting, #first_unbuilt).
+    def initialize(ledger, view)
       @ledger = ledger
+      @view = view
     end
 
     def fields
       comment.merge(items: @ledger.placed_items.map { |item| item(item) }, boxes_ambiguous: !@ledger.ambiguous.empty?,
                     gates: @ledger.gates.map { |gate| { id: gate.id, state: gate.state } },
-                    first_unbuilt: @ledger.first_unbuilt&.id, adopted_criteria: @ledger.adopted_criteria?)
+                    first_unbuilt: @view.first_unbuilt&.id, adopted_criteria: @ledger.adopted_criteria?)
     end
 
     private
@@ -28,7 +31,9 @@ module Do
 
     def item(item)
       fields = { id: item.id, position: item.position, kind: item.kind, checked: item.checked }
-      item.sub_issue ? fields.merge(sub_issue: item.sub_issue.id, state: item.sub_issue.state) : fields
+      return fields unless item.sub_issue
+
+      fields.merge(sub_issue: item.sub_issue.id, state: item.sub_issue.state, waiting: @view.waiting(item.sub_issue))
     end
   end
 end

@@ -48,12 +48,10 @@ module Do
       @comment = comment
       @sub_issues = sub_issues
       @home = home
-      @gates = []
-      @adopted_criteria = false
       lines = BlockReader.read(comment.body)
       boxes, @ambiguous = Checklist.read(lines, target: :ledger)
       @items = boxes.map { |box| item(box) }
-      lines.each { |line| read(line.text, line.index) unless line.task || QUOTED_OR_HIDDEN.include?(line.hidden) }
+      read_plain(lines)
     end
 
     def adopted_criteria?
@@ -76,10 +74,11 @@ module Do
     end
 
     # The first unticked item this run builds, as placed: a line item or a
-    # sub-issue in this repository. A sub-issue elsewhere is tracked, never
-    # built.
-    def first_unbuilt
-      placed_items.find { |item| !item.checked && item.kind != :sub_issue_elsewhere }
+    # sub-issue in this repository whose number +except+ doesn't list, such
+    # as one that waits (IssueView#first_unbuilt). A sub-issue elsewhere is
+    # tracked, never built, and a closed one settled, its box ticked or not.
+    def first_unbuilt(except:)
+      placed_items.find { |item| !item.checked && buildable?(item, except) }
     end
 
     # The items each of +ids+ names, and the ids that name no box, or more
@@ -90,6 +89,22 @@ module Do
     end
 
     private
+
+    def buildable?(item, except)
+      case item.kind
+      when :item then true
+      when :sub_issue then item.sub_issue.open? && !except.include?(item.sub_issue.number)
+      else false
+      end
+    end
+
+    # The gate lines and the adopted heading, which no box, code or HTML
+    # comment holds.
+    def read_plain(lines)
+      @gates = []
+      @adopted_criteria = false
+      lines.each { |line| read(line.text, line.index) unless line.task || QUOTED_OR_HIDDEN.include?(line.hidden) }
+    end
 
     def read(line, index)
       if (gate = GATE_LINE.match(line))

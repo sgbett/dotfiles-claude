@@ -3,9 +3,10 @@
 require_relative 'records'
 
 module Do
-  # The issue's "blocked by" links in IssueQuery's data. GitHub's count of
-  # the open ones decides, as it has no page limit, raised to the open ones
-  # it lists should the two disagree. The list otherwise only names them,
+  # The "blocked by" links in IssueQuery's data of the issue, or of a
+  # sub-issue, whose blockers are only counted, never named. GitHub's count
+  # of the open ones decides, as it has no page limit, raised to the open
+  # ones it lists should the two disagree. The list otherwise only names them,
   # so a node that came back null or partial, as for a blocker the viewer
   # can't see, isn't named, never a failure that would hide a stop; nor is
   # one whose repository's name isn't a name's shape, as the name is
@@ -19,7 +20,11 @@ module Do
     end
 
     def fields
-      { open_blockers: [counted, listed_open].max, blockers: @listed.filter_map { |blocker| blocker(blocker) } }
+      { open_blockers: open_blockers, blockers: @listed.filter_map { |blocker| blocker(blocker) } }
+    end
+
+    def open_blockers
+      [counted, listed_open].max
     end
 
     private

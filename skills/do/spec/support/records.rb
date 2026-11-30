@@ -25,7 +25,7 @@ module Do
       # Edited by its author alone unless +edits+ says otherwise.
       def issue_record(number: 1, repository: home, author: author(), edits: nil, state: 'OPEN')
         Do::IssueRecord.new(id: "I_example#{number}", number: number, title: "Example issue #{number}", state: state,
-                            author: author, repository: repository,
+                            author: author, repository: repository, labels: [],
                             edits: edits || Do::Edits.new(logins: [author.login], complete: true))
       end
 

@@ -5,7 +5,7 @@ How work moves from idea to merged change.
 ## The flow
 
 1. **HLR issue** frames the *why* — problem, outcome, acceptance criteria; a discovery HLR, where what to do is still open, frames its questions instead (see `~/.claude/profiles/work-organisation.md`).
-2. **A discovery HLR is worked out with the owner first.** `/do` stops on one, on a sub-issue of one, and on any issue with an open "blocked by" link. Resolved in place, it loses the `discovery` label only once its body states the result and its acceptance criteria.
+2. **A discovery HLR is worked out with the owner first.** `/do` stops on one, on a sub-issue of one, and on any issue with an open "blocked by" link. Run on a parent, it leaves unbuilt a sub-issue that is itself a discovery HLR or blocked, and keeps the parent open: run it on the parent again once the wait is over. Resolved in place, it loses the `discovery` label only once its body states the result and its acceptance criteria.
 3. **A plan, only when warranted.** `/do`'s breakdown comment is the default design record. A separate plan is for work spanning several workstreams, or with research to keep. If one exists, the **HLR references it** (link the plan path from the issue) and the plan's header names the issue (e.g. `Tracking: #N`).
 4. **`/do <issue>` takes over.** It follows the project's own conventions, decides full path vs lean off-ramp, and breaks the work into line items — a sub-issue only for an item big enough to need its own breakdown. It builds, QAs, runs the security gate when warranted, and opens the PR. Running it is the approval; past the stops in step 2, it stops to ask only when a call isn't clear-cut.
 

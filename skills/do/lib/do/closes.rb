@@ -17,6 +17,10 @@ module Do
   # digest is D. When the body's boxes no longer have it, or a line of the
   # body or the ledger reads like a box Checklist can't place, nothing
   # closes, and the issue is held open for it rather than the run stopped.
+  # The issue closes only once no sub-issue is still open, here or in
+  # another repository, other than those the PR closes beside it; a
+  # sub-issue here that waits to be built never closes. Both are read as
+  # GitHub tells them now rather than as facts did.
   # Beside them it gives the Copilot signal for B (CopilotSignal).
   class Closes
     # +options+ are RecordArguments' Options.

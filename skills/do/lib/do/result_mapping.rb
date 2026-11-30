@@ -6,11 +6,11 @@ require_relative 'slug'
 
 module Do
   # Turns the data IssueQuery's GraphQL query returned into an
-  # IssueQuery::Result of records. The issue's labels, its parent's, its
-  # sub-issues, the branches and their pull requests must have come back whole
-  # (IncompleteResults otherwise); for the repository's labels, comments,
-  # editors and renamers it records whether they did, for the caller to fail
-  # closed on or report.
+  # IssueQuery::Result of records. Every issue record's labels, the
+  # sub-issues, the branches and their pull requests must have come back
+  # whole (IncompleteResults otherwise); for the repository's
+  # labels, comments, editors and renamers it records whether they did, for
+  # the caller to fail closed on or report.
   class ResultMapping
     def initialize(data)
       @data = data
@@ -46,9 +46,7 @@ module Do
 
     def issue_facts
       parent = @node['parent']
-      { issue_labels: label_names(@node), **BlockerMapping.new(@node).fields,
-        parent: parent && issue_record(parent), parent_labels: parent ? label_names(parent) : [],
-        sub_issues: sub_issues,
+      { parent: parent && issue_record(parent), sub_issues: sub_issues, **BlockerMapping.new(@node).fields,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end
@@ -64,7 +62,16 @@ module Do
     end
 
     def sub_issues
-      nodes(@node, 'subIssues').map { |sub_issue| issue_record(sub_issue) }
+      nodes(@node, 'subIssues').map do |node|
+        issue_record(node, open_blockers: BlockerMapping.new(node).open_blockers,
+                           open_sub_issues: open_sub_issues(node))
+      end
+    end
+
+    # A sub-issue's own sub-issues: a cut-off page could hide an open one,
+    # and a node that came back null counts as open.
+    def open_sub_issues(node)
+      nodes(node, 'subIssues').count { |child| IssueRecord.open_state?(child.is_a?(Hash) ? child['state'] : nil) }
     end
 
     def comments
@@ -91,13 +98,14 @@ module Do
         .map { |pull_request| PullRequest.new(number: pull_request['number'], author: author(pull_request)) }
     end
 
-    def issue_record(node)
+    def issue_record(node, **sub_issue_fields)
       unless node['id'].is_a?(String) && node['number'].is_a?(Integer)
         raise SkillSupport::UnexpectedResponse, 'the issue query returned an issue without its id or number'
       end
 
       IssueRecord.new(id: node['id'], number: node['number'], title: node['title'], state: node['state'],
-                      author: author(node), repository: repository(node['repository']), edits: edits(node))
+                      author: author(node), repository: repository(node['repository']), edits: edits(node),
+                      labels: label_names(node), **sub_issue_fields)
     end
 
     def repository(node)
