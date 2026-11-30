@@ -210,6 +210,14 @@ RSpec.describe Do::Closes do
       end
     end
 
+    it "counts a closed one's unticked ledger box as settled, so the issue closes with every other item verified" do
+      delivered = sub_issue_node(31, state: 'CLOSED')
+      response = with_sub_issues(delivered, ledger: "- [ ] **L1 One.**\n- [ ] #31 Delivered\n")
+      _exit_code, output = closes(response, body: '', items: 'L1')
+
+      expect(output.values_at('criteria', 'closes_lines', 'held')).to eq(['ledger_items', ['Closes #24'], []])
+    end
+
     it 'is not held for a closed one' do
       in_both_modes(with_sub_issues(sub_issue_node(31, state: 'CLOSED'))).each do |output|
         expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []])

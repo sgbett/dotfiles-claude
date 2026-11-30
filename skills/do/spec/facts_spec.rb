@@ -640,9 +640,10 @@ RSpec.describe Do::Facts do
         .to eq(['#31 (waiting_discovery)', '#32 (waiting_blocked)', '#33 (waiting_discovery, waiting_blocked)'])
     end
 
-    it "resumes from the first item it can build, past a waiting sub-issue's, and from none when only those are left" do
-      past = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] **L2 Next.**\n- [ ] #34 D\n")
-      none = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #32 B\n- [x] #34 D\n")
+    it "resumes from the first item it can build, past a waiting or closed sub-issue's, and from none when only " \
+       'those are left' do
+      past = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #35 E\n- [ ] **L2 Next.**\n- [ ] #34 D\n")
+      none = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #32 B\n- [x] #34 D\n- [ ] #35 E\n")
 
       expect([past, none].map { |output| [output['ledger']['first_unbuilt'], output['summary']['resume_point']] })
         .to eq([%w[L2 L2], [nil, nil]])

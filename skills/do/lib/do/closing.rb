@@ -91,9 +91,14 @@ module Do
     end
 
     # A sub-issue elsewhere is never built here; the rule for those settles
-    # it instead.
+    # it instead. A closed one here is settled, though its box was never
+    # ticked, as when it was left waiting and delivered by its own run.
     def unverified_items
-      @view.ledger.items.reject { |item| item.kind == :sub_issue_elsewhere || verified?(item) }.map(&:id)
+      @view.ledger.items.reject { |item| settled?(item) || verified?(item) }.map(&:id)
+    end
+
+    def settled?(item)
+      item.kind == :sub_issue_elsewhere || (item.kind == :sub_issue && !item.sub_issue.open?)
     end
 
     def verified?(item)

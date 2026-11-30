@@ -76,7 +76,7 @@ module Do
     # The first unticked item this run builds, as placed: a line item or a
     # sub-issue in this repository whose number +except+ doesn't list, such
     # as one that waits (IssueView#first_unbuilt). A sub-issue elsewhere is
-    # tracked, never built.
+    # tracked, never built, and a closed one settled, its box ticked or not.
     def first_unbuilt(except:)
       placed_items.find { |item| !item.checked && buildable?(item, except) }
     end
@@ -93,7 +93,7 @@ module Do
     def buildable?(item, except)
       case item.kind
       when :item then true
-      when :sub_issue then !except.include?(item.sub_issue.number)
+      when :sub_issue then item.sub_issue.open? && !except.include?(item.sub_issue.number)
       else false
       end
     end

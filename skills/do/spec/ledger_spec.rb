@@ -174,6 +174,14 @@ RSpec.describe Do::Ledger do
                .first_unbuilt(except: [5, 6])).to be_nil
     end
 
+    it "skips a closed sub-issue's unticked box, as it is settled, and is nil when nothing else is left" do
+      sub_issues = [issue_record(number: 5, state: 'CLOSED'), issue_record(number: 6)]
+
+      expect(ledger("- [ ] #5 Delivered\n- [ ] #6 Next\n", sub_issues: sub_issues).first_unbuilt(except: []).id)
+        .to eq('#6')
+      expect(ledger("- [ ] #5 Delivered\n- [x] #6 Done\n", sub_issues: sub_issues).first_unbuilt(except: [])).to be_nil
+    end
+
     it 'is nil when everything this run builds is ticked' do
       ticked = ledger("- [x] **L1 Done.**\n- [ ] example-owner/other-repo#9\n", sub_issues: [elsewhere])
 
