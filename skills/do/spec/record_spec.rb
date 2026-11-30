@@ -12,20 +12,27 @@ RSpec.describe 'skills/do/bin/record' do
   let(:graphql) { %w[api graphql --hostname github.com --input -] }
   let(:issue) { 'sgbett/dotfiles-claude#24' }
   let(:ledger_path) { 'repos/sgbett/dotfiles-claude/issues/comments/6867069660' }
-  let(:ledger) do
-    JSON.parse(fixture('graphql/issue-24.json'))
-        .dig('data', 'repository', 'issueOrPullRequest', 'comments', 'nodes', 0, 'body')
-  end
+  let(:recorded) { JSON.parse(fixture('graphql/issue-24.json')) }
+  let(:ledger_comment) { recorded.dig('data', 'repository', 'issueOrPullRequest', 'comments', 'nodes', 0) }
+  # #24 was recorded with every ledger box ticked, so L1 is unticked again
+  # for a tick to flip.
+  let(:ledger) { ledger_comment['body'].sub('- [x] **L1 ', '- [ ] **L1 ') }
 
   # gh auth status, which comes before any request to the issue's host.
   def login
     { args: %w[auth status --active --hostname github.com] }
   end
 
-  # The request exactly as recorded, which the shim matches byte for byte.
-  def issue_query
-    { args: graphql, stdin: JSON.generate(JSON.parse(fixture('graphql/issue-24.request.json'))),
-      stdout_file: fixture_path('graphql/issue-24.json') }
+  # The request exactly as recorded, which the shim matches byte for byte,
+  # answered as recorded or with +ledger+ as the ledger's body.
+  def issue_query(ledger: nil)
+    answer = if ledger
+               ledger_comment['body'] = ledger
+               { stdout: JSON.generate(recorded) }
+             else
+               { stdout_file: fixture_path('graphql/issue-24.json') }
+             end
+    { args: graphql, stdin: JSON.generate(JSON.parse(fixture('graphql/issue-24.request.json'))), **answer }
   end
 
   def rest(method, path, body, stdin: nil)
@@ -77,7 +84,7 @@ RSpec.describe 'skills/do/bin/record' do
   end
 
   it 'reports the box a dry run would tick, asking gh nothing but its login and the issue query' do
-    shim = install_gh_shim([login, issue_query])
+    shim = install_gh_shim([login, issue_query(ledger: ledger)])
 
     exit_code, stdout, _stderr = run_record('tick', issue, '--ledger', 'L1', '--dry-run')
 
@@ -88,7 +95,7 @@ RSpec.describe 'skills/do/bin/record' do
 
   it 'ticks the ledger in place: a fresh read, the write, then the read back' do
     after = ledger.sub('- [ ] **L1 ', '- [x] **L1 ')
-    shim = install_gh_shim([login, issue_query, rest('GET', ledger_path, ledger),
+    shim = install_gh_shim([login, issue_query(ledger: ledger), rest('GET', ledger_path, ledger),
                             rest('PATCH', ledger_path, after, stdin: JSON.generate('body' => after)),
                             rest('GET', ledger_path, after)])
 
@@ -100,7 +107,8 @@ RSpec.describe 'skills/do/bin/record' do
   end
 
   it 'stops, writing nothing, when the ledger changed since the read' do
-    shim = install_gh_shim([login, issue_query, rest('GET', ledger_path, "#{ledger}\nEdited meanwhile.\n")])
+    shim = install_gh_shim([login, issue_query(ledger: ledger),
+                            rest('GET', ledger_path, "#{ledger}\nEdited meanwhile.\n")])
 
     exit_code, stdout, _stderr = run_record('tick', issue, '--ledger', 'L1')
 

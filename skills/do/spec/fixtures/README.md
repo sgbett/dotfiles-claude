@@ -27,7 +27,7 @@ gh api graphql --hostname github.com --input $F/graphql/missing-issue.request.js
 gh repo view https://github.com/sgbett/dotfiles-claude.git --json nameWithOwner,url > $F/repo-view/origin.json
 ```
 
-`issue-24.json` holds #24 as it stood with its breakdown comment and no branches pushed, `pull-request-25.json` what GitHub answers for a pull request's number, and `missing-issue.json` its `NOT_FOUND` for a number that names nothing.
+`issue-24.json` holds #24 once delivered: closed, every box of its breakdown comment ticked, a second comment after it and no branches left, so the specs that tick a box untick one first; `pull-request-25.json` what GitHub answers for a pull request's number, and `missing-issue.json` its `NOT_FOUND` for a number that names nothing.
 
 `preflight check`'s fixtures were recorded the same way, after also checking that `gh repo view bettison-org/ai-software-architect --json visibility` prints `PUBLIC`. Its three queries' requests come from `Do::CheckQuery`, and `check_query_spec.rb` checks them against the code in the same way. The contents call reads at the base commit `base-master.json` records.
 
@@ -94,7 +94,7 @@ done
 
 ## Synthesised
 
-The specs build every other case in Ruby (`spec/support/issue_responses.rb`) by changing the recorded #24 answer: untrusted authors, parents and sub-issues, other branches and pull requests, cut-off pages and gate lines. Any repository they add is an `example-` one, as no public repository has the sub-issue links they need.
+The specs build every other case in Ruby (`spec/support/issue_responses.rb`) by changing the recorded #24 answer: untrusted authors, parents and sub-issues, the issue's own labels and blockers, other branches and pull requests, cut-off pages and gate lines. Any repository they add is an `example-` one, as no public repository has the sub-issue or blocked-by links they need.
 
 `check`'s other cases are built in `spec/support/check_responses.rb` and the specs themselves: other remotes and forks, pull requests open on the branch, files with a security focus, and the git answers its unit specs expect. Its git layer is tested against real repositories made in each example's sandbox instead; an end-to-end `check` reaches its push URL, `git@github.com:sgbett/dotfiles-claude.git`, through a `GIT_SSH_COMMAND` that serves one of them, never the network.
 

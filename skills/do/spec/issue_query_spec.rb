@@ -27,9 +27,12 @@ RSpec.describe Do::IssueQuery do
       .to eq([:issue, 'sgbett', 'R_kgDOQzoXSg', 'master'])
     expect(result.repository.to_h).to eq(name_with_owner: recorded_repository, owner: 'sgbett', visibility: 'PUBLIC')
     expect(result.issue.author.to_h).to eq(login: 'sgbett', association: 'OWNER', viewer_did_author: true)
-    expect(result.issue.edits.to_h).to eq(logins: ['sgbett'] * 5, complete: true)
-    expect([result.comments.map(&:database_id), result.comments_complete]).to eq([[6_867_069_660], true])
-    expect(result.labels.map(&:name)).to include('project:hlr')
+    expect(result.issue.edits.to_h).to eq(logins: ['sgbett'] * 7, complete: true)
+    expect([result.comments.map(&:database_id), result.comments_complete])
+      .to eq([[6_867_069_660, 6_881_236_280], true])
+    expect(result.labels.map(&:name)).to include('project:hlr', 'discovery')
+    expect(result.issue_labels).to eq(['project:hlr'])
+    expect([result.open_blockers, result.blockers]).to eq([0, []])
     expect([result.parent, result.sub_issues, result.branches, result.project_items]).to eq([nil, [], [], 0])
   end
 
@@ -78,12 +81,55 @@ RSpec.describe Do::IssueQuery do
     end
   end
 
-  it 'records labels cut off at a page, keeping the page, as labels decide nothing' do
+  it "records the repository's labels cut off at a page, keeping the page, as they decide nothing" do
     expect_issue_query(fixture('graphql/issue-24.json'))
     expect_issue_query(issue_response { |_issue, data| data['repository']['labels']['pageInfo']['hasNextPage'] = true })
 
     expect([fetch, fetch].map { |result| [result.labels.length, result.labels_complete] })
-      .to eq([[10, true], [10, false]])
+      .to eq([[11, true], [11, false]])
+  end
+
+  it "raises IncompleteResults when the issue's own labels overflow a page, as one could be discovery" do
+    expect_issue_query(issue_response { |issue| issue['labels']['pageInfo']['hasNextPage'] = true })
+
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
+  it "reads the parent's labels, empty without a parent, and raises IncompleteResults when they overflow a page" do
+    parent = issue_node(20, recorded_repository, labels: %w[project:hlr discovery])
+    cut_off = issue_node(20, recorded_repository).merge('labels' => connection([], more: true))
+    expect_issue_query(issue_response)
+    expect_issue_query(issue_response { |issue| issue['parent'] = parent })
+    expect_issue_query(issue_response { |issue| issue['parent'] = cut_off })
+
+    expect([fetch, fetch].map(&:parent_labels)).to eq([[], %w[project:hlr discovery]])
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
+  it "counts an open blocker it lists but can't name, should GitHub's count leave it out" do
+    expect_issue_query(issue_response { |issue| block!(issue, 0, [blocker_node(6).merge('repository' => nil)]) })
+    result = fetch
+
+    expect([result.open_blockers, result.blockers]).to eq([1, []])
+  end
+
+  it "reads the issue's blockers, skipping any node it can't read, as the count decides" do
+    expect_issue_query(issue_response do |issue|
+      block!(issue, 2, [nil, { 'number' => 5 }, blocker_node(6, 'example-owner/not a name'),
+                        blocker_node(8, 'example-owner/hidden', visibility: 'PRIVATE')])
+    end)
+    result = fetch
+
+    expect([result.open_blockers, result.blockers.map { |blocker| [blocker.number, blocker.state] }])
+      .to eq([2, [[8, 'OPEN']]])
+    expect(result.blockers.first.repository.to_h)
+      .to eq(name_with_owner: 'example-owner/hidden', owner: 'example-owner', visibility: 'PRIVATE')
+  end
+
+  it 'raises UnexpectedResponse without the count of open blockers, which GitHub always gives' do
+    expect_issue_query(issue_response { |issue| issue.delete('issueDependenciesSummary') })
+
+    expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse)
   end
 
   it 'records cut-off comments, editors and renamers for its caller to fail closed on' do

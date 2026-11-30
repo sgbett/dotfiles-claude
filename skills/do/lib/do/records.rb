@@ -32,6 +32,10 @@ module Do
   # The issue, its parent or a sub-issue. The title is GitHub text.
   IssueRecord = Struct.new(:id, :number, :title, :state, :author, :repository, :edits, keyword_init: true)
 
+  # An issue the issue is blocked by: only what names it, as nothing of it
+  # is quoted.
+  Blocker = Struct.new(:number, :state, :repository, keyword_init: true)
+
   # A comment on the issue. The body is GitHub text.
   Comment = Struct.new(:id, :database_id, :author, :body, keyword_init: true)
 

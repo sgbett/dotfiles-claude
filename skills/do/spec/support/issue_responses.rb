@@ -63,12 +63,29 @@ module Do
         authored_by('sgbett', viewer: true)
       end
 
-      # A parent or sub-issue node, edited by its author alone.
-      def issue_node(number, repository, by: viewer_authored, visibility: 'PUBLIC')
+      # A parent or sub-issue node, edited by its author alone; +labels+ are
+      # the names of a parent's labels.
+      def issue_node(number, repository, by: viewer_authored, visibility: 'PUBLIC', labels: [])
         { 'id' => "I_example#{number}", 'number' => number, 'title' => "Example issue #{number}", 'state' => 'OPEN',
           **by, 'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
                                   'owner' => { 'login' => repository.split('/').first } },
+          'labels' => connection(labels.map { |name| { 'name' => name } }),
           'userContentEdits' => editors([by.dig('author', 'login')]), 'timelineItems' => connection([]) }
+      end
+
+      # A node of the issue's blockedBy list, with only what the query asks
+      # of a blocker.
+      def blocker_node(number, repository = HERE, state: 'OPEN', visibility: 'PUBLIC')
+        { 'number' => number, 'state' => state,
+          'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
+                            'owner' => { 'login' => repository.split('/').first } } }
+      end
+
+      # Gives +issue+ GitHub's count of +open+ blockers and +nodes+ as its
+      # blockedBy list.
+      def block!(issue, open, nodes)
+        issue['issueDependenciesSummary'] = { 'blockedBy' => open }
+        issue['blockedBy'] = { 'nodes' => nodes }
       end
 
       # A userContentEdits connection; nil is a deleted account.

@@ -65,27 +65,29 @@ RSpec.describe Do::Facts do
       exit_code, output = facts(fixture('graphql/issue-24.json'))
 
       expect([exit_code, output.keys])
-        .to eq([0, %w[status reference summary repository issue parent sub_issues ledger ignored_markers gate
-                      branches parent_branches slug default_branch read session_only]])
+        .to eq([0, %w[status reference summary repository issue parent sub_issues blocked_by ledger ignored_markers
+                      gate branches parent_branches slug default_branch read session_only]])
       expect(output['reference']).to eq('sgbett/dotfiles-claude#24')
       expect(output['summary']).to eq('issue' => 'sgbett/dotfiles-claude#24', 'untrusted_authors' => [],
-                                      'parent' => nil, 'resume_point' => 'L1', 'open_gate_findings' => [],
+                                      'parent' => nil, 'resume_point' => nil, 'open_gate_findings' => [],
                                       'ambiguous_boxes' => [], 'ignored_markers' => [], 'skipped_sub_issues' => [])
-      expect(output['issue']).to include('number' => 24, 'author' => 'sgbett', 'trusted' => true,
+      expect(output['issue']).to include('number' => 24, 'discovery' => false, 'author' => 'sgbett', 'trusted' => true,
                                          'trust_reason' => 'viewer', 'github_text' => { 'title' => title })
       expect(output.values_at('slug', 'default_branch', 'read'))
         .to eq(['hlr-do-and-copilot-check-move', branch, ['references/resume.md']])
-      expect(output['session_only']).to eq('gate_file' => gate_path, 'not_nameable' => [], 'unusable_branches' => [])
+      expect(output['blocked_by']).to eq('open' => 0, 'issues' => [])
+      expect(output['session_only'])
+        .to eq('gate_file' => gate_path, 'not_nameable' => [], 'blocked_by' => [], 'unusable_branches' => [])
       expect(output['repository'].values_at('default_branch_ref', 'labels_truncated')).to eq(['master', false])
     end
 
-    it 'finds the ledger with items L1 to L11 and no gate lines' do
+    it 'finds the ledger with items L1 to L11, all built, and no gate lines' do
       _exit_code, output = facts(fixture('graphql/issue-24.json'))
 
       expect(output['ledger']).to include('comment_id' => 6_867_069_660, 'author' => 'sgbett', 'gates' => [],
-                                          'first_unbuilt' => 'L1', 'adopted_criteria' => false)
+                                          'first_unbuilt' => nil, 'adopted_criteria' => false)
       expect(output['ledger']['items'].map { |item| item.values_at('id', 'kind', 'checked') })
-        .to eq((1..11).map { |n| ["L#{n}", 'item', false] })
+        .to eq((1..11).map { |n| ["L#{n}", 'item', true] })
     end
 
     it 'prints no body, and GitHub text only under github_text' do
@@ -113,13 +115,13 @@ RSpec.describe Do::Facts do
       expect(run('SGBETT/Dotfiles-Claude#24').last['reference']).to eq('sgbett/dotfiles-claude#24')
     end
 
-    it 'goes on with the first 100 labels when there are more, saying so, as labels decide nothing' do
+    it "goes on with the repository's first 100 labels when there are more, saying so, as they decide nothing" do
       _exit_code, output = facts(issue_response do |_issue, data|
         data['repository']['labels']['pageInfo']['hasNextPage'] = true
       end)
 
       expect([output['status'], output['repository']['labels'].length, output['repository']['labels_truncated']])
-        .to eq(['proceed', 10, true])
+        .to eq(['proceed', 11, true])
     end
   end
 
@@ -399,6 +401,143 @@ RSpec.describe Do::Facts do
 
       expect([exit_code, output['gate']['partial'], output['read']])
         .to eq([0, ['G1'], %w[references/resume.md references/gate-block.md]])
+    end
+  end
+
+  describe 'a discovery issue' do
+    def labelled(*names, &block)
+      issue_response do |issue, data|
+        issue['labels'] = connection(names.map { |name| { 'name' => name } })
+        block&.call(issue, data)
+      end
+    end
+
+    it 'stops, whatever case the label is in, with its facts beside the constant message' do
+      %w[discovery Discovery DISCOVERY].each do |name|
+        exit_code, output = facts(labelled('project:hlr', name))
+
+        expect([exit_code, output.values_at('status', 'reason', 'message')])
+          .to eq([2, ['stop', 'discovery', Do::Reasons::MESSAGES[:discovery]]]), name
+        expect(output['issue']['discovery']).to be(true), name
+      end
+    end
+
+    it 'stops a resumed run, with a trusted ledger, and a fresh one alike' do
+      fresh = labelled('discovery') { |issue| issue['comments'] = connection([]) }
+
+      expect([facts(labelled('discovery')), facts(fresh)].map { |_exit_code, output| output['reason'] })
+        .to eq(%w[discovery discovery])
+    end
+
+    it 'goes on for a label that only contains the word' do
+      expect(facts(labelled('discovery-done', 'not discovery')).last.values_at('status', 'issue'))
+        .to match(['proceed', include('discovery' => false)])
+    end
+
+    it 'stops on an advisory gate finding first, as its "Push nothing" must not hide behind this stop' do
+      write_gate_file("## G1: open\nAnswer: advisory\n\nA flaw.\n")
+
+      expect(facts(labelled('discovery')).last.values_at('reason', 'issue'))
+        .to match(['gate_advisory', include('discovery' => true)])
+    end
+
+    def under(parent_labels, *own_labels)
+      labelled(*own_labels) do |issue|
+        issue['parent'] = issue_node(3, 'example-owner/upstream', labels: parent_labels)
+      end
+    end
+
+    it 'stops on a parent labelled discovery, as a sub-issue made before the question reopened has no label' do
+      exit_code, output = facts(under(%w[project:hlr Discovery]))
+
+      expect([exit_code, output.values_at('status', 'reason', 'message')])
+        .to eq([2, ['stop', 'parent_discovery', Do::Reasons::MESSAGES[:parent_discovery]]])
+      expect([output['issue']['discovery'], output['parent']['discovery']]).to eq([false, true])
+    end
+
+    it "stops on the issue's own label before its parent's, and goes on under a parent without one" do
+      reasons = [under(['discovery'], 'discovery'), under(['project:hlr'])].map do |response|
+        facts(response).last.values_at('status', 'reason')
+      end
+
+      expect(reasons).to eq([%w[stop discovery], ['proceed', nil]])
+    end
+  end
+
+  describe 'a blocked issue' do
+    def blocked(open, nodes, &block)
+      issue_response do |issue, data|
+        block!(issue, open, nodes)
+        block&.call(issue, data)
+      end
+    end
+
+    def stop_reason(response)
+      facts(response).last.values_at('status', 'reason')
+    end
+
+    it 'stops on an open blocker, naming it by reference and state, with no title, beside the constant message' do
+      exit_code, output = facts(blocked(1, [blocker_node(30)]))
+
+      expect([exit_code, output.values_at('status', 'reason', 'message')])
+        .to eq([2, ['stop', 'blocked', Do::Reasons::MESSAGES[:blocked]]])
+      expect(output['blocked_by']).to eq('open' => 1, 'issues' => [{ 'reference' => '#30', 'state' => 'OPEN' }])
+    end
+
+    it "stops on GitHub's count alone, for a blocker the viewer can't see or past the first page" do
+      expect(stop_reason(blocked(1, []))).to eq(%w[stop blocked])
+    end
+
+    it 'stops on an open blocker in the list though the count says none' do
+      expect(stop_reason(blocked(0, [blocker_node(30)]))).to eq(%w[stop blocked])
+    end
+
+    it "stops on an open blocker in the list that it can't name, naming none" do
+      exit_code, output = facts(blocked(0, [blocker_node(30).merge('repository' => nil)]))
+
+      expect([exit_code, output['reason'], output['blocked_by']]).to eq([2, 'blocked', { 'open' => 1, 'issues' => [] }])
+      expect(output['session_only']['blocked_by']).to eq([])
+    end
+
+    it 'goes on when every blocker is closed, still listing them' do
+      _exit_code, output = facts(blocked(0, [blocker_node(30, state: 'CLOSED')]))
+
+      expect(output.values_at('status', 'blocked_by'))
+        .to eq(['proceed', { 'open' => 0, 'issues' => [{ 'reference' => '#30', 'state' => 'CLOSED' }] }])
+    end
+
+    it 'skips a null or partial blocker, never failing, and still stops on the count' do
+      partial = [nil, { 'number' => 5 }, { 'number' => 6, 'state' => 'OPEN', 'repository' => nil },
+                 { 'number' => 7, 'state' => 'OPEN', 'repository' => { 'nameWithOwner' => 'example-owner/x' } },
+                 blocker_node(30)]
+      exit_code, output = facts(blocked(1, partial))
+
+      expect([exit_code, output['reason'], output['blocked_by']['issues'].map { |issue| issue['reference'] }])
+        .to eq([2, 'blocked', ['#30']])
+    end
+
+    it 'names a blocker here or in a public repository, and leaves one that may not be named to session_only' do
+      nodes = [blocker_node(30), blocker_node(5, 'example-owner/public-repo'),
+               blocker_node(8, 'example-owner/hidden', visibility: 'PRIVATE')]
+      _exit_code, output = facts(blocked(3, nodes))
+
+      expect(output['blocked_by']['issues'].map { |issue| issue['reference'] })
+        .to eq(['#30', 'example-owner/public-repo#5'])
+      expect(output['session_only']['blocked_by'])
+        .to eq([{ 'reference' => 'example-owner/hidden#8', 'state' => 'OPEN' }])
+      expect(JSON.generate(output.except('session_only'))).not_to include('example-owner/hidden')
+    end
+
+    it 'stops on an advisory gate finding first, and on discovery before a blocker, the blockers listed either way' do
+      write_gate_file("## G1: open\nAnswer: advisory\n\nA flaw.\n")
+      advisory = facts(blocked(1, [blocker_node(30)])).last
+      FileUtils.rm(gate_path)
+      discovery = facts(blocked(1, [blocker_node(30)]) do |issue|
+        issue['labels'] = connection([{ 'name' => 'discovery' }])
+      end).last
+
+      expect([advisory, discovery].map { |output| [output['reason'], output['blocked_by']['open']] })
+        .to eq([['gate_advisory', 1], ['discovery', 1]])
     end
   end
 

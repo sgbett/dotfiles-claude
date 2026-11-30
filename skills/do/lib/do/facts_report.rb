@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'blockers_report'
 require_relative 'branch_names'
 require_relative 'issue_reference'
 require_relative 'ledger_report'
@@ -23,13 +24,15 @@ module Do
       @gate_path = gate_path
       @parent_branches = parent_branches
       @default_branch = default_branch
+      @blockers = BlockersReport.new(assessment)
     end
 
     def fields
       { reference: reference, summary: Summary.new(@assessment).fields, repository: repository, issue: issue,
-        parent: parent, sub_issues: sub_issues, ledger: ledger, ignored_markers: ignored_markers,
-        gate: @assessment.gate.to_h, branches: branches, parent_branches: parent_branches, slug: slug,
-        default_branch: @default_branch, read: @assessment.read, session_only: session_only }
+        parent: parent, sub_issues: sub_issues, blocked_by: @blockers.fields, ledger: ledger,
+        ignored_markers: ignored_markers, gate: @assessment.gate.to_h, branches: branches,
+        parent_branches: parent_branches, slug: slug, default_branch: @default_branch, read: @assessment.read,
+        session_only: session_only }
     end
 
     private
@@ -40,7 +43,8 @@ module Do
       IssueReference.canonical(@host, @query.repository.name_with_owner, @query.issue.number)
     end
 
-    # Labels are never a trust input, so a cut-off list is said, not fatal.
+    # The repository's labels decide nothing, so a cut-off list is said, not
+    # fatal.
     def repository
       { id: @query.repository_id, name_with_owner: @query.repository.name_with_owner, host: @host,
         owner: @query.repository.owner, visibility: @query.repository.visibility,
@@ -51,8 +55,9 @@ module Do
 
     def issue
       issue = @query.issue
-      { id: issue.id, number: issue.number, state: issue.state, author: issue.author.login,
-        **trust(@assessment.trust.here(issue.author)), project_items: @query.project_items, **boxes,
+      { id: issue.id, number: issue.number, state: issue.state, discovery: @assessment.discovery?,
+        author: issue.author.login, **trust(@assessment.trust.here(issue.author)), project_items: @query.project_items,
+        **boxes,
         github_text: { title: issue.title } }
     end
 
@@ -73,7 +78,7 @@ module Do
     end
 
     def parent
-      @query.parent && related(@query.parent)
+      @query.parent && related(@query.parent).merge(discovery: @assessment.parent_discovery?)
     end
 
     def sub_issues
@@ -126,7 +131,7 @@ module Do
         not_nameable: unnamed.map do |record|
           { id: record.id, reference: @assessment.reference(record), github_text: { title: record.title } }
         end,
-        unusable_branches: unusable_branches }
+        blocked_by: @blockers.session_only, unusable_branches: unusable_branches }
     end
 
     # The default branch's name, this issue's branches' and the parent's.

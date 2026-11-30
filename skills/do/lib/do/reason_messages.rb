@@ -21,6 +21,19 @@ module Do
                           'gh auth login --hostname <host> and run /do again.',
       gate_advisory: 'An open security gate finding was answered advisory: the owner handles it through a ' \
                      'private security advisory, so this run stops. Push nothing.',
+      discovery: 'The issue is labelled discovery: what to do is still open, and working that out with the owner ' \
+                 "comes before /do. Tell the user, and change no label yourself. Once the issue's body states " \
+                 'what was worked out and its acceptance criteria, the owner removing the discovery label is the ' \
+                 'override; removed before then, /do would take the questions as its brief.',
+      parent_discovery: "The issue's parent is labelled discovery: what to do there is still open, and working " \
+                        'that out with the owner comes before /do builds any part of it. Tell the user, and ' \
+                        'change no label or sub-issue link yourself. The way on is the owner resolving the ' \
+                        "parent's discovery and removing its label, or moving this issue out from under it.",
+      blocked: 'The issue has an open "blocked by" link (blocked_by, and session_only.blocked_by for a blocker ' \
+               'that may not be named on GitHub), and /do never delivers a blocked issue. Tell the user, and ' \
+               'neither remove a link nor close a blocker yourself. The way on is the blocker closing, or the ' \
+               "owner removing a link that isn't a strict dependency: loose ordering belongs in the issue's body " \
+               'as Refs #N.',
       no_origin: 'A bare number names an issue in the repository origin resolves to, and this directory has ' \
                  'no origin remote with a URL to resolve it through. A run never changes its issue, so tell ' \
                  'the user to run /do owner/repo#N instead, and end this run.',

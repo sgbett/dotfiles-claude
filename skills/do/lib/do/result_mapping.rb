@@ -1,14 +1,16 @@
 # frozen_string_literal: true
 
+require_relative 'blocker_mapping'
 require_relative 'records'
 require_relative 'slug'
 
 module Do
   # Turns the data IssueQuery's GraphQL query returned into an
-  # IssueQuery::Result of records. The sub-issues, branches and their pull
-  # requests must have come back whole (IncompleteResults otherwise); for
-  # labels, comments, editors and renamers it records whether they did, for
-  # the caller to fail closed on or report.
+  # IssueQuery::Result of records. The issue's labels, its parent's, its
+  # sub-issues, the branches and their pull requests must have come back whole
+  # (IncompleteResults otherwise); for the repository's labels, comments,
+  # editors and renamers it records whether they did, for the caller to fail
+  # closed on or report.
   class ResultMapping
     def initialize(data)
       @data = data
@@ -43,13 +45,22 @@ module Do
     end
 
     def issue_facts
-      { parent: @node['parent'] && issue_record(@node['parent']), sub_issues: sub_issues,
+      parent = @node['parent']
+      { issue_labels: label_names(@node), **BlockerMapping.new(@node).fields,
+        parent: parent && issue_record(parent), parent_labels: parent ? label_names(parent) : [],
+        sub_issues: sub_issues,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end
 
     def labels
       Array(@repository.dig('labels', 'nodes')).map { |label| Label.new(id: label['id'], name: label['name']) }
+    end
+
+    # A cut-off list could hide the discovery label, and an issue holds at
+    # most 100 labels, so one page is the whole list.
+    def label_names(issue)
+      nodes(issue, 'labels').map { |label| label['name'] }
     end
 
     def sub_issues
