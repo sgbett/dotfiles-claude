@@ -36,12 +36,14 @@ module Do
       @boxes.nil? || @boxes.empty? ? :ledger_items : :issue_boxes
     end
 
-    # The numbers of the issues to close, the issue's first.
+    # The numbers of the issues to close, the issue's last: closed by hand
+    # in this order, a run cut short never leaves it closed before a
+    # sub-issue.
     def closing
       return [] unless @unplaced.empty?
 
       issue_number = issue.number if issue_reasons.empty?
-      [issue_number, *verified_sub_issues].compact.uniq
+      [*verified_sub_issues, issue_number].compact.uniq
     end
 
     def held

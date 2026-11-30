@@ -140,7 +140,7 @@ RSpec.describe Do::Closes do
       response = with_sub_issues(sub_issue_node(31), sub_issue_node(32), ledger: ledger)
 
       in_both_modes(response, items: 'L1,#31').each do |output|
-        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24', 'Closes #31', 'Closes #32'], []])
+        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #31', 'Closes #32', 'Closes #24'], []])
       end
     end
 
@@ -234,7 +234,7 @@ RSpec.describe Do::Closes do
       response = with_sub_issues(ready, ledger: "- [ ] **L1 One.**\n- [ ] #31 Ready\n")
 
       in_both_modes(response, items: 'L1,#31').each do |output|
-        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24', 'Closes #31'], []])
+        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #31', 'Closes #24'], []])
       end
     end
 
@@ -272,7 +272,7 @@ RSpec.describe Do::Closes do
       _exit_code, output = closes(response, base: 'feat/20-parent', items: '#31', boxes: '1,2,3')
 
       expect(output.values_at('base', 'default_branch', 'base_is_default', 'closes_lines', 'close_by_hand'))
-        .to eq(['feat/20-parent', 'master', false, [], [24, 31]])
+        .to eq(['feat/20-parent', 'master', false, [], [31, 24]])
     end
   end
 
