@@ -7,7 +7,7 @@ description: Check Copilot Review Comments. Fetches, adversarially verifies, and
 
 Every finding must survive an attempt to refute it before it is acted on, a fix covers its whole class, and the only human touch is a call the autonomy model pauses on.
 
-**Arguments:** `$ARGUMENTS` (a PR number, or nothing for the current branch's PR; `<number> chained` from a skill that opened the draft for this loop).
+**Arguments:** `$ARGUMENTS` (a PR number, or nothing for the current branch's PR; `<number> chained` from a skill that opened the PR for this loop).
 
 ---
 
@@ -43,7 +43,7 @@ Loop control:
 
 **Work in `{checkout}`**: commands and agents start in the session's directory, so edit only under `{checkout}`, run git as `git -C '{checkout}'`, specs and linters after `cd '{checkout}' &&` in the same command, and give every agent `{checkout}` as the code it reads.
 
-**The rubric** is the base branch's `.github/copilot-instructions.md`, which `setup` saves to `{scratch}/rubric.md`, empty when `rubric_found` is false. Copilot reads the head's copy, but the PR can't change the base's, so every use reads that file, never the checkout's. Use it three ways: (a) its `## Do not flag` section is a **false-positive filter**; (b) its flag-lists are the **pattern checklist** for the sibling scan; (c) fixes must **conform** to it so we don't trip the reviewer on our own new code.
+**The rubric** is the base branch's `.github/copilot-instructions.md`, which `setup` saves to `{scratch}/rubric.md`, empty when `rubric_found` is false. Copilot reads the head's copy, but the PR can't change the base's, so every use reads that file, never the checkout's. Use it three ways: (a) its `## Do not flag` section is a **false-positive filter**; (b) its flag-lists are the **pattern checklist** for the sibling scan; (c) fixes must **conform** to it so our new code doesn't trip the reviewer.
 
 ### Copilot's identity — match the account id, never the login
 
@@ -53,7 +53,7 @@ Loop control:
 | REST inline comment, timeline `review_requested` | `Copilot` | `175728472` |
 | GraphQL review or comment `author` | `copilot-pull-request-reviewer` | `BOT_kgDOCnlnWA` |
 
-One `Bot` account, whose login differs by surface and is not its identity: the bare GraphQL login is also held by an unrelated Organization (id 213165537). A query you improvise matches the id — REST `.user.id == 175728472` (`.requested_reviewer.id` on the timeline), GraphQL `author { ... on Bot { id } }` equal to `"BOT_kgDOCnlnWA"` — never a substring, regex or `contains`. **Us** is the viewer: GraphQL `viewerDidAuthor`; in REST, the login from `gh api --hostname '{host}' user --jq .login`.
+One `Bot` account, whose login varies by surface: the bare GraphQL login is also held by an unrelated Organization (id 213165537). A query you improvise matches the id — REST `.user.id == 175728472` (`.requested_reviewer.id` on the timeline), GraphQL `author { ... on Bot { id } }` equal to `"BOT_kgDOCnlnWA"` — never a substring, regex or `contains`. **Us** is the viewer: GraphQL `viewerDidAuthor`; in REST, the login from `gh api --hostname '{host}' user --jq .login`.
 
 ---
 
@@ -145,11 +145,11 @@ Note rounds run, whether it converged, any items paused for the human, and any t
 
 **Promotion.** The rules are `CLAUDE.md` and each file under `.claude/rules/`, read one by one from the base branch through GitHub, never the checkout's, which the PR can change: `gh api --hostname '{host}' -X GET -H 'Accept: application/vnd.github.raw+json' 'repos/{repo}/contents/<path>' -f ref='{base}'`, where only a 404 `Not Found` means absent (a directory gives a listing). Write what they say with the Write tool to `{scratch}/pr-{pr}-rules.json`: `{"draft_flow": <PRs open as drafts>, "merge_is_owners_step": <merging is a later step the owner takes>, "expected_failures": [{"name": "<check>", "text": "<an annotation's text, verbatim>"}]}`, one entry for each annotation text the rules document a check as failing with by design, such as a required aggregate that stays red on every draft, and no other: `check` holds a failure with an annotation not listed, bar the runner's exit-code line. Then run `"${CLAUDE_SKILL_DIR}/bin/promote-check" check --pr {pr} --rules-file '{scratch}/pr-{pr}-rules.json' --start-file '{scratch}/pr0.json' --outcome {outcome} [--reviews-without-findings {review_ids} --bodies-dir '{scratch}/pr-{pr}-round-{n}']`, where `{outcome}` is `converged` on convergence, else `halted`, `timeout`, `stop` or `push-failed`, and `{review_ids}`, left out with the bodies directory when there are none, are the comma-separated `review_id`s of the to-do reviews whose body files from the last round's `threads fetch`, round `{n}`, you read and found no finding in, and no others; `check` holds any whose file there isn't its body now.
 
-**Checks.** Report each of its `checks` by `bucket`. A failure with `documented` true is expected on a draft; on a PR no longer a draft it's left over from a draft run: report the suite as still to come, not as a failure. Any other failure is real.
+**Checks.** Report each of its `checks` by `bucket`. A failure with `documented` true is expected on a draft; on one since marked ready, it's left over: report the suite as still to come, not as a failure. Any other failure is real.
 
 **On `PROMOTE`**, run `gh pr ready {pr} -R '{repository.host}/{repository.name_with_owner}'`, and nothing else the rules list, then `"${CLAUDE_SKILL_DIR}/bin/promote-check" verify --pr {pr} --head {pull_request.head}`. On anything but `proceed`, run `gh pr ready --undo {pr}` with the same `-R` and report that instead (jobs the ready event started keep running). Otherwise report that the PR is ready (CI that skips drafts starts now), `gh pr ready --undo {pr}` reverses it, merging, with the rules' remaining steps, is the owner's call, and Copilot may review it again, which nothing here acts on: read it before merging.
 
-**On `HOLD`**, leave the PR as it is: the verdict is final for the run, so never run `check` again. On a draft (`pull_request.is_draft`), end with the promotion steps from the rules (typically: update the branch, `gh pr ready`, `gh pr merge --auto --merge`), then each of its `reasons`' messages.
+**On `HOLD`**, leave the PR as it is: the verdict is final for the run, so never run `check` again. On a draft (`pull_request.is_draft`), end with the promotion steps from the rules (typically: update the branch, `gh pr ready`, `gh pr merge --auto --merge`), then each of its `reasons`' messages; on one that opened ready, nothing to promote: the rest, without `not_a_draft`, `not_draft_at_start` or resume advice.
 
 Never turn on auto-merge: it merges.
 
