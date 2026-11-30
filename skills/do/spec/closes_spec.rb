@@ -8,17 +8,20 @@ RSpec.describe Do::Closes do
   let(:upstream) { 'example-owner/upstream' }
   let(:body) { "## Acceptance criteria\n\n- [ ] One\n  - [ ] a detail\n- [ ] Two\n```\n- [ ] Quoted\n```\n" }
   let(:copilot) { {} }
+  let(:ci) { {} }
+  let(:copilot_signal) { { rules: fixture('rest/branch-rules-copilot.json'), instructions: "# Review\n" } }
 
   # Runs closes on the recorded issue answered with +response+ and, unless
   # its criteria live in the ledger, an issue body of +body+; any verified
   # boxes come with the body's digest, as facts gave it. The Copilot signal
-  # answers with +copilot+ (CopilotSignalCalls), unless it is nil, for a run
-  # that stops before reading it.
+  # answers with +copilot+ (CopilotSignalCalls) and CI with +ci+
+  # (CiSignalCalls), unless +copilot+ is nil, for a run that stops before
+  # reading either.
   def closes(response = record_response, body: self.body, base: 'master', items: nil, boxes: nil)
     expect_base(base)
     expect_located(response)
     expect_read(Do::Testing::RecordCalls::ISSUE_PATH, body) if body
-    expect_copilot_signal(branch: base, ref: base, **copilot) if copilot
+    expect_review_signals(base, copilot, ci) if copilot
     record('closes', 'sgbett/dotfiles-claude#24', '--base', base, *(['--verified-items', items] if items),
            *(['--verified-boxes', boxes, '--boxes-digest', boxes_digest(body)] if boxes))
   end
@@ -29,9 +32,14 @@ RSpec.describe Do::Closes do
     expect_base(base)
     expect_located(record_response)
     expect_read(Do::Testing::RecordCalls::ISSUE_PATH, edited)
-    expect_copilot_signal(branch: base, ref: base)
+    expect_review_signals(base)
     record('closes', 'sgbett/dotfiles-claude#24', '--base', base, '--verified-boxes', '1,2,3',
            '--boxes-digest', boxes_digest(body))
+  end
+
+  def expect_review_signals(base, copilot = {}, ci_signal = {})
+    expect_copilot_signal(branch: base, ref: base, **copilot)
+    expect_ci_signal(base: base, **ci_signal)
   end
 
   def with_sub_issues(*nodes, ledger: "- [ ] **L1 One.**\n")
@@ -315,15 +323,40 @@ RSpec.describe Do::Closes do
   end
 
   describe 'the Copilot signal' do
-    let(:copilot) { { rules: fixture('rest/branch-rules-copilot.json'), instructions: "# Review\n" } }
+    let(:copilot) { copilot_signal }
 
     it "reports the base's, read here again, after what is held open and before session_only" do
       _exit_code, output = closes(base: 'feat/20-parent', boxes: '1,2,3')
 
       expect(output.keys).to eq(%w[status base default_branch base_is_default closes_lines close_by_hand criteria held
-                                   copilot_review session_only])
+                                   copilot_review ci draft_default session_only])
       expect(output['copilot_review']).to eq('ruleset' => true, 'instructions' => true, 'signal' => true)
     end
+  end
+
+  describe 'CI' do
+    it "reports the base's, read here again, naming the pull request it read" do
+      _exit_code, output = closes(base: 'feat/20-parent', boxes: '1,2,3')
+
+      expect(output['ci']).to eq('present' => false, 'pull_request' => 47)
+    end
+  end
+
+  describe 'the draft default' do
+    { [true, true] => true, [true, false] => false, [false, true] => false, [false, false] => false }
+      .each do |(signal, checks), draft|
+        context "with the Copilot signal #{signal ? 'present' : 'absent'} and CI #{checks ? 'present' : 'absent'}" do
+          let(:copilot) { signal ? copilot_signal : {} }
+          let(:ci) { { response: ci_response([ci_node(48, '2026-11-30T09:00:00Z', checks: (2 if checks))]) } }
+
+          it "is #{draft}" do
+            output = closes(boxes: '1,2,3').last
+
+            expect(output.values_at('draft_default', 'closes_lines')).to eq([draft, ['Closes #24']])
+            expect([output['copilot_review']['signal'], output['ci']['present']]).to eq([signal, checks])
+          end
+        end
+      end
   end
 
   describe 'boxes it cannot place' do

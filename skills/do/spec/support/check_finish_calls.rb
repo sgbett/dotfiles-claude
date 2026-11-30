@@ -3,16 +3,18 @@
 require 'digest'
 require_relative '../../lib/do/scripts_checkout'
 require_relative 'check_responses'
+require_relative 'ci_signal_calls'
 require_relative 'copilot_signal_calls'
 
 module Do
   module Testing
     # The calls of `preflight check`'s last steps, expected on the fake
     # runner: the scripts' own checkout, the security focus, the Copilot
-    # signal and the working tree. See CheckCalls.
+    # signal, CI and the working tree. See CheckCalls.
     module CheckFinishCalls
       include CheckResponses
       include CopilotSignalCalls
+      include CiSignalCalls
 
       SCRIPTS_DEFAULTS = { status: '', ruby_status: '', default: 'refs/remotes/origin/master', ancestor: true,
                            head: BASE_SHA, diff: '' }.freeze
@@ -63,6 +65,11 @@ module Do
       # as for CopilotSignalCalls#expect_copilot_signal.
       def expect_copilot_step(ref: BASE_SHA, repository: HERE, **signal)
         expect_copilot_signal(ref: ref, repository: repository, **signal)
+      end
+
+      # The base branch's latest merge, as CiSignalCalls#expect_ci_signal.
+      def expect_ci_step(**signal)
+        expect_ci_signal(**signal)
       end
 
       def expect_changes_step(status: '')

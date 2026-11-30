@@ -7,6 +7,7 @@ require_relative 'check_arguments'
 require_relative 'check_query'
 require_relative 'check_report'
 require_relative 'checkout'
+require_relative 'ci_signal'
 require_relative 'copilot_signal'
 require_relative 'issue_locator'
 require_relative 'push_remote'
@@ -103,6 +104,7 @@ module Do
       asks = [@branch.ask, examine_scripts.ask].compact
       read_security_focus
       read_copilot_signal
+      read_ci_signal
       @report.changes = @checkout.changes
       fields = @report.fields
       asks.empty? ? SkillSupport::Outcome.proceed(**fields) : SkillSupport::Outcome.ask(asks, **fields)
@@ -124,6 +126,10 @@ module Do
     def read_copilot_signal
       @report.copilot_signal = CopilotSignal.new(@github).read(@issue.repository, branch: @options.base,
                                                                                   ref: @base_commit)
+    end
+
+    def read_ci_signal
+      @report.ci_signal = CiSignal.new(@github).read(@issue.repository, base: @options.base)
     end
 
     # Pull requests into this repository were written in it.

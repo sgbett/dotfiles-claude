@@ -1,0 +1,8 @@
+{
+  "query": "query CiSignal($owner: String!, $name: String!, $base: String!) {\n  repository(owner: $owner, name: $name) {\n    pullRequests(baseRefName: $base, states: [MERGED], first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) {\n      nodes {\n        number\n        mergedAt\n        commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 1) { totalCount } } } } }\n      }\n    }\n  }\n}\n",
+  "variables": {
+    "owner": "sgbett",
+    "name": "bsv-ruby-sdk",
+    "base": "master"
+  }
+}

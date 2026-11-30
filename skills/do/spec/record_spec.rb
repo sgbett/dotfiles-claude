@@ -66,7 +66,9 @@ RSpec.describe 'skills/do/bin/record' do
        { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/.github/copilot-instructions.md
                   -f ref=master],
          exit: 1, stdout_file: fixture_path('contents/rules-not-found.json'),
-         stderr: fixture('contents/rules-not-found.stderr') }]
+         stderr: fixture('contents/rules-not-found.stderr') },
+       { args: graphql, stdin: JSON.generate(JSON.parse(fixture('graphql/ci-signal-none.request.json'))),
+         stdout_file: fixture_path('graphql/ci-signal-none.json') }]
     )
 
     digest = Do::Checklist.scan(JSON.parse(fixture('rest/issue-24.json'))['body'], target: :issue_body).digest
@@ -81,6 +83,7 @@ RSpec.describe 'skills/do/bin/record' do
     expect(output['held'])
       .to eq([{ 'reference' => '#24', 'reasons' => ['unverified_boxes'], 'unverified' => (2..11).to_a }])
     expect(output['copilot_review']).to eq('ruleset' => false, 'instructions' => false, 'signal' => false)
+    expect(output.values_at('ci', 'draft_default')).to eq([{ 'present' => false, 'pull_request' => 47 }, false])
   end
 
   it 'reports the box a dry run would tick, asking gh nothing but its login and the issue query' do

@@ -1,0 +1,11 @@
+query CiSignal($owner: String!, $name: String!, $base: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(baseRefName: $base, states: [MERGED], first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes {
+        number
+        mergedAt
+        commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 1) { totalCount } } } } }
+      }
+    }
+  }
+}
