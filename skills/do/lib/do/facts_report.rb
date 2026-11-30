@@ -40,7 +40,8 @@ module Do
       IssueReference.canonical(@host, @query.repository.name_with_owner, @query.issue.number)
     end
 
-    # Labels are never a trust input, so a cut-off list is said, not fatal.
+    # The repository's labels decide nothing, so a cut-off list is said, not
+    # fatal.
     def repository
       { id: @query.repository_id, name_with_owner: @query.repository.name_with_owner, host: @host,
         owner: @query.repository.owner, visibility: @query.repository.visibility,
@@ -51,8 +52,9 @@ module Do
 
     def issue
       issue = @query.issue
-      { id: issue.id, number: issue.number, state: issue.state, author: issue.author.login,
-        **trust(@assessment.trust.here(issue.author)), project_items: @query.project_items, **boxes,
+      { id: issue.id, number: issue.number, state: issue.state, discovery: @assessment.discovery?,
+        author: issue.author.login, **trust(@assessment.trust.here(issue.author)), project_items: @query.project_items,
+        **boxes,
         github_text: { title: issue.title } }
     end
 

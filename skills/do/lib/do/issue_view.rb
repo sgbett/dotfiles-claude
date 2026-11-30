@@ -6,8 +6,12 @@ require_relative 'visibility'
 
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
-  # trusted, what GitHub text may name, and which comment is the ledger.
+  # trusted, what GitHub text may name, which comment is the ledger, and
+  # whether the issue is a discovery.
   class IssueView
+    # GitHub compares label names ignoring case.
+    DISCOVERY_LABEL = 'discovery'
+
     attr_reader :query, :trust, :ledger, :ignored_markers
 
     # +query+ is IssueQuery's Result for an issue.
@@ -29,6 +33,11 @@ module Do
     # "#M" for an issue here, "owner/repo#M" for one elsewhere.
     def reference(record)
       here?(record) ? "##{record.number}" : "#{record.repository.name_with_owner}##{record.number}"
+    end
+
+    # Whether what to do is still open: the issue is labelled discovery.
+    def discovery?
+      query.issue_labels.any? { |name| name.casecmp?(DISCOVERY_LABEL) }
     end
 
     # :issue and :parent when their authors aren't trusted.

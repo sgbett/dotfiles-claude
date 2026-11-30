@@ -69,9 +69,9 @@ RSpec.describe Do::Facts do
                       branches parent_branches slug default_branch read session_only]])
       expect(output['reference']).to eq('sgbett/dotfiles-claude#24')
       expect(output['summary']).to eq('issue' => 'sgbett/dotfiles-claude#24', 'untrusted_authors' => [],
-                                      'parent' => nil, 'resume_point' => 'L1', 'open_gate_findings' => [],
+                                      'parent' => nil, 'resume_point' => nil, 'open_gate_findings' => [],
                                       'ambiguous_boxes' => [], 'ignored_markers' => [], 'skipped_sub_issues' => [])
-      expect(output['issue']).to include('number' => 24, 'author' => 'sgbett', 'trusted' => true,
+      expect(output['issue']).to include('number' => 24, 'discovery' => false, 'author' => 'sgbett', 'trusted' => true,
                                          'trust_reason' => 'viewer', 'github_text' => { 'title' => title })
       expect(output.values_at('slug', 'default_branch', 'read'))
         .to eq(['hlr-do-and-copilot-check-move', branch, ['references/resume.md']])
@@ -79,13 +79,13 @@ RSpec.describe Do::Facts do
       expect(output['repository'].values_at('default_branch_ref', 'labels_truncated')).to eq(['master', false])
     end
 
-    it 'finds the ledger with items L1 to L11 and no gate lines' do
+    it 'finds the ledger with items L1 to L11, all built, and no gate lines' do
       _exit_code, output = facts(fixture('graphql/issue-24.json'))
 
       expect(output['ledger']).to include('comment_id' => 6_867_069_660, 'author' => 'sgbett', 'gates' => [],
-                                          'first_unbuilt' => 'L1', 'adopted_criteria' => false)
+                                          'first_unbuilt' => nil, 'adopted_criteria' => false)
       expect(output['ledger']['items'].map { |item| item.values_at('id', 'kind', 'checked') })
-        .to eq((1..11).map { |n| ["L#{n}", 'item', false] })
+        .to eq((1..11).map { |n| ["L#{n}", 'item', true] })
     end
 
     it 'prints no body, and GitHub text only under github_text' do
@@ -113,13 +113,13 @@ RSpec.describe Do::Facts do
       expect(run('SGBETT/Dotfiles-Claude#24').last['reference']).to eq('sgbett/dotfiles-claude#24')
     end
 
-    it 'goes on with the first 100 labels when there are more, saying so, as labels decide nothing' do
+    it "goes on with the repository's first 100 labels when there are more, saying so, as they decide nothing" do
       _exit_code, output = facts(issue_response do |_issue, data|
         data['repository']['labels']['pageInfo']['hasNextPage'] = true
       end)
 
       expect([output['status'], output['repository']['labels'].length, output['repository']['labels_truncated']])
-        .to eq(['proceed', 10, true])
+        .to eq(['proceed', 11, true])
     end
   end
 
@@ -399,6 +399,44 @@ RSpec.describe Do::Facts do
 
       expect([exit_code, output['gate']['partial'], output['read']])
         .to eq([0, ['G1'], %w[references/resume.md references/gate-block.md]])
+    end
+  end
+
+  describe 'a discovery issue' do
+    def labelled(*names, &block)
+      issue_response do |issue, data|
+        issue['labels'] = connection(names.map { |name| { 'name' => name } })
+        block&.call(issue, data)
+      end
+    end
+
+    it 'stops, whatever case the label is in, with its facts beside the constant message' do
+      %w[discovery Discovery DISCOVERY].each do |name|
+        exit_code, output = facts(labelled('project:hlr', name))
+
+        expect([exit_code, output.values_at('status', 'reason', 'message')])
+          .to eq([2, ['stop', 'discovery', Do::Reasons::MESSAGES[:discovery]]]), name
+        expect(output['issue']['discovery']).to be(true), name
+      end
+    end
+
+    it 'stops a resumed run, with a trusted ledger, and a fresh one alike' do
+      fresh = labelled('discovery') { |issue| issue['comments'] = connection([]) }
+
+      expect([facts(labelled('discovery')), facts(fresh)].map { |_exit_code, output| output['reason'] })
+        .to eq(%w[discovery discovery])
+    end
+
+    it 'goes on for a label that only contains the word' do
+      expect(facts(labelled('discovery-done', 'not discovery')).last.values_at('status', 'issue'))
+        .to match(['proceed', include('discovery' => false)])
+    end
+
+    it 'stops on an advisory gate finding first, as its "Push nothing" must not hide behind this stop' do
+      write_gate_file("## G1: open\nAnswer: advisory\n\nA flaw.\n")
+
+      expect(facts(labelled('discovery')).last.values_at('reason', 'issue'))
+        .to match(['gate_advisory', include('discovery' => true)])
     end
   end
 

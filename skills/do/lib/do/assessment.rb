@@ -13,7 +13,7 @@ module Do
     extend Forwardable
 
     def_delegators :@view, :query, :trust, :ledger, :ignored_markers, :nameable?, :here?, :reference,
-                   :untrusted_authors
+                   :untrusted_authors, :discovery?
 
     attr_reader :gate, :issue_boxes
 
@@ -26,8 +26,10 @@ module Do
       @issue_boxes = issue_boxes
     end
 
+    # The first stop that applies. An advisory finding comes first, as its
+    # "Push nothing" must never hide behind a stop the user can clear.
     def stop_reason
-      Reasons::GATE_ADVISORY unless gate.advisory.empty?
+      [gate_advisory, discovery].compact.first
     end
 
     # The ask entries that apply, in the order the lead should put them.
@@ -46,6 +48,14 @@ module Do
     end
 
     private
+
+    def gate_advisory
+      Reasons::GATE_ADVISORY unless gate.advisory.empty?
+    end
+
+    def discovery
+      Reasons::DISCOVERY if discovery?
+    end
 
     # A trusted ledger among the first 100 comments is the earliest there
     # is; without one, it may be on a later page.

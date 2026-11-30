@@ -27,9 +27,11 @@ RSpec.describe Do::IssueQuery do
       .to eq([:issue, 'sgbett', 'R_kgDOQzoXSg', 'master'])
     expect(result.repository.to_h).to eq(name_with_owner: recorded_repository, owner: 'sgbett', visibility: 'PUBLIC')
     expect(result.issue.author.to_h).to eq(login: 'sgbett', association: 'OWNER', viewer_did_author: true)
-    expect(result.issue.edits.to_h).to eq(logins: ['sgbett'] * 5, complete: true)
-    expect([result.comments.map(&:database_id), result.comments_complete]).to eq([[6_867_069_660], true])
-    expect(result.labels.map(&:name)).to include('project:hlr')
+    expect(result.issue.edits.to_h).to eq(logins: ['sgbett'] * 7, complete: true)
+    expect([result.comments.map(&:database_id), result.comments_complete])
+      .to eq([[6_867_069_660, 6_881_236_280], true])
+    expect(result.labels.map(&:name)).to include('project:hlr', 'discovery')
+    expect(result.issue_labels).to eq(['project:hlr'])
     expect([result.parent, result.sub_issues, result.branches, result.project_items]).to eq([nil, [], [], 0])
   end
 
@@ -78,12 +80,18 @@ RSpec.describe Do::IssueQuery do
     end
   end
 
-  it 'records labels cut off at a page, keeping the page, as labels decide nothing' do
+  it "records the repository's labels cut off at a page, keeping the page, as they decide nothing" do
     expect_issue_query(fixture('graphql/issue-24.json'))
     expect_issue_query(issue_response { |_issue, data| data['repository']['labels']['pageInfo']['hasNextPage'] = true })
 
     expect([fetch, fetch].map { |result| [result.labels.length, result.labels_complete] })
-      .to eq([[10, true], [10, false]])
+      .to eq([[11, true], [11, false]])
+  end
+
+  it "raises IncompleteResults when the issue's own labels overflow a page, as one could be discovery" do
+    expect_issue_query(issue_response { |issue| issue['labels']['pageInfo']['hasNextPage'] = true })
+
+    expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
   it 'records cut-off comments, editors and renamers for its caller to fail closed on' do
