@@ -2,6 +2,7 @@
 
 require 'base64'
 require_relative '../lib/do/check_query'
+require_relative '../lib/do/ci_signal'
 require_relative 'support/scripts_clone'
 
 RSpec.describe 'skills/do/bin/preflight' do
@@ -83,7 +84,7 @@ RSpec.describe 'skills/do/bin/preflight' do
                      { args: ['repo', 'view', push_url, '--json', 'nameWithOwner,parent,viewerPermission'],
                        stdout_file: fixture_path('repo-view/push-origin.json') },
                      recorded_graphql('base-master'), recorded_graphql('pull-requests-24'), *no_security_focus,
-                     *no_copilot_signal])
+                     *no_copilot_signal, recorded_graphql('ci-signal-none')])
   end
 
   def recorded_graphql(name)
@@ -174,8 +175,8 @@ RSpec.describe 'skills/do/bin/preflight' do
     expect([exit_code, stderr, shim.unmatched_calls]).to eq([0, '', []])
     expect(output.values_at('status', 'push_remote_is_fork', 'scripts_in_work_tree', 'working_tree_clean'))
       .to eq(['proceed', false, false, false])
-    expect([output['branch']['state'], output['security_focus']['found'], output['copilot_review']['signal']])
-      .to eq(['new', false, false])
+    expect([output['branch']['state'], output['security_focus']['found'], output['copilot_review']['signal'],
+            output['ci']]).to eq(['new', false, false, { 'present' => false, 'pull_request' => 47 }])
     expect(output['session_only']).to include('push_urls' => [ssh_push_url], 'changed_paths' => ['?? Gemfile'])
   end
 
@@ -232,7 +233,9 @@ RSpec.describe 'skills/do/bin/preflight' do
          stdout: JSON.generate('data' => { 'repository' => base_ref }) },
        { args: graphql, stdin: request.call(Do::CheckQuery::PULL_REQUESTS_QUERY, 'branch' => work),
          stdout: JSON.generate('data' => { 'repository' => none_open }) },
-       *no_security_focus, *no_copilot_signal('project%2F%237_skills%2Fmaster')]
+       *no_security_focus, *no_copilot_signal('project%2F%237_skills%2Fmaster'),
+       { args: graphql, stdin: request.call(Do::CiSignal::QUERY, 'base' => base),
+         stdout_file: fixture_path('graphql/ci-signal-none.json') }]
     )
     arguments = ['check', 'sgbett/dotfiles-claude#24', '--push-remote', 'origin', '--pr-target',
                  'sgbett/dotfiles-claude', '--base', base, '--branch', work]

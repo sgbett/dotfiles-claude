@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'checklist'
+require_relative 'ci_signal'
 require_relative 'closing'
 require_relative 'copilot_signal'
 require_relative 'reasons'
@@ -21,7 +22,8 @@ module Do
   # another repository, other than those the PR closes beside it; a
   # sub-issue here that waits to be built never closes. Both are read as
   # GitHub tells them now rather than as facts did.
-  # Beside them it gives the Copilot signal for B (CopilotSignal).
+  # Beside them it gives the Copilot signal for B (CopilotSignal), whether
+  # B has CI (CiSignal), and whether /do opens its PR as a draft by default.
   class Closes
     # +options+ are RecordArguments' Options.
     def initialize(options, runner:)
@@ -78,15 +80,22 @@ module Do
       nameable, hidden = closing.held.partition { |held| view.nameable?(held.record) }
       SkillSupport::Outcome.proceed(**closing_fields(view.query.default_branch_ref, closing),
                                     criteria: closing.criteria, held: listed(view, nameable),
-                                    copilot_review: copilot_review(issue),
-                                    session_only: { held: listed(view, hidden) })
+                                    **review_fields(issue), session_only: { held: listed(view, hidden) })
     end
 
     # Read again, not taken from pre-flight, whose output compaction may
     # have dropped by the time the lead decides on a draft and the chain;
     # the instructions at B's tip, as closes has no base commit.
-    def copilot_review(issue)
-      CopilotSignal.new(issue.github).read(issue.repository, branch: @options.base, ref: @options.base).to_h
+    def review_fields(issue)
+      copilot = CopilotSignal.new(issue.github).read(issue.repository, branch: @options.base, ref: @options.base)
+      ci = CiSignal.new(issue.github).read(issue.repository, base: @options.base)
+      { copilot_review: copilot.to_h, ci: ci.to_h, draft_default: draft_default?(copilot, ci) }
+    end
+
+    # A draft only holds CI off while Copilot's review loop runs, so it is
+    # the default only where there is both a loop and CI to hold off.
+    def draft_default?(copilot_signal, ci_signal)
+      copilot_signal.signal? && ci_signal.present
     end
 
     # GitHub acts on closing keywords only in a pull request into the

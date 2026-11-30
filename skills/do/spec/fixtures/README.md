@@ -83,6 +83,23 @@ gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/rules/branches/
   > $F/rest/branch-rules-none.json
 ```
 
+`CiSignal`'s two recordings are the merged pull requests into `master`, recorded the same way, after the same check that `gh repo view sgbett/bsv-ruby-sdk --json visibility` prints `PUBLIC`, their requests written from `Do::CiSignal`'s own query and variables, which `ci_signal_spec.rb` checks against the code: `ci-signal-none.json` is this repository's, whose latest merge, #47, had no check rollup on its head, and `ci-signal-present.json` the SDK's, whose latest merge, #932, had checks on its head and isn't the first pull request listed.
+
+```sh
+F=skills/do/spec/fixtures
+ci_request() {
+  ruby -I skills/_support/lib -r skill_support -r ./skills/do/lib/do/ci_signal -r json \
+    -e 'puts JSON.pretty_generate("query" => Do::CiSignal::QUERY, "variables" => Do::CiSignal.variables(ARGV[0], ARGV[1]))' \
+    "$1" "$2"
+}
+
+ci_request sgbett/dotfiles-claude master > $F/graphql/ci-signal-none.request.json
+gh api graphql --hostname github.com --input $F/graphql/ci-signal-none.request.json > $F/graphql/ci-signal-none.json
+
+ci_request sgbett/bsv-ruby-sdk master > $F/graphql/ci-signal-present.request.json
+gh api graphql --hostname github.com --input $F/graphql/ci-signal-present.request.json > $F/graphql/ci-signal-present.json
+```
+
 `Checklist`'s recordings are GitHub's renders of five synthetic bodies through its stateless Markdown endpoint, which reads no repository: `markdown/<name>.md` is the body sent and `markdown/<name>.html` what GitHub returned, and `checklist_renders_spec.rb` holds the boxes `Checklist` counts against the checkboxes GitHub rendered. `lists` holds nested, quoted and ordered boxes, `footnotes` boxes in a referenced and an unreferenced footnote, `html-and-bom` a byte order mark and `<!x` beside `<!X`, `not-boxes` boxes GitHub renders only in some contexts, and `encoded` boxes GitHub finds only once it decodes an escape or a character reference or reads a non-ASCII space or a form feed as a space, beside lines with a vertical tab, which GitHub writes as U+FFFD, and items that start with a link or a bracketed word. A footnote's id carries a hash that changes with every render, so `footnotes.html` records again with other ids.
 
 ```sh
@@ -99,5 +116,7 @@ The specs build every other case in Ruby (`spec/support/issue_responses.rb`) by 
 `check`'s other cases are built in `spec/support/check_responses.rb` and the specs themselves: other remotes and forks, pull requests open on the branch, files with a security focus, and the git answers its unit specs expect. Its git layer is tested against real repositories made in each example's sandbox instead; an end-to-end `check` reaches its push URL, `git@github.com:sgbett/dotfiles-claude.git`, through a `GIT_SSH_COMMAND` that serves one of them, never the network.
 
 `CopilotSignal`'s other cases are built in `spec/support/copilot_signal_calls.rb` and its spec: rules of other types, or set by an organisation or an enterprise, a full page, a 404 and a 403, and the instructions present or a directory.
+
+`CiSignal`'s other cases are built in `spec/support/ci_signal_calls.rb` and the specs themselves: no pull request merged into the base, a latest merge listed after an older one, two merged in the same second, a rollup of no checks, answers it can't read, and a failed read.
 
 `record`'s other cases are built in `spec/support/record_calls.rb` and the specs themselves: other ledgers, issue bodies and sub-issues, and every write, whose answers are synthesised rather than recorded. Its gate file and lock are written in each example's sandbox.

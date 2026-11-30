@@ -35,8 +35,9 @@ module Do
     # Each is set once its step has run: the PushRemote::Verdict, the
     # BranchAssessment, the BranchPullRequests, the ScriptsCheckout's
     # Inspection, the SkillSupport::SecurityFocus::Result, the
-    # CopilotSignal::Result and the working tree's Porcelain entries.
-    attr_writer :remote, :branch, :pull_requests, :scripts, :focus, :copilot_signal, :changes
+    # CopilotSignal::Result, the CiSignal::Result and the working tree's
+    # Porcelain entries.
+    attr_writer :remote, :branch, :pull_requests, :scripts, :focus, :copilot_signal, :ci_signal, :changes
 
     # +options+ are CheckArguments' Options; +repository+ this repository's
     # nameWithOwner as GitHub gives it; +host+ the issue's host.
@@ -51,7 +52,7 @@ module Do
         push_remote: @options.push_remote, push_remote_is_fork: (@remote.fork? if remote_passed?),
         pr_target: @options.pr_target, base: @options.base, branch: branch,
         scripts_in_work_tree: @scripts&.in_work_tree, security_focus: security_focus,
-        copilot_review: @copilot_signal&.to_h, working_tree_clean: @changes&.empty?, read: read,
+        copilot_review: @copilot_signal&.to_h, ci: @ci_signal&.to_h, working_tree_clean: @changes&.empty?, read: read,
         session_only: session_only }.compact
     end
 
@@ -64,7 +65,8 @@ module Do
     def summary
       { push_remote: (push_remote_summary if remote_passed?), pr_target: @options.pr_target, base: @options.base,
         branch: @options.branch, resume_point: (resume_point if @branch),
-        security_focus: (focus_summary if @focus), copilot_review: (copilot_summary if @copilot_signal) }.compact
+        security_focus: (focus_summary if @focus), copilot_review: (copilot_summary if @copilot_signal),
+        ci: (ci_summary if @ci_signal) }.compact
     end
 
     def push_remote_summary
@@ -77,6 +79,14 @@ module Do
 
     def copilot_summary
       COPILOT_REVIEW.fetch([@copilot_signal.ruleset, @copilot_signal.instructions])
+    end
+
+    def ci_summary
+      base = @options.base
+      return "absent: no pull request has been merged into #{base}" unless @ci_signal.pull_request
+
+      latest = "##{@ci_signal.pull_request}, the latest pull request merged into #{base},"
+      @ci_signal.present ? "present: #{latest} had checks on its head" : "absent: #{latest} had no checks on its head"
     end
 
     def resume_point
