@@ -28,6 +28,11 @@ module Do
                  "comes before /do. Tell the user, and change no label yourself. Once the issue's body states " \
                  'what was worked out and its acceptance criteria, the owner removing the discovery label is the ' \
                  'override; removed before then, /do would take the questions as its brief.',
+      blocked: 'The issue has an open "blocked by" link (blocked_by, and session_only.blocked_by for a blocker ' \
+               'that may not be named on GitHub), and /do never delivers a blocked issue. Tell the user, and ' \
+               'neither remove a link nor close a blocker yourself. The way on is the blocker closing, or the ' \
+               "owner removing a link that isn't a strict dependency: loose ordering belongs in the issue's body " \
+               'as Refs #N.',
       no_origin: 'A bare number names an issue in the repository origin resolves to, and this directory has ' \
                  'no origin remote with a URL to resolve it through. A run never changes its issue, so tell ' \
                  'the user to run /do owner/repo#N instead, and end this run.',

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'blocker_mapping'
 require_relative 'records'
 require_relative 'slug'
 
@@ -44,7 +45,8 @@ module Do
     end
 
     def issue_facts
-      { issue_labels: issue_labels, parent: @node['parent'] && issue_record(@node['parent']), sub_issues: sub_issues,
+      { issue_labels: issue_labels, **BlockerMapping.new(@node).fields,
+        parent: @node['parent'] && issue_record(@node['parent']), sub_issues: sub_issues,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end

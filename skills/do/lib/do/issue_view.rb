@@ -6,11 +6,12 @@ require_relative 'visibility'
 
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
-  # trusted, what GitHub text may name, which comment is the ledger, and
-  # whether the issue is a discovery.
+  # trusted, what GitHub text may name, which comment is the ledger,
+  # whether the issue is a discovery and whether it waits on another.
   class IssueView
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
+    OPEN = 'OPEN'
 
     attr_reader :query, :trust, :ledger, :ignored_markers
 
@@ -38,6 +39,12 @@ module Do
     # Whether what to do is still open: the issue is labelled discovery.
     def discovery?
       query.issue_labels.any? { |name| name.casecmp?(DISCOVERY_LABEL) }
+    end
+
+    # Whether the issue has an open "blocked by" link: GitHub's count of open
+    # blockers, backed by any open one it lists. A closed one never counts.
+    def blocked?
+      query.open_blockers.positive? || query.blockers.any? { |blocker| blocker.state == OPEN }
     end
 
     # :issue and :parent when their authors aren't trusted.

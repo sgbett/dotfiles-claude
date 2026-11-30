@@ -71,6 +71,21 @@ module Do
           'userContentEdits' => editors([by.dig('author', 'login')]), 'timelineItems' => connection([]) }
       end
 
+      # A node of the issue's blockedBy list, with only what the query asks
+      # of a blocker.
+      def blocker_node(number, repository = HERE, state: 'OPEN', visibility: 'PUBLIC')
+        { 'number' => number, 'state' => state,
+          'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
+                            'owner' => { 'login' => repository.split('/').first } } }
+      end
+
+      # Gives +issue+ GitHub's count of +open+ blockers and +nodes+ as its
+      # blockedBy list.
+      def block!(issue, open, nodes)
+        issue['issueDependenciesSummary'] = { 'blockedBy' => open }
+        issue['blockedBy'] = { 'nodes' => nodes }
+      end
+
       # A userContentEdits connection; nil is a deleted account.
       def editors(logins, more: false)
         connection(logins.map { |login| { 'editor' => login && { 'login' => login } } }, more: more)

@@ -179,16 +179,18 @@ RSpec.describe Do::Tick do
   # Only preflight facts stops on what the issue is; a record call runs
   # inside a run facts has cleared, and stopping it could strand pushed work.
   describe 'an issue preflight facts would stop on' do
-    it 'ticks a discovery-labelled issue as any other' do
+    it 'ticks a discovery-labelled or blocked issue as any other' do
       before = "#{Do::Testing::RecordCalls::MARKER}#{ledger}"
       after = before.sub('- [ ] **L1 One.**', '- [x] **L1 One.**')
-      response = record_response(ledger: ledger) do |issue|
-        issue['labels'] = connection([{ 'name' => 'discovery' }])
+      changes = [->(issue) { issue['labels'] = connection([{ 'name' => 'discovery' }]) },
+                 ->(issue) { block!(issue, 1, [blocker_node(30)]) }]
+
+      changes.each do |change|
+        response = record_response(ledger: ledger) { |issue| change.call(issue) }
+        exit_code, output = tick_ledger('L1', response) { expect_edit(ledger_path, before, after) }
+
+        expect([exit_code, output['flipped']]).to eq([0, ['L1']])
       end
-
-      exit_code, output = tick_ledger('L1', response) { expect_edit(ledger_path, before, after) }
-
-      expect([exit_code, output['flipped']]).to eq([0, ['L1']])
     end
   end
 end

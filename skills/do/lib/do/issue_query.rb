@@ -20,12 +20,14 @@ module Do
     # or :moved when the issue now lives in another repository; only an
     # :issue carries the rest. +labels+ are the repository's, for creating
     # sub-issues, and +issue_labels+ the names of the issue's own.
+    # +open_blockers+ is GitHub's count of the open issues it is blocked by,
+    # and +blockers+ the Blockers it could list.
     # +labels_complete+ and +comments_complete+ are false when the repository
     # has more labels, or the issue more comments, than the page that came
     # back.
     Result = Struct.new(:kind, :viewer, :repository, :repository_id, :default_branch_ref, :labels, :labels_complete,
-                        :issue, :issue_labels, :parent, :sub_issues, :project_items, :comments, :comments_complete,
-                        :branches, keyword_init: true)
+                        :issue, :issue_labels, :open_blockers, :blockers, :parent, :sub_issues, :project_items,
+                        :comments, :comments_complete, :branches, keyword_init: true)
 
     def self.variables(repository, number)
       owner, name = SkillSupport::Identifiers.repository!(repository).split('/')

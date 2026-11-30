@@ -32,6 +32,7 @@ RSpec.describe Do::IssueQuery do
       .to eq([[6_867_069_660, 6_881_236_280], true])
     expect(result.labels.map(&:name)).to include('project:hlr', 'discovery')
     expect(result.issue_labels).to eq(['project:hlr'])
+    expect([result.open_blockers, result.blockers]).to eq([0, []])
     expect([result.parent, result.sub_issues, result.branches, result.project_items]).to eq([nil, [], [], 0])
   end
 
@@ -92,6 +93,24 @@ RSpec.describe Do::IssueQuery do
     expect_issue_query(issue_response { |issue| issue['labels']['pageInfo']['hasNextPage'] = true })
 
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
+  end
+
+  it "reads the issue's blockers, skipping any node it can't read, as the count decides" do
+    expect_issue_query(issue_response do |issue|
+      block!(issue, 2, [nil, { 'number' => 5 }, blocker_node(8, 'example-owner/hidden', visibility: 'PRIVATE')])
+    end)
+    result = fetch
+
+    expect([result.open_blockers, result.blockers.map { |blocker| [blocker.number, blocker.state] }])
+      .to eq([2, [[8, 'OPEN']]])
+    expect(result.blockers.first.repository.to_h)
+      .to eq(name_with_owner: 'example-owner/hidden', owner: 'example-owner', visibility: 'PRIVATE')
+  end
+
+  it 'raises UnexpectedResponse without the count of open blockers, which GitHub always gives' do
+    expect_issue_query(issue_response { |issue| issue.delete('issueDependenciesSummary') })
+
+    expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse)
   end
 
   it 'records cut-off comments, editors and renamers for its caller to fail closed on' do
