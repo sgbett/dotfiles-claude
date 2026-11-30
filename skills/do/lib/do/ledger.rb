@@ -43,17 +43,17 @@ module Do
 
     # +sub_issues+ are the IssueRecords GraphQL lists as the issue's
     # sub-issues; a box naming any other issue is a plain item. +home+ is
-    # this repository.
-    def initialize(comment, sub_issues:, home:)
+    # this repository. +waiting+ are the numbers of its sub-issues here that
+    # wait to be built (IssueView#waiting), which first_unbuilt skips.
+    def initialize(comment, sub_issues:, home:, waiting: [])
       @comment = comment
       @sub_issues = sub_issues
       @home = home
-      @gates = []
-      @adopted_criteria = false
+      @waiting = waiting
       lines = BlockReader.read(comment.body)
       boxes, @ambiguous = Checklist.read(lines, target: :ledger)
       @items = boxes.map { |box| item(box) }
-      lines.each { |line| read(line.text, line.index) unless line.task || QUOTED_OR_HIDDEN.include?(line.hidden) }
+      read_plain(lines)
     end
 
     def adopted_criteria?
@@ -76,10 +76,10 @@ module Do
     end
 
     # The first unticked item this run builds, as placed: a line item or a
-    # sub-issue in this repository. A sub-issue elsewhere is tracked, never
-    # built.
+    # sub-issue in this repository that isn't waiting. A sub-issue elsewhere
+    # is tracked, never built.
     def first_unbuilt
-      placed_items.find { |item| !item.checked && item.kind != :sub_issue_elsewhere }
+      placed_items.find { |item| !item.checked && item.kind != :sub_issue_elsewhere && !waiting?(item) }
     end
 
     # The items each of +ids+ names, and the ids that name no box, or more
@@ -90,6 +90,18 @@ module Do
     end
 
     private
+
+    def waiting?(item)
+      item.kind == :sub_issue && @waiting.include?(item.sub_issue.number)
+    end
+
+    # The gate lines and the adopted heading, which no box, code or HTML
+    # comment holds.
+    def read_plain(lines)
+      @gates = []
+      @adopted_criteria = false
+      lines.each { |line| read(line.text, line.index) unless line.task || QUOTED_OR_HIDDEN.include?(line.hidden) }
+    end
 
     def read(line, index)
       if (gate = GATE_LINE.match(line))

@@ -9,8 +9,8 @@ RSpec.describe Do::Ledger do
   let(:marker) { described_class::MARKER }
   let(:trusted) { %w[example-owner example-member] }
 
-  def ledger(body, sub_issues: [])
-    described_class.new(comment("#{marker}\n#{body}"), sub_issues: sub_issues, home: home)
+  def ledger(body, sub_issues: [], waiting: [])
+    described_class.new(comment("#{marker}\n#{body}"), sub_issues: sub_issues, home: home, waiting: waiting)
   end
 
   def items(body, sub_issues: [])
@@ -158,6 +158,15 @@ RSpec.describe Do::Ledger do
     it 'includes a sub-issue in this repository' do
       expect(ledger("- [x] **L1 Done.**\n- [ ] #5 Build me\n", sub_issues: [issue_record(number: 5)]).first_unbuilt.id)
         .to eq('#5')
+    end
+
+    it 'skips a sub-issue here it is told is waiting, and is nil when only waiting ones are left unticked' do
+      sub_issues = [issue_record(number: 5), issue_record(number: 6)]
+
+      expect(ledger("- [ ] #5 Waits\n- [ ] #6 Next\n", sub_issues: sub_issues, waiting: [5]).first_unbuilt.id)
+        .to eq('#6')
+      expect(ledger("- [x] **L1 Done.**\n- [ ] #5 Waits\n- [ ] #6 Too\n", sub_issues: sub_issues, waiting: [5, 6])
+               .first_unbuilt).to be_nil
     end
 
     it 'is nil when everything this run builds is ticked' do

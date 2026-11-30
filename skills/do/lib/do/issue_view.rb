@@ -81,7 +81,12 @@ module Do
 
     def locate_ledger
       comment, ignored = Ledger.locate(query.comments) { |marker| trust.here(marker.author).trusted }
-      [comment && Ledger.new(comment, sub_issues: query.sub_issues, home: query.repository), ignored]
+      [comment && Ledger.new(comment, sub_issues: query.sub_issues, home: query.repository, waiting: waiting_numbers),
+       ignored]
+    end
+
+    def waiting_numbers
+      query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
     end
   end
 end

@@ -70,7 +70,8 @@ RSpec.describe Do::Facts do
       expect(output['reference']).to eq('sgbett/dotfiles-claude#24')
       expect(output['summary']).to eq('issue' => 'sgbett/dotfiles-claude#24', 'untrusted_authors' => [],
                                       'parent' => nil, 'resume_point' => nil, 'open_gate_findings' => [],
-                                      'ambiguous_boxes' => [], 'ignored_markers' => [], 'skipped_sub_issues' => [])
+                                      'ambiguous_boxes' => [], 'ignored_markers' => [], 'skipped_sub_issues' => [],
+                                      'waiting_sub_issues' => [])
       expect(output['issue']).to include('number' => 24, 'discovery' => false, 'author' => 'sgbett', 'trusted' => true,
                                          'trust_reason' => 'viewer', 'github_text' => { 'title' => title })
       expect(output.values_at('slug', 'default_branch', 'read'))
@@ -572,7 +573,7 @@ RSpec.describe Do::Facts do
 
       expect(output['sub_issues']).to eq([{ 'id' => 'I_example8', 'reference' => nil, 'same_repository' => false,
                                             'nameable' => false, 'state' => 'OPEN', 'author' => 'sgbett',
-                                            'trusted' => true, 'trust_reason' => 'viewer' }])
+                                            'trusted' => true, 'trust_reason' => 'viewer', 'waiting' => [] }])
       expect(output['session_only']['not_nameable'])
         .to eq([{ 'id' => 'I_example8', 'reference' => 'example-owner/hidden#8',
                   'github_text' => { 'title' => 'Example issue 8' } }])
@@ -608,6 +609,43 @@ RSpec.describe Do::Facts do
       _exit_code, output = facts(issue_response { |issue| issue['subIssues'] = connection([stranger]) })
 
       expect(output['summary']['skipped_sub_issues']).to eq(['#9 by example-stranger (untrusted_association)'])
+    end
+  end
+
+  describe 'sub-issues waiting to be built' do
+    let(:nodes) do
+      [blocked_node(31, labels: ['Discovery']), blocked_node(32, open: 1),
+       blocked_node(33, states: ['OPEN'], labels: ['discovery']), blocked_node(34),
+       blocked_node(35, labels: ['discovery'], open: 1).merge('state' => 'CLOSED'),
+       blocked_node(5, 'example-owner/upstream', labels: ['discovery'], open: 1)]
+    end
+
+    # facts with +nodes+ as the sub-issues and a ledger of +ledger+.
+    def waiting_facts(ledger)
+      facts(issue_response do |issue|
+        issue['subIssues'] = connection(nodes)
+        issue['comments']['nodes'][0]['body'] = "<!-- do:breakdown -->\n#{ledger}"
+      end).last
+    end
+
+    it 'names why each open one here waits on its sub_issues entry, its ledger item and in the summary' do
+      output = waiting_facts("- [ ] #31 A\n- [ ] #32 B\n- [ ] #33 C\n- [ ] #34 D\n- [ ] #35 E\n" \
+                             "- [ ] example-owner/upstream#5 F\n")
+      reasons = [['waiting_discovery'], ['waiting_blocked'], %w[waiting_discovery waiting_blocked], [], [], []]
+
+      expect(output['status']).to eq('proceed')
+      expect(output['sub_issues'].map { |sub_issue| sub_issue['waiting'] }).to eq(reasons)
+      expect(output['ledger']['items'].map { |item| item['waiting'] }).to eq(reasons)
+      expect(output['summary']['waiting_sub_issues'])
+        .to eq(['#31 (waiting_discovery)', '#32 (waiting_blocked)', '#33 (waiting_discovery, waiting_blocked)'])
+    end
+
+    it "resumes from the first item it can build, past a waiting sub-issue's, and from none when only those are left" do
+      past = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] **L2 Next.**\n- [ ] #34 D\n")
+      none = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #32 B\n- [x] #34 D\n")
+
+      expect([past, none].map { |output| [output['ledger']['first_unbuilt'], output['summary']['resume_point']] })
+        .to eq([%w[L2 L2], [nil, nil]])
     end
   end
 

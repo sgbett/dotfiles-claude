@@ -82,7 +82,7 @@ module Do
     end
 
     def sub_issues
-      @query.sub_issues.map { |sub_issue| related(sub_issue) }
+      @query.sub_issues.map { |sub_issue| related(sub_issue).merge(waiting: @assessment.waiting(sub_issue)) }
     end
 
     # The parent or a sub-issue. One that may not be named leaves its
@@ -96,7 +96,7 @@ module Do
     end
 
     def ledger
-      @assessment.ledger&.then { |ledger| LedgerReport.new(ledger).fields }
+      @assessment.ledger&.then { |ledger| LedgerReport.new(ledger, @assessment).fields }
     end
 
     def ignored_markers

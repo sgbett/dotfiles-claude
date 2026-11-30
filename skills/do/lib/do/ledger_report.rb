@@ -7,8 +7,10 @@ module Do
   # run builds, and whether it records adopted criteria. No text of it is
   # printed.
   class LedgerReport
-    def initialize(ledger)
+    # +view+ answers why a sub-issue waits to be built (IssueView#waiting).
+    def initialize(ledger, view)
       @ledger = ledger
+      @view = view
     end
 
     def fields
@@ -28,7 +30,9 @@ module Do
 
     def item(item)
       fields = { id: item.id, position: item.position, kind: item.kind, checked: item.checked }
-      item.sub_issue ? fields.merge(sub_issue: item.sub_issue.id, state: item.sub_issue.state) : fields
+      return fields unless item.sub_issue
+
+      fields.merge(sub_issue: item.sub_issue.id, state: item.sub_issue.state, waiting: @view.waiting(item.sub_issue))
     end
   end
 end
