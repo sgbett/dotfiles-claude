@@ -113,6 +113,15 @@ RSpec.describe SkillSupport::RulesSources do
     expect { read }.to raise_error(SkillSupport::UnexpectedResponse, /not a file/)
   end
 
+  it 'fails as a tool on a submodule the listing gives as a file without a download_url, whatever its name' do
+    expect_contents('CLAUDE.md', contents_file('CLAUDE.md', 'text'))
+    expect_absent('.claude/CLAUDE.md')
+    expect_contents('.claude/rules', [{ 'name' => 'vendor', 'path' => '.claude/rules/vendor', 'type' => 'file',
+                                        'download_url' => nil }])
+
+    expect { read }.to raise_error(SkillSupport::UnexpectedResponse, /vendor is a submodule/)
+  end
+
   it 'fails as a tool on a submodule, or a listing entry outside its directory or unreadable' do
     [listing(['.claude/rules/vendor', 'submodule']), listing(['.claude/other.md', 'file']),
      [{ 'path' => ".claude/rules/a\nb.md", 'type' => 'file' }], ['.claude/rules/a.md']].each do |entries|

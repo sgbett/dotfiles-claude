@@ -10,8 +10,11 @@ module SkillSupport
   # failure raises.
   class RulesSources
     # A symlink to a file reads as that file; RepositoryFiles refuses any other.
+    FILE = 'file'
     SYMLINK = 'symlink'
-    FILE_TYPES = ['file', SYMLINK].freeze
+    SUBMODULE = 'submodule'
+    DOWNLOAD_URL = 'download_url'
+    FILE_TYPES = [FILE, SYMLINK].freeze
     CONTROL_CHARACTER = /[[:cntrl:]]/
 
     Document = Struct.new(:path, :text)
@@ -57,9 +60,16 @@ module SkillSupport
       return [] if listing.nil?
       raise UnexpectedResponse, "#{directory} is a file, not a directory" unless listing.is_a?(Array)
 
-      listing.map { |entry| [checked_path(directory, entry), entry['type']] }.sort.flat_map do |path, type|
+      listing.map { |entry| [checked_path(directory, entry), type(entry)] }.sort.flat_map do |path, type|
         listed(repository, path, type, ref)
       end
+    end
+
+    # The contents API lists a submodule in a directory as a file without a
+    # download_url.
+    def type(entry)
+      submodule = entry['type'] == FILE && entry.key?(DOWNLOAD_URL) && entry[DOWNLOAD_URL].nil?
+      submodule ? SUBMODULE : entry['type']
     end
 
     # A symlink is read whatever its name, as Claude Code follows one to a
