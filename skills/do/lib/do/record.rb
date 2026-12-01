@@ -39,7 +39,8 @@ module Do
       when AmbiguousCheckbox then Reasons.stop(Reasons::AMBIGUOUS_CHECKBOX, target: error.target, lines: error.lines)
       when BareCarriageReturn
         Reasons.stop(Reasons::BARE_CARRIAGE_RETURN, pull_request: error.pull_request, lines: error.lines)
-      else Reasons.stop(Reasons::CLOSING_LINES_HIDDEN, pull_request: error.pull_request)
+      when ClosingLinesHidden then Reasons.stop(Reasons::CLOSING_LINES_HIDDEN, pull_request: error.pull_request)
+      else raise error
       end
     end
 

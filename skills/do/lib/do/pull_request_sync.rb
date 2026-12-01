@@ -36,7 +36,8 @@ module Do
   # only as unverified, it may be for a box the owner added after the line
   # was written, and a PR that closed the issue on merge would break the
   # closing rule. A run cut short before its ticks loses a line, and says
-  # so, which a later run puts right; an early close nothing does. Into a
+  # so, for the user to tick what QA verified and run again; an early close
+  # can't be undone. Into a
   # base other than the default branch, where GitHub ignores closing lines,
   # it changes nothing.
   class PullRequestSync
