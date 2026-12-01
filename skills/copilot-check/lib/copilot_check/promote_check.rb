@@ -10,13 +10,14 @@ module CopilotCheck
   # with every reason; `verify`, once the lead has marked it ready, checks
   # that its head is still the commit `check` judged.
   module PromoteCheck
-    COMMANDS = { 'check' => PromotionGate, 'verify' => ReadyVerification }.freeze
-
     module_function
 
-    def call(arguments, runner: SkillSupport::CommandRunner.new)
+    # +environment+ gives `check` the user directory (UserDirectory).
+    def call(arguments, runner: SkillSupport::CommandRunner.new, environment: ENV)
       options = PromoteCheckArguments.parse(arguments)
-      COMMANDS.fetch(options.command).new(options, runner: runner).call
+      return ReadyVerification.new(options, runner: runner).call if options.command == 'verify'
+
+      PromotionGate.new(options, runner: runner, environment: environment).call
     end
   end
 end

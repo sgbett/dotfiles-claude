@@ -61,13 +61,14 @@ RSpec.describe CopilotCheck::Setup do
                                                                 'head_branch' => 'feat/17-do-qa-records-the-work-as',
                                                                 'is_draft' => false, 'is_cross_repository' => false },
                                             'push_remote' => 'origin', 'chained' => false, 'rubric_found' => false,
+                                            'rules_sources' => [],
                                             'security_focus' => { 'found' => false, 'sources' => [] },
                                             'high_water_mark' => CopilotCheck::Testing::ScriptCalls::REVIEWED_AT,
                                             'session_only' => { 'checkout' => sandbox.work_directory } }])
     expect(JSON.parse(File.read(start_file)))
       .to eq('number' => 18, 'repository' => 'github.com/sgbett/dotfiles-claude', 'baseRefName' => 'master',
              'isCrossRepository' => false, 'isDraft' => false, 'checkout' => sandbox.work_directory,
-             'chained' => false)
+             'chained' => false, 'rules_sources' => [])
     expect([File.read(rubric_file), File.read(focus_file)]).to eq(['', ''])
   end
 
@@ -78,10 +79,76 @@ RSpec.describe CopilotCheck::Setup do
 
     exit_code, output = run_setup(*arguments)
 
-    expect([exit_code, output['security_focus']]).to eq([0, { 'found' => true, 'sources' => ['CLAUDE.md'] }])
+    expect([exit_code, output['security_focus'], output['rules_sources']])
+      .to eq([0, { 'found' => true, 'sources' => ['CLAUDE.md'] }, ['CLAUDE.md']])
     expect([File.read(focus_file), File.stat(focus_file).mode & 0o777])
       .to eq(["## Security focus\n\nSecrets never reach a log.", 0o600])
     expect(output.to_json).not_to include('Secrets never')
+  end
+
+  it "records the base's rules sources it read, in its output and the start file, for Phase 6 to read the rules " \
+     'from' do
+    expect_resolution
+    expect_scripts_step
+    expect_checkout_step
+    fake_runner.expect_call(CopilotCheck::Testing::ScriptCalls::BRANCH_CHECK, stdout: "master\n")
+    expect_rubric
+    expect_contents('CLAUDE.md', nil)
+    expect_contents('.claude/CLAUDE.md', "# Project\n\nPRs open as drafts.\n")
+    fake_runner.expect_call(contents_call('.claude/rules'),
+                            stdout: as_json([{ 'path' => '.claude/rules/notes.txt', 'type' => 'file' },
+                                             { 'path' => '.claude/rules/promotion.md', 'type' => 'file' }]))
+    expect_contents('.claude/rules/promotion.md', "## Promotion\n\nThe owner merges.\n")
+    expect_latest_review(fixture('graphql/latest-review-18.json'))
+
+    exit_code, output = run_setup(*arguments)
+    sources = ['.claude/CLAUDE.md', '.claude/rules/promotion.md']
+
+    expect([exit_code, output['rules_sources'], JSON.parse(File.read(start_file))['rules_sources']])
+      .to eq([0, sources, sources])
+  end
+
+  it 'records rules sources whose paths hold anything but a single quote, which a quoted argument takes' do
+    names = { 'a,b.md' => 'a%2Cb.md', "caf\u00E9.md" => 'caf%C3%A9.md', 'naming (old).md' => 'naming%20%28old%29.md' }
+    expect_resolution
+    expect_scripts_step
+    expect_checkout_step
+    fake_runner.expect_call(CopilotCheck::Testing::ScriptCalls::BRANCH_CHECK, stdout: "master\n")
+    expect_rubric
+    expect_contents('CLAUDE.md', "# Project\n")
+    expect_contents('.claude/CLAUDE.md', nil)
+    listing = names.keys.map { |name| { 'path' => ".claude/rules/#{name}", 'type' => 'file' } }
+    fake_runner.expect_call(contents_call('.claude/rules'), stdout: as_json(listing))
+    names.each do |name, encoded|
+      fake_runner.expect_call(contents_call(".claude/rules/#{encoded}"),
+                              stdout: as_json(rubric_response("# Rule\n", path: ".claude/rules/#{name}")))
+    end
+    expect_latest_review(fixture('graphql/latest-review-18.json'))
+
+    exit_code, output = run_setup(*arguments)
+
+    expect([exit_code, output['rules_sources']])
+      .to eq([0, ['CLAUDE.md', *names.keys.map { |name| ".claude/rules/#{name}" }]])
+  end
+
+  it "stops on a rules source whose path holds a single quote, which would end Phase 6's quoted argument, " \
+     'having written nothing' do
+    expect_resolution
+    expect_scripts_step
+    expect_checkout_step
+    fake_runner.expect_call(CopilotCheck::Testing::ScriptCalls::BRANCH_CHECK, stdout: "master\n")
+    expect_rubric
+    expect_contents('CLAUDE.md', "# Project\n")
+    expect_contents('.claude/CLAUDE.md', nil)
+    fake_runner.expect_call(contents_call('.claude/rules'),
+                            stdout: as_json([{ 'path' => ".claude/rules/a'$(x).md", 'type' => 'file' }]))
+    fake_runner.expect_call(contents_call('.claude/rules/a%27%24%28x%29.md'),
+                            stdout: as_json(rubric_response("## Promotion\n", path: ".claude/rules/a'$(x).md")))
+
+    exit_code, output = run_setup(*arguments)
+
+    expect([exit_code, output.values_at('status', 'reason')]).to eq([2, %w[stop rules_source_unsafe]])
+    expect([start_file, rubric_file, focus_file].map { |path| File.exist?(path) }).to eq([false, false, false])
   end
 
   it 'fails as a tool when the security focus read fails, having written nothing' do
@@ -410,10 +477,10 @@ RSpec.describe 'skills/copilot-check/bin/setup' do
   let(:branch) { CopilotCheck::Testing::CheckoutCalls::HEAD_BRANCH }
 
   # #18, as +response+ gives it; where its branch's upstream pushes
-  # (push_url_entry); then its rubric, security focus and mark, as
-  # recorded: no rubric, CLAUDE.md or .claude/rules/.
+  # (push_url_entry); then its rubric, rules sources and mark, as
+  # recorded: no rubric or rules source.
   def shim_entries(response, **push)
-    absent = ['.github/copilot-instructions.md', 'CLAUDE.md', '.claude/rules'].map do |path|
+    absent = ['.github/copilot-instructions.md', *CopilotCheck::Testing::ContentsCalls::NO_RULES_SOURCES].map do |path|
       { args: contents_call(path).drop(1), exit: 1, stdout_file: fixture_path('contents/rubric-not-found.json'),
         stderr: fixture('contents/rubric-not-found.stderr'), repeat: true }
     end

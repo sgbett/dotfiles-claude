@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'pathname'
+
 module CopilotCheck
   # Whether the directory a listed worktree's path resolves to holds that
   # worktree still: a checkout of the working directory's repository, by
@@ -9,7 +11,9 @@ module CopilotCheck
   # link put there to another repository, doesn't change.
   class WorktreeIdentity
     COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --git-common-dir].freeze
+    TOP_LEVEL_AND_COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --show-toplevel --git-common-dir].freeze
     NOT_A_REPOSITORY = 128
+    GIT = '.git'
 
     def initialize(runner)
       @git = SkillSupport::Git.new(runner)
@@ -21,6 +25,19 @@ module CopilotCheck
       working_common_directory == common_directory(top_level) &&
         @git.line_or_nil('-C', top_level, 'symbolic-ref', '--quiet', 'HEAD') == "refs/heads/#{branch}" &&
         @git.line_or_nil('-C', top_level, 'rev-parse', '--verify', '--quiet', 'HEAD') == head
+    end
+
+    # The top level and git common directory, symlinks resolved, of the
+    # worktree +directory+ is in, or nil for a directory in no repository.
+    # git refuses some repositories as it refuses no repository at all, one
+    # another user owns among them, so that refusal raises GitError where a
+    # .git is at or above +directory+.
+    def location(directory)
+      result = @git.run('-C', directory, *TOP_LEVEL_AND_COMMON_DIRECTORY, allowed: [0, NOT_A_REPOSITORY])
+      return result.stdout.lines(chomp: true).map { |line| File.realpath(line) } if result.success?
+      return unless Pathname(File.expand_path(directory)).ascend.any? { |path| path.join(GIT).exist? }
+
+      raise SkillSupport::GitError.new(['-C', directory, *TOP_LEVEL_AND_COMMON_DIRECTORY], result)
     end
 
     private

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'skill_paths'
-require_relative 'tree_entry'
 require_relative 'user_skills'
 
 module RepoConsistency
@@ -19,7 +18,7 @@ module RepoConsistency
     # The shipping files that are links, in path order.
     def links
       UserSkills::NAMES.flat_map { |name| SkillPaths.shipping_files(name) }
-                       .select { |path| TreeEntry.link?(@entries[path]) }.sort
+                       .select { |path| SkillSupport::TreeEntry.link?(@entries[path]) }.sort
     end
 
     # +resolved+ are the links that resolve to a file in the repository.
@@ -27,7 +26,7 @@ module RepoConsistency
       UserSkills::NAMES.select do |name|
         SkillPaths.shipping_files(name).any? do |path|
           entry = @entries[path]
-          TreeEntry.file?(entry) && (!TreeEntry.link?(entry) || resolved.include?(path))
+          SkillSupport::TreeEntry.file?(entry) && (!SkillSupport::TreeEntry.link?(entry) || resolved.include?(path))
         end
       end
     end

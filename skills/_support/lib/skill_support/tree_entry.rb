@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module RepoConsistency
+module SkillSupport
   # An entry of a git trees API listing, a Hash with "path", "mode" and
   # "type". A symlink is a blob of its own mode, whatever its target.
   module TreeEntry

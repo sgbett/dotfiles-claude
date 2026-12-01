@@ -20,9 +20,11 @@ RSpec.describe CopilotCheck::PullRequestView do
       .to eq([{ number: 18, base: 'master', head_branch: 'feat/17-do-qa-records-the-work-as', draft: false,
                 cross_repository: false, head_owner: 'sgbett', head_repository: 'sgbett/dotfiles-claude',
                 head: CopilotCheck::Testing::GateCalls::HEAD, state: 'MERGED', auto_merge: false }, false])
-    expect(pull_request.start_state(repository, checkout: '/work/dotfiles-27', chained: true))
+    expect(pull_request.start_state(repository, checkout: '/work/dotfiles-27', chained: true,
+                                                rules_sources: ['CLAUDE.md']))
       .to eq('number' => 18, 'repository' => 'github.com/sgbett/dotfiles-claude', 'baseRefName' => 'master',
-             'isCrossRepository' => false, 'isDraft' => false, 'checkout' => '/work/dotfiles-27', 'chained' => true)
+             'isCrossRepository' => false, 'isDraft' => false, 'checkout' => '/work/dotfiles-27', 'chained' => true,
+             'rules_sources' => ['CLAUDE.md'])
   end
 
   it "gives no head owner when gh names none, so that it can't be the viewer" do

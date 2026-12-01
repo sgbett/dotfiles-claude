@@ -15,7 +15,10 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
   end
   let(:checks_args) { CopilotCheck::Testing::GateCalls::CHECKS.drop(1) }
 
+  # Claude Code's user directory is a sandbox path, missing unless an
+  # example makes it, so that no example reads the real one.
   def run(*arguments, environment: {})
+    environment = { 'CLAUDE_CONFIG_DIR' => sandbox.path('user-directory') }.merge(environment)
     stdout, stderr, status = Open3.capture3(environment, promote_check, *arguments)
     [status.exitstatus, stdout, stderr]
   end
@@ -43,13 +46,27 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
   end
 
   # The calls of a check that passes every condition on +head+, Copilot's
-  # latest review of it included.
-  def passing_entries(head)
+  # latest review of it included, with the pull request's +fields+ changed,
+  # and the base's tree, in which nothing imports anything.
+  def passing_entries(head, **fields)
     [repo_view,
      { args: graphql, stdin: recorded_request('pull-request-18'),
-       stdout: JSON.generate(pull_request_response('headRefOid' => head)) },
+       stdout: JSON.generate(pull_request_response('headRefOid' => head, **fields)) },
      { args: graphql, stdin: recorded_request('threads-18'), stdout: JSON.generate(threads_reviewing(head)) },
-     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }]
+     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }, plain_base,
+     *no_rules_sources]
+  end
+
+  # The rules sources' reads on a base that has none.
+  def no_rules_sources
+    CopilotCheck::Testing::RulesSourceReads::NONE.map do |path|
+      { args: base_contents_call(path).drop(1), exit: 1, stdout_file: fixture_path('contents/rubric-not-found.json'),
+        stderr: fixture('contents/rubric-not-found.stderr') }
+    end
+  end
+
+  def plain_base
+    { args: tree_call.drop(1), stdout: JSON.generate(base_tree(blob('README.md', "# x\n"))) }
   end
 
   # #18's recorded thread fetch, with Copilot's latest review of +head+.
@@ -86,7 +103,8 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
   it 'holds #18 as recorded, merged and never a draft, for every reason the live run gave' do
     local_commit
     shim = install_gh_shim([repo_view, recorded('pull-request-18', repeat: true), recorded('threads-18'), files,
-                            { args: checks_args, exit: 1, stderr: fixture('pr-checks/no-checks-18.stderr') }])
+                            { args: checks_args, exit: 1, stderr: fixture('pr-checks/no-checks-18.stderr') },
+                            plain_base, *no_rules_sources])
     arguments = gate_arguments(reviews: [], rules: rules_file(draft_flow: false, merge_is_owners_step: false),
                                start: start_file(draft: false))
 
@@ -99,6 +117,61 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
     expect(output['reasons'].map { |reason| reason['reason'] })
       .to eq(%w[not_open not_a_draft no_draft_flow merge_not_owners_step not_draft_at_start local_head_differs
                 unanswered_reviews no_checks not_mergeable])
+  end
+
+  context "with the pull request's checkout a linked worktree" do
+    let(:changed) do
+      [{ 'filename' => 'skills/do/SKILL.md' }, { 'filename' => 'settings.json' }, { 'filename' => 'plans/x.md' }]
+    end
+
+    def gate_on(user_directory)
+      local_commit
+      worktree = sandbox.path('pr-worktree')
+      system('git', 'worktree', 'add', '--quiet', '-b', 'feat/x', worktree, exception: true)
+      entries = passing_entries(head_of(worktree), 'changedFiles' => changed.length)
+      install_gh_shim(entries.map { |entry| entry.equal?(files) ? files_answer : entry })
+      run(*gate_arguments(start: start_file(checkout: worktree)),
+          environment: { 'CLAUDE_CONFIG_DIR' => user_directory })
+    end
+
+    def head_of(worktree)
+      Open3.capture2('git', '-C', worktree, 'rev-parse', 'HEAD').first.chomp
+    end
+
+    def files_answer
+      { args: files_call.drop(1), stdout: JSON.generate(changed) }
+    end
+
+    it "holds root paths as a .claude directory's, bar plans, where the user directory is the main worktree" do
+      exit_code, stdout, stderr = gate_on(sandbox.work_directory)
+      output = JSON.parse(stdout)
+
+      expect([exit_code, stderr, output['reasons'].map { |reason| reason['reason'] }])
+        .to eq([0, '', %w[protected_paths_changed]])
+      expect(output['files']['github_text']['protected_paths']).to eq(%w[skills/do/SKILL.md settings.json])
+      expect(stdout).not_to include(sandbox.root)
+    end
+
+    it 'holds paths under a directory inside the main worktree that the user directory links to, as a .claude ' \
+       "directory's, as ~/.claude linked to ~/dotfiles/claude is" do
+      claude = File.join(sandbox.work_directory, 'claude').tap { |path| FileUtils.mkdir_p(path) }
+      changed.replace([{ 'filename' => 'claude/skills/x/SKILL.md' }, { 'filename' => 'claude/plans/x.md' },
+                       { 'filename' => 'settings.json' }])
+
+      exit_code, stdout, stderr = gate_on(sandbox.path('home-claude').tap { |path| File.symlink(claude, path) })
+
+      expect([exit_code, stderr, JSON.parse(stdout)['files']['github_text']['protected_paths']])
+        .to eq([0, '', %w[claude/skills/x/SKILL.md]])
+    end
+
+    it 'leaves the same paths alone where the user directory is a checkout of another repository' do
+      other = sandbox.path('other')
+      system('git', 'init', '--quiet', other, exception: true)
+
+      exit_code, stdout, stderr = gate_on(other)
+
+      expect([exit_code, stderr, JSON.parse(stdout).values_at('verdict', 'reasons')]).to eq([0, '', ['PROMOTE', []]])
+    end
   end
 
   it 'verifies the head and the state after the ready: an open, ready pull request with that head goes on' do

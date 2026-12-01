@@ -142,7 +142,8 @@ RSpec.describe "/copilot-check's calls of its scripts" do
                                          runner: fake_runner, skill_directory: scripts_skill_directory)
       output = JSON.parse(outcome.to_json)
       fields = %w[pull_request.number repository.name_with_owner repository.host pull_request.base
-                  pull_request.head_branch push_remote session_only.checkout high_water_mark rubric_found]
+                  pull_request.head_branch push_remote session_only.checkout high_water_mark rubric_found
+                  rules_sources]
 
       expect(fields.reject { |field| named?(field) && !output.dig(*field.split('.')).nil? }).to be_empty
     end

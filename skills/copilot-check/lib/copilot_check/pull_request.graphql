@@ -2,7 +2,7 @@ query CopilotCheckPullRequest($owner: String!, $name: String!, $number: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      state isDraft isCrossRepository headRefOid mergeable changedFiles
+      state isDraft isCrossRepository headRefOid baseRefOid mergeable changedFiles
       headRepositoryOwner { login }
       author { login }
       autoMergeRequest { enabledAt }

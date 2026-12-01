@@ -47,7 +47,8 @@ RSpec.describe CopilotCheck::Verdict do
     CopilotCheck::Verdict::Facts.new(rules: rules, started_as_draft: true, chained: false, outcome: 'converged',
                                      pull_request: pull_request, mergeable: 'MERGEABLE', local_head: head,
                                      threads: threads, reviews_without_findings: [], reviews_read: [], files: files,
-                                     checks: [check('pass')], **overrides)
+                                     protection: CopilotCheck::ProtectedPaths.new, checks: [check('pass')],
+                                     **overrides)
   end
 
   def verdict(**overrides)
@@ -61,6 +62,7 @@ RSpec.describe CopilotCheck::Verdict do
     no_draft_flow: -> { { rules: rules(draft_flow: false) } },
     merge_not_owners_step: -> { { rules: rules(merge_is_owners_step: false) } },
     not_draft_at_start: -> { { started_as_draft: false } },
+    rules_sources_changed: -> { { rules_sources_changed: true } },
     not_converged: -> { { outcome: 'halted' } },
     local_head_differs: -> { { local_head: other } },
     copilot_not_on_head: -> { { threads: threads(commit: other) } },
@@ -71,6 +73,7 @@ RSpec.describe CopilotCheck::Verdict do
     from_fork: -> { { pull_request: pull_request(cross_repository: true, head_owner: 'example-stranger') } },
     files_unlisted: -> { { files: files(complete: false) } },
     protected_paths_changed: -> { { files: files(paths: %w[skills/do/SKILL.md CLAUDE.md]) } },
+    import_graph_incomplete: -> { { unfollowed_imports: [{ case: 'submodule', path: 'vendor/tool' }] } },
     no_checks: -> { { checks: [] } },
     checks_pending: -> { { checks: [check('pass'), check('pending')] } },
     checks_cancelled: -> { { checks: [check('cancel')] } },
@@ -102,6 +105,7 @@ RSpec.describe CopilotCheck::Verdict do
       local_head: other, threads: threads(commit: other, todo_threads: [todo_thread], todo_reviews: [7, 8]),
       reviews_without_findings: [8],
       files: files(paths: %w[.github/workflows/ci.yml], complete: false), mergeable: 'CONFLICTING',
+      unfollowed_imports: [{ case: 'tree_truncated' }], rules_sources_changed: true,
       checks: [check('pending'), check('cancel'), check('fail', documented: false)]
     }
 

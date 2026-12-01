@@ -20,6 +20,7 @@ module CopilotCheck
     NO_UPSTREAM = :no_upstream
     PUSH_REMOTE_NOT_HEAD_REPOSITORY = :push_remote_not_head_repository
     CHECKOUT_NOT_AT_HEAD = :checkout_not_at_head
+    RULES_SOURCE_UNSAFE = :rules_source_unsafe
     FORK_PULL_REQUEST = :fork_pull_request
     SCRIPTS_UNREVIEWED = SkillSupport::ScriptsCheckout::REASON
     COPILOT_ID_CHANGED = :copilot_id_changed
@@ -36,12 +37,13 @@ module CopilotCheck
     # setup's whole enum: an argument that names no pull request, chained
     # alone, a pull request that isn't open or that auto-merge would merge on
     # a push, a checkout the run can't work in (PullRequestCheckout), the
-    # asks on a fork's and on scripts that may not be the reviewed ones, and
+    # asks on a fork's and on scripts that may not be the reviewed ones, a
+    # rules source whose path isn't safe on Phase 6's command line, and
     # Copilot's latest review under another id.
     SETUP = [NOT_A_PULL_REQUEST_NUMBER, CHAINED_WITHOUT_NUMBER, PULL_REQUEST_NOT_OPEN, PULL_REQUEST_AUTO_MERGE,
              NO_PULL_REQUEST_CHECKOUT, CHECKOUT_PATH_UNSAFE, CHECKOUT_MISMATCH, CHECKOUT_RUNS_SCRIPTS, NO_UPSTREAM,
              PUSH_REMOTE_NOT_HEAD_REPOSITORY, CHECKOUT_NOT_AT_HEAD, FORK_PULL_REQUEST, SCRIPTS_UNREVIEWED,
-             COPILOT_ID_CHANGED].freeze
+             RULES_SOURCE_UNSAFE, COPILOT_ID_CHANGED].freeze
     # threads': `fetch` and `resolve` stop only where the thread fetch does.
     THREADS = THREAD_STOPS
     # rereview's: `request` stops when GitHub refuses to request Copilot's
@@ -58,9 +60,11 @@ module CopilotCheck
 
     # Why promote-check's verdict holds a draft: Phase 6's conditions, in its
     # order, each named for how it fails.
-    HOLD = %i[not_open not_a_draft no_draft_flow merge_not_owners_step not_draft_at_start not_converged
+    HOLD = %i[not_open not_a_draft no_draft_flow merge_not_owners_step not_draft_at_start rules_sources_changed
+              not_converged
               local_head_differs copilot_not_on_head todo_threads unanswered_reviews review_bodies_unread
-              not_viewers_own from_fork files_unlisted protected_paths_changed no_checks checks_pending
+              not_viewers_own from_fork files_unlisted protected_paths_changed import_graph_incomplete no_checks
+              checks_pending
               checks_cancelled undocumented_failures not_mergeable auto_merge_on].freeze
 
     module_function

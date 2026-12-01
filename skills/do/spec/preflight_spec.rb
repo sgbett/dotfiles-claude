@@ -91,12 +91,15 @@ RSpec.describe 'skills/do/bin/preflight' do
     { args: graphql, stdin: recorded_request(name), stdout_file: fixture_path("graphql/#{name}.json") }
   end
 
-  # A CLAUDE.md with no security focus, and no .claude/rules/.
+  # A CLAUDE.md with no security focus, and no .claude/CLAUDE.md or
+  # .claude/rules/.
   def no_security_focus
     claude_md = { 'type' => 'file', 'encoding' => 'base64', 'content' => Base64.encode64("# Example\n") }
-    [{ args: contents_call('CLAUDE.md'), stdout: JSON.generate(claude_md) },
-     { args: contents_call('.claude/rules'), exit: 1, stdout_file: fixture_path('contents/rules-not-found.json'),
-       stderr: fixture('contents/rules-not-found.stderr') }]
+    absent = ['.claude/CLAUDE.md', '.claude/rules'].map do |path|
+      { args: contents_call(path), exit: 1, stdout_file: fixture_path('contents/rules-not-found.json'),
+        stderr: fixture('contents/rules-not-found.stderr') }
+    end
+    [{ args: contents_call('CLAUDE.md'), stdout: JSON.generate(claude_md) }, *absent]
   end
 
   # No rules for the base, whose path segment is +base_segment+, as

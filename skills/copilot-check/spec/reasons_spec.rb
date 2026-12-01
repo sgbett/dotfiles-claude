@@ -8,7 +8,7 @@ RSpec.describe CopilotCheck::Reasons do
       .to eq(%i[not_a_pull_request_number chained_without_number pull_request_not_open pull_request_auto_merge
                 no_pull_request_checkout checkout_path_unsafe checkout_mismatch checkout_runs_scripts no_upstream
                 push_remote_not_head_repository checkout_not_at_head fork_pull_request scripts_unreviewed
-                copilot_id_changed])
+                rules_source_unsafe copilot_id_changed])
     expect(described_class::THREADS).to eq(%i[copilot_id_changed copilot_unrecognised threads_overflow])
     expect(described_class::REREVIEW).to eq(%i[copilot_request_refused copilot_id_changed copilot_timeout])
     expect(described_class::PROMOTE_CHECK)

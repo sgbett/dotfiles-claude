@@ -45,9 +45,11 @@ module CopilotCheck
     end
 
     def files
-      protected_paths = @facts.files.protected_paths
+      protected_paths = @verdict.protected_paths
+      unfollowed = @facts.unfollowed_imports.to_a
       { complete: @facts.files.complete, protected_paths: protected_paths.length,
-        github_text: { protected_paths: protected_paths.first(LISTED_PATHS) } }
+        github_text: { protected_paths: protected_paths.first(LISTED_PATHS),
+                       unfollowed_imports: (unfollowed.first(LISTED_PATHS) unless unfollowed.empty?) }.compact }
     end
 
     def checks

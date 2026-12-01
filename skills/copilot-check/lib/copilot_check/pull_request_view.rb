@@ -30,10 +30,13 @@ module CopilotCheck
       # What the start file records, as promote-check reads it (StartState):
       # the pull request of +repository+, the CheckoutRepository::Repository,
       # as it was when the run began, the top level of the +checkout+ the run
-      # works in, and whether /do +chained+ the run.
-      def start_state(repository, checkout:, chained:)
+      # works in, whether /do +chained+ the run, and the paths of the
+      # +rules_sources+ on the base, which Phase 6 reads, and promote-check
+      # compares with the base's now.
+      def start_state(repository, checkout:, chained:, rules_sources:)
         { 'number' => number, 'repository' => repository.argument, 'baseRefName' => base,
-          'isCrossRepository' => cross_repository, 'isDraft' => draft, 'checkout' => checkout, 'chained' => chained }
+          'isCrossRepository' => cross_repository, 'isDraft' => draft, 'checkout' => checkout, 'chained' => chained,
+          'rules_sources' => rules_sources }
       end
     end
 

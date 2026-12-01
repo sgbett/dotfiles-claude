@@ -60,4 +60,19 @@ RSpec.describe CopilotCheck::WorktreeIdentity do
 
     expect(identity.confirmed?(plain, branch, git('rev-parse', 'HEAD'))).to be(false)
   end
+
+  describe '#location' do
+    it "gives a worktree's top level and the common directory its repository's worktrees share, from inside it too" do
+      git('worktree', 'add', '--quiet', linked, branch)
+      inside = File.join(linked, 'sub').tap { |path| FileUtils.mkdir_p(path) }
+      common = File.join(sandbox.work_directory, '.git')
+
+      expect([identity.location(sandbox.work_directory), identity.location(inside)])
+        .to eq([[sandbox.work_directory, common], [linked, common]])
+    end
+
+    it 'gives nil for a directory in no repository' do
+      expect(identity.location(sandbox.path('plain').tap { |path| FileUtils.mkdir_p(path) })).to be_nil
+    end
+  end
 end
