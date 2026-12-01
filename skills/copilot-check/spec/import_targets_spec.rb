@@ -11,10 +11,10 @@ RSpec.describe CopilotCheck::ImportTargets do
   let(:home) { sandbox.path('home').tap { |path| FileUtils.mkdir_p(path) } }
 
   # Resolutions with the repository's worktrees at +worktrees+.
-  def targets(*worktrees, user_directory: nil, home: self.home)
+  def targets(*worktrees, home: self.home)
     argv, stdout = worktree_listing(*worktrees)
     fake_runner.expect_call(argv, stdout: stdout)
-    roots = CopilotCheck::LocalRoots.new(fake_runner, checkout: work, user_directory: user_directory)
+    roots = CopilotCheck::LocalRoots.new(fake_runner, checkout: work)
     described_class.new(roots, home: home)
   end
 
@@ -51,13 +51,18 @@ RSpec.describe CopilotCheck::ImportTargets do
       .to eq([%w[docs/a.md], []])
   end
 
-  it 'maps through symlinks on this machine, and through the user directory where the run gives it' do
+  it 'maps through symlinks on this machine, to a worktree or to a directory inside one' do
     real = sandbox.path('real-home', '.claude').tap { |path| FileUtils.mkdir_p(path) }
     linked = sandbox.path('linked-home').tap { |path| File.symlink(File.dirname(real), path) }
-    user = sandbox.path('user').tap { |path| File.symlink(real, path) }
+    inside = File.join(work, 'claude').tap { |path| FileUtils.mkdir_p(path) }
+    user = sandbox.path('user').tap { |path| File.symlink(inside, path) }
 
     expect(targets(real, home: linked).import('CLAUDE.md', '~/.claude/plans/new.md')).to eq(%w[plans/new.md])
-    expect(targets(work, user_directory: user, home: nil).import('CLAUDE.md', "#{user}/x.md")).to eq(%w[x.md])
+    expect(targets(work).import('CLAUDE.md', "#{user}/x.md")).to eq(%w[claude/x.md])
+  end
+
+  it 'tells whether it can resolve an import from the home directory' do
+    expect([relative.home?, relative(home: nil).home?]).to eq([true, false])
   end
 
   it 'maps no home path when the environment gives no home directory' do

@@ -94,7 +94,8 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
   it 'holds #18 as recorded, merged and never a draft, for every reason the live run gave' do
     local_commit
     shim = install_gh_shim([repo_view, recorded('pull-request-18', repeat: true), recorded('threads-18'), files,
-                            { args: checks_args, exit: 1, stderr: fixture('pr-checks/no-checks-18.stderr') }])
+                            { args: checks_args, exit: 1, stderr: fixture('pr-checks/no-checks-18.stderr') },
+                            plain_base])
     arguments = gate_arguments(reviews: [], rules: rules_file(draft_flow: false, merge_is_owners_step: false),
                                start: start_file(draft: false))
 
@@ -140,6 +141,18 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
         .to eq([0, '', %w[protected_paths_changed]])
       expect(output['files']['github_text']['protected_paths']).to eq(%w[skills/do/SKILL.md settings.json])
       expect(stdout).not_to include(sandbox.root)
+    end
+
+    it 'holds paths under a directory inside the main worktree that the user directory links to, as a .claude ' \
+       "directory's, as ~/.claude linked to ~/dotfiles/claude is" do
+      claude = File.join(sandbox.work_directory, 'claude').tap { |path| FileUtils.mkdir_p(path) }
+      changed.replace([{ 'filename' => 'claude/skills/x/SKILL.md' }, { 'filename' => 'claude/plans/x.md' },
+                       { 'filename' => 'settings.json' }])
+
+      exit_code, stdout, stderr = gate_on(sandbox.path('home-claude').tap { |path| File.symlink(claude, path) })
+
+      expect([exit_code, stderr, JSON.parse(stdout)['files']['github_text']['protected_paths']])
+        .to eq([0, '', %w[claude/skills/x/SKILL.md]])
     end
 
     it 'leaves the same paths alone where the user directory is a checkout of another repository' do

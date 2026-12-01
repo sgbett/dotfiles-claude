@@ -22,8 +22,8 @@ module CopilotCheck
     # found no finding in, and those in +reviews_read+ (ids) have a body
     # file the run read that is still their body; +files+ a
     # ChangedFiles::Result, whose paths +protection+, a ProtectedPaths,
-    # judges; +unfollowed_imports+ ImportWalk::Result#gaps, nil before the
-    # walk; +checks+ the Checks::Checks on the head.
+    # judges; +unfollowed_imports+ ImportWalk::Result#gaps; +checks+ the
+    # Checks::Checks on the head.
     Facts = Struct.new(:rules, :started_as_draft, :chained, :outcome, :pull_request, :mergeable, :local_head,
                        :threads, :reviews_without_findings, :reviews_read, :files, :protection, :unfollowed_imports,
                        :checks, keyword_init: true)

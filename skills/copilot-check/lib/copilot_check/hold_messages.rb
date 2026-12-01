@@ -32,19 +32,24 @@ module CopilotCheck
                                '.github/instructions/, .github/skills/ or .agents/skills/, a file named CLAUDE.md, ' \
                                'CLAUDE.local.md, .mcp.json, AGENTS.md, GEMINI.md or REVIEW.md, or a path at or ' \
                                'under a .claude directory other than a plan under .claude/plans/, or, as Claude ' \
-                               'Code loads the root of a worktree of this repository that is its user directory ' \
-                               '(CLAUDE_CONFIG_DIR, else ~/.claude) as a .claude directory, any root path but a ' \
-                               "plan under plans/, or a path the base's instruction files import, directly or " \
-                               'through other imports, or a directory above one (files.github_text.protected_paths), ' \
-                               'so what GitHub Actions runs, what Copilot reviews against or what Claude Code loads ' \
-                               "may not be the base's.",
+                               'Code loads its user directory (CLAUDE_CONFIG_DIR, else ~/.claude) as a .claude ' \
+                               'directory, any path but a plan under that directory where it is in a worktree of ' \
+                               "this repository, or a path the base's instruction files import, directly, through " \
+                               'other imports or through links, or a directory above one ' \
+                               '(files.github_text.protected_paths), so what GitHub Actions runs, what Copilot ' \
+                               "reviews against or what Claude Code loads may not be the base's. Imports in " \
+                               "instruction files the base doesn't hold, such as an untracked CLAUDE.local.md, a " \
+                               "user directory outside this repository or a CLAUDE.md above the checkout, aren't " \
+                               'followed.',
       import_graph_incomplete: "The base's instruction files import more than promote-check could follow " \
-                               '(files.github_text.unfollowed_imports: an import in a file four hops from an ' \
-                               "instruction file, which Claude Code doesn't follow, a submodule on an import's " \
-                               'path, a file that is not UTF-8, a tree GitHub cut off, or more files than it reads), ' \
-                               'so a change to a file Claude Code loads may not be held. Name each case to the ' \
-                               'owner, who checks by hand whether the pull request changes what those imports ' \
-                               'reach before marking it ready.',
+                               '(files.github_text.unfollowed_imports: an import of a file the base has, in a file ' \
+                               "four hops from an instruction file, which Claude Code doesn't follow; a submodule " \
+                               "on an import's path or where Claude Code looks for instruction files; a linked " \
+                               ".claude or rules directory that doesn't lead into the repository; a file that is " \
+                               'not UTF-8; an import from the home directory with HOME unset; a tree GitHub cut ' \
+                               'off; or more files than it reads), so a change to a file Claude Code loads may not ' \
+                               'be held. Name each case to the owner, who checks by hand whether the pull request ' \
+                               'changes what those imports reach before marking it ready.',
       no_checks: 'No check has run on the head.',
       checks_pending: 'A check on the head is pending.',
       checks_cancelled: 'A check on the head was cancelled.',

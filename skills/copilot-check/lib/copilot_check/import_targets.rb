@@ -22,6 +22,11 @@ module CopilotCheck
       @home = home
     end
 
+    # Whether an import from the home directory (@~/...) can be resolved.
+    def home?
+      !@home.nil?
+    end
+
     # Those of an import of +raw+ in the file at +from+, a repository path.
     def import(from, raw)
       return from_home(raw) if raw.start_with?(HOME_PREFIX)

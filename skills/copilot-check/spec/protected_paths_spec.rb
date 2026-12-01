@@ -119,12 +119,30 @@ RSpec.describe CopilotCheck::ProtectedPaths do
      'repository, and none of them elsewhere' do
     root = %w[skills/do/SKILL.md settings.json settings.local.json rules/x.md agents/x.md commands/x.md
               hooks/x.sh profiles/git-workflow.md README.md Skills/X]
-    user_directory = described_class.new(user_directory_root: true)
+    user_directory = described_class.new(user_directory: '')
 
     expect(root.reject { |path| user_directory.protected?(path) }).to eq([])
     expect(root.select { |path| policy.protected?(path) }).to eq([])
     expect(%w[plans/x.md Plans/2026/x.md].map { |path| user_directory.protected?(path) }).to eq([false, false])
     expect(%w[plans plans/../settings.json].map { |path| user_directory.protected?(path) }).to eq([true, true])
+  end
+
+  it "holds a path under the user directory as a .claude directory's where that is inside a worktree, as " \
+     '~/.claude linked to ~/dotfiles/claude is, and nothing outside it' do
+    claude = described_class.new(user_directory: 'claude')
+
+    expect(%w[claude/skills/x/SKILL.md Claude/settings.json claude/rules/x.md claude].map do |path|
+      claude.protected?(path)
+    end).to all(be(true))
+    expect(%w[claude/plans/x.md settings.json skills/x/SKILL.md claudex/x].map { |path| claude.protected?(path) })
+      .to all(be(false))
+    expect(described_class.new(user_directory: 'home/claude').protected?('home')).to be(true)
+  end
+
+  it 'compares paths composed, as HFS+ opens a decomposed name as the composed one' do
+    imported = described_class.new.with_imports(["docs/caf\u00E9.md"])
+
+    expect(imported.protected?("docs/cafe\u0301.md")).to be(true)
   end
 
   it 'holds an imported path and every directory above it, compared as a file system may open them, and no other' do

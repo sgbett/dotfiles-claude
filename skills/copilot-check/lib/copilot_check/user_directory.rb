@@ -32,17 +32,30 @@ module CopilotCheck
       File.join(home, DEFAULT_NAME) unless home.to_s.empty?
     end
 
-    # Whether the user directory +environment+ gives is, symlinks resolved, a
-    # worktree of the repository +checkout+ is a checkout of: then Claude
-    # Code loads that repository's root as a .claude directory. One that
-    # doesn't exist, or can't be resolved, isn't.
-    def checkout_of?(environment, checkout, runner)
+    # Where the user directory +environment+ gives is, symlinks resolved,
+    # in the repository +checkout+ is a checkout of: '' for the top level of
+    # one of its worktrees, the path from that top level for a directory
+    # inside one, or nil for a directory in no worktree of it, or none that
+    # exists. Claude Code loads that directory as a .claude directory.
+    def in_repository(environment, checkout, runner)
       directory = path(environment)
-      !directory.nil? && WorktreeIdentity.new(runner).worktree_of?(directory, checkout)
+      return if directory.nil?
+
+      real = File.realpath(directory)
+      identity = WorktreeIdentity.new(runner)
+      top_level, common = identity.location(real)
+      inside(real, top_level) if common && common == identity.location(checkout)&.last
     rescue SystemCallError, ArgumentError
-      false
+      nil
     rescue SkillSupport::GitError
       raise Unreadable
     end
+
+    # +directory+'s path from +top_level+, '' for the top level itself.
+    def inside(directory, top_level)
+      directory == top_level ? '' : directory.delete_prefix("#{top_level}/")
+    end
+
+    private_class_method :inside
   end
 end

@@ -50,31 +50,24 @@ module CopilotCheck
 
     private
 
-    # Following the base's imports costs a read for each file, so only a
-    # verdict that would promote without them waits on them.
+    # The imports are followed whatever else holds, so that a HOLD gives
+    # every reason the owner has to look at.
     def verdict(rules, start)
       facts = facts(rules, start)
-      verdict = Verdict.new(facts)
-      return verdict unless verdict.verdict == Verdict::PROMOTE
-
-      Verdict.new(with_imports(facts, start.checkout))
+      result = walk(facts, start.checkout)
+      facts.protection = facts.protection.with_imports(result.imported)
+      facts.unfollowed_imports = result.gaps
+      Verdict.new(facts)
     end
 
-    def with_imports(facts, checkout)
-      root = facts.protection.user_directory_root?
-      result = ImportWalk.new(@github, name, targets: import_targets(checkout, root), user_directory_root: root)
-                         .walk(facts.pull_request.base)
-      facts.dup.tap do |walked|
-        walked.protection = facts.protection.with_imports(result.imported)
-        walked.unfollowed_imports = result.gaps
-      end
+    def walk(facts, checkout)
+      ImportWalk.new(@github, name, targets: import_targets(checkout), user_directory: facts.protection.user_directory)
+                .walk(facts.pull_request.base)
     end
 
-    def import_targets(checkout, user_directory_root)
-      user_directory = UserDirectory.path(@environment) if user_directory_root
+    def import_targets(checkout)
       home = @environment[UserDirectory::HOME]
-      ImportTargets.new(LocalRoots.new(@runner, checkout: checkout, user_directory: user_directory),
-                        home: (home unless home.to_s.empty?))
+      ImportTargets.new(LocalRoots.new(@runner, checkout: checkout), home: (home unless home.to_s.empty?))
     end
 
     def report(verdict)
@@ -104,7 +97,7 @@ module CopilotCheck
     # Claude Code's user directory may be another, as this repository's
     # main worktree is, so the test is the repository's, not the checkout's.
     def protection(checkout)
-      ProtectedPaths.new(user_directory_root: UserDirectory.checkout_of?(@environment, checkout, @runner))
+      ProtectedPaths.new(user_directory: UserDirectory.in_repository(@environment, checkout, @runner))
     end
 
     # The to-do reviews given as free of findings whose body file the run

@@ -44,32 +44,48 @@ module CopilotCheck
       segment.gsub(IGNORABLE, '').sub(TRAILING_DOTS_AND_SPACES, '')
     end
 
-    # +path+'s segments as some file system may open them, case folded, so
-    # that two paths one opens as the same file compare equal.
+    # +path+'s segments as some file system may open them, composed (NFC),
+    # as HFS+ decomposes a name, and case folded, so that two paths one
+    # opens as the same file compare equal.
     def self.key(path)
-      path.split('/', -1).map { |segment| normalise(segment).downcase(:fold) }
+      path.split('/', -1).map { |segment| normalise(segment).unicode_normalize(:nfc).downcase(:fold) }
     end
 
-    # +user_directory_root+ is whether Claude Code's user directory is a
-    # worktree of the checkout's repository (UserDirectory), so that it
-    # loads the repository's root as a .claude directory: its skills/,
-    # rules/, settings.json and the rest steer every session there.
+    # +path+ as Claude Code loads it from its user directory, which is
+    # +user_directory+ in the repository ('' for its root, nil for none):
+    # .claude/<rest> for a path under it, and .claude itself for the
+    # directory or one above it, as a file or link put in its place moves
+    # it; else nil.
+    def self.in_user_directory(path, user_directory)
+      return if user_directory.nil?
+      return "#{CLAUDE_DIRECTORY}/#{path}" if user_directory.empty?
+
+      prefix = key(user_directory)
+      segments = path.split('/', -1)
+      shared = [segments.length, prefix.length].min
+      return unless key(segments.first(shared).join('/')) == prefix.first(shared)
+
+      [CLAUDE_DIRECTORY, *segments.drop(prefix.length)].join('/')
+    end
+
+    # +user_directory+ is where Claude Code's user directory is in the
+    # repository (UserDirectory), '' for the root of a worktree, or nil
+    # when it isn't in one: Claude Code loads it as a .claude directory, so
+    # its skills/, rules/, settings.json and the rest steer every session.
     # +imported+ are the paths the base's instruction files import
     # (ImportWalk), each protected with every directory above it, as a
     # file or link put in a directory's place changes what the import
     # reaches.
-    def initialize(user_directory_root: false, imported: [])
-      @user_directory_root = user_directory_root
+    def initialize(user_directory: nil, imported: [])
+      @user_directory = user_directory
       @imported = imported.map { |path| self.class.key(path) }
     end
 
-    def user_directory_root?
-      @user_directory_root
-    end
+    attr_reader :user_directory
 
     # This policy with +paths+ imported too.
     def with_imports(paths)
-      self.class.new(user_directory_root: @user_directory_root, imported: paths)
+      self.class.new(user_directory: @user_directory, imported: paths)
     end
 
     def select(paths)
@@ -83,8 +99,8 @@ module CopilotCheck
     # or is under, a .claude directory other than as a plan in its plans/,
     # those last two at any depth, as Claude Code can start in any directory
     # of a checkout and GitHub doesn't say where Copilot looks for each; or,
-    # with the user directory's root, would be any of these as
-    # .claude/<path>; or is an imported path or a directory above one.
+    # under the user directory, would be any of these as .claude/<the rest>;
+    # or is an imported path or a directory above one.
     # Claude Code doesn't load a plan as configuration: an agent reads one
     # once it is merged or when asked to, so a plan nothing imports doesn't
     # steer the pull request's own promotion (#33). A pull request's files
@@ -96,7 +112,8 @@ module CopilotCheck
     # covered: whether a volume has them, and what each is, depends on the
     # volume.
     def protected?(path)
-      listed?(path) || (@user_directory_root && listed?("#{CLAUDE_DIRECTORY}/#{path}")) || imported?(path)
+      loaded = self.class.in_user_directory(path, @user_directory)
+      listed?(path) || (!loaded.nil? && listed?(loaded)) || imported?(path)
     end
 
     private
@@ -123,14 +140,17 @@ module CopilotCheck
     # only some file systems open it as that directory. A path with
     # a segment that is, or normalises to, empty, . or .. gets no exemption,
     # as it may resolve to something other than a plan.
-    # Warning: an import into plans/, or a symlink an import or a rules
-    # file goes through, is protected (ImportWalk), but the exemption still
-    # assumes nothing else in the base that Claude Code loads or runs
-    # reaches into it: any other symlink, such as .claude/skills/x ->
-    # ../plans/x or a rules directory linked there, or a hook, statusLine
-    # or MCP server command in the settings or .mcp.json that runs a script
-    # under .claude/plans/. Any of these would load or run a plan the pull
-    # request changes.
+    # Warning: an import into plans/, or a symlink an import, a rules file,
+    # a rules directory or a .claude directory goes through, is protected
+    # (ImportWalk), but the exemption still assumes nothing else that Claude
+    # Code loads or runs reaches into it: any other symlink, such as
+    # .claude/skills/x -> ../plans/x; a hook, statusLine or MCP server
+    # command in the settings or .mcp.json that runs a script under
+    # .claude/plans/; or an instruction file the base doesn't hold, whose
+    # imports are never read, such as an untracked CLAUDE.local.md, the
+    # user directory's own files where it isn't this repository, or a
+    # CLAUDE.md above the checkout. Any of these would load or run a plan
+    # the pull request changes.
     def under_claude_directory?(parts, normalised)
       exemptible = ![*parts, *normalised].intersect?(UNRESOLVED_SEGMENTS)
       normalised.each_index.any? do |index|

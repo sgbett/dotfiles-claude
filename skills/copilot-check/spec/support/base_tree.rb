@@ -57,11 +57,11 @@ module CopilotCheck
       ].freeze
 
       # The runner a gate run is given: the fake runner, but for the read of
-      # the default base's tree, which only a run that would promote
-      # without the imports makes, so that no example that doesn't follow
-      # them need say whether its run reaches them. While +default_base+,
-      # that read gets a tree without an instruction file; once an example
-      # expects its own reads, it goes to the fake runner like any other.
+      # the default base's tree, which every run that reaches a verdict
+      # makes, so that no example that doesn't follow the imports need
+      # expect it. While +default_base+, that read gets a tree without an
+      # instruction file; once an example expects its own reads, it goes to
+      # the fake runner like any other.
       class Default
         attr_writer :default_base
 
@@ -86,16 +86,13 @@ module CopilotCheck
 
       # GateCalls' last step: the tree of the +base+ commit, +tree+, and the
       # +reads+ that follow it in order (blob_read, recorded_blob_read and
-      # worktree_listing give them). By
-      # default an example expects none, and a run that walks the imports
-      # finds no instruction file in the base (BaseTree::Default); unless
-      # +walked+, the run must not walk them at all.
-      def expect_imports_step(tree: nil, reads: [], walked: true, base: GateCalls::BASE)
-        return unless tree || !walked
+      # worktree_listing give them). By default an example expects none,
+      # and the run finds no instruction file in the base
+      # (BaseTree::Default).
+      def expect_imports_step(tree: nil, reads: [], base: GateCalls::BASE)
+        return unless tree
 
         gate_runner.default_base = false
-        return unless walked
-
         fake_runner.expect_call(tree_call(base), stdout: as_json(tree))
         reads.each { |argv, stdout| fake_runner.expect_call(argv, stdout: stdout) }
       end

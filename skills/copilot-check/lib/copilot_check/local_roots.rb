@@ -4,11 +4,12 @@ require_relative 'protected_paths'
 require_relative 'worktrees'
 
 module CopilotCheck
-  # Where the repository sits on this machine: each of its worktrees and,
-  # where it is a worktree of the repository (UserDirectory), Claude Code's
-  # user directory, each as written and with symlinks resolved. An absolute
-  # path names a file of the repository only under one of these. All of it
-  # is machine-local, so none of it reaches output or a failure's message.
+  # Where the repository sits on this machine: each of its worktrees, as
+  # written and with symlinks resolved. An absolute path names a file of
+  # the repository only under one of these, as written or with symlinks on
+  # this machine resolved, as they are for the user directory (~/.claude)
+  # where it is a link into a worktree. All of it is machine-local, so none
+  # of it reaches output or a failure's message.
   class LocalRoots
     # git failed to list the worktrees.
     class Unreadable < SkillSupport::Error
@@ -32,12 +33,10 @@ module CopilotCheck
       "#{SEPARATOR}#{segments.join(SEPARATOR)}"
     end
 
-    # +checkout+ is the run's checkout; +user_directory+ the user
-    # directory's path where it is a worktree of the repository, else nil.
-    def initialize(runner, checkout:, user_directory: nil)
+    # +checkout+ is the run's checkout.
+    def initialize(runner, checkout:)
       @runner = runner
       @checkout = checkout
-      @user_directory = user_directory
     end
 
     # The repository paths +absolute+, an absolute path, names under any
@@ -57,8 +56,7 @@ module CopilotCheck
     private
 
     def roots
-      @roots ||= [*worktrees, *@user_directory].flat_map { |root| [self.class.lexical(root), resolved(root)] }
-                                               .compact.uniq
+      @roots ||= worktrees.flat_map { |root| [self.class.lexical(root), resolved(root)] }.compact.uniq
     end
 
     def worktrees

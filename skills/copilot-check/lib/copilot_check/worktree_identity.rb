@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'pathname'
+
 module CopilotCheck
   # Whether the directory a listed worktree's path resolves to holds that
   # worktree still: a checkout of the working directory's repository, by
@@ -11,6 +13,7 @@ module CopilotCheck
     COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --git-common-dir].freeze
     TOP_LEVEL_AND_COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --show-toplevel --git-common-dir].freeze
     NOT_A_REPOSITORY = 128
+    GIT = '.git'
 
     def initialize(runner)
       @git = SkillSupport::Git.new(runner)
@@ -24,16 +27,17 @@ module CopilotCheck
         @git.line_or_nil('-C', top_level, 'rev-parse', '--verify', '--quiet', 'HEAD') == head
     end
 
-    # Whether +directory+, symlinks resolved, is the top level of a worktree
-    # of the repository +checkout+ is a checkout of. A directory in no
-    # repository, or under a worktree's top level rather than at it, isn't.
-    def worktree_of?(directory, checkout)
-      real = File.realpath(directory)
-      result = @git.run('-C', real, *TOP_LEVEL_AND_COMMON_DIRECTORY, allowed: [0, NOT_A_REPOSITORY])
-      return false unless result.success?
+    # The top level and git common directory, symlinks resolved, of the
+    # worktree +directory+ is in, or nil for a directory in no repository.
+    # git refuses some repositories as it refuses no repository at all, one
+    # another user owns among them, so that refusal raises GitError where a
+    # .git is at or above +directory+.
+    def location(directory)
+      result = @git.run('-C', directory, *TOP_LEVEL_AND_COMMON_DIRECTORY, allowed: [0, NOT_A_REPOSITORY])
+      return result.stdout.lines(chomp: true).map { |line| File.realpath(line) } if result.success?
+      return unless Pathname(File.expand_path(directory)).ascend.any? { |path| path.join(GIT).exist? }
 
-      top_level, common = result.stdout.lines(chomp: true)
-      File.realpath(top_level) == real && File.realpath(common) == common_directory(checkout)
+      raise SkillSupport::GitError.new(['-C', directory, *TOP_LEVEL_AND_COMMON_DIRECTORY], result)
     end
 
     private

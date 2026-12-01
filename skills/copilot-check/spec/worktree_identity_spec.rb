@@ -61,26 +61,18 @@ RSpec.describe CopilotCheck::WorktreeIdentity do
     expect(identity.confirmed?(plain, branch, git('rev-parse', 'HEAD'))).to be(false)
   end
 
-  describe '#worktree_of?' do
-    it "is true of the repository's main worktree from a linked one, and of the linked one from the main, " \
-       'through a symlink too' do
+  describe '#location' do
+    it "gives a worktree's top level and the common directory its repository's worktrees share, from inside it too" do
       git('worktree', 'add', '--quiet', linked, branch)
-      link = sandbox.path('link-to-main').tap { |path| File.symlink(sandbox.work_directory, path) }
+      inside = File.join(linked, 'sub').tap { |path| FileUtils.mkdir_p(path) }
+      common = File.join(sandbox.work_directory, '.git')
 
-      expect([identity.worktree_of?(sandbox.work_directory, linked), identity.worktree_of?(linked, linked),
-              identity.worktree_of?(linked, sandbox.work_directory), identity.worktree_of?(link, linked)])
-        .to eq([true, true, true, true])
+      expect([identity.location(sandbox.work_directory), identity.location(inside)])
+        .to eq([[sandbox.work_directory, common], [linked, common]])
     end
 
-    it "is false of a directory under a worktree's top level, of another repository's checkout and of a " \
-       'directory in none' do
-      other = sandbox.path('other')
-      git('clone', '--quiet', sandbox.work_directory, other)
-      inside = File.join(sandbox.work_directory, 'sub').tap { |path| FileUtils.mkdir_p(path) }
-      plain = sandbox.path('plain').tap { |path| FileUtils.mkdir_p(path) }
-
-      expect([inside, other, plain].map { |directory| identity.worktree_of?(directory, sandbox.work_directory) })
-        .to eq([false, false, false])
+    it 'gives nil for a directory in no repository' do
+      expect(identity.location(sandbox.path('plain').tap { |path| FileUtils.mkdir_p(path) })).to be_nil
     end
   end
 end

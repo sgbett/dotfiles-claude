@@ -7,56 +7,44 @@ RSpec.describe CopilotCheck::ImportParser do
     described_class.imports(text)
   end
 
-  it "takes @path at a line's start or after any whitespace Claude Code's pattern matches, to the next" do
-    text = "@a.md and\t@b/c.md\n @nbsp.md 　@wide.md @separated.md\n﻿@bom.md\r\n@crlf.md\r\n"
-
-    expect(imports(text)).to eq(%w[a.md b/c.md nbsp.md wide.md separated.md bom.md crlf.md])
+  it "takes each @ to the next whitespace Claude Code's pattern and Unicode both match, with every start of it " \
+     'that ends before punctuation' do
+    expect(imports("Read @docs/a.md\tfirst\n")).to eq(%w[docs/a.md docs docs/a])
+    expect(imports("x\u00A0@a.md\r@b.md\u3000@c.md\u2028@d.md\n").select { |path| path.end_with?('.md') })
+      .to eq(%w[a.md b.md c.md d.md])
   end
 
-  it 'reads "\ " as a space in a path, and takes absolute, home and quoted paths as written' do
-    expect(imports("@my\\ notes.md @/etc/x.md @~/.claude/y.md @\"quoted.md\"\n"))
-      .to eq(['my notes.md', '/etc/x.md', '~/.claude/y.md', '"quoted.md"'])
+  it 'reads "\ " as a space, cuts a path at "#", and takes absolute and home paths as written' do
+    expect(imports("@my\\ notes.md @docs/guide.md#setup @/etc/x.md @~/.claude/y.md @#only\n"))
+      .to include('my notes.md', 'docs/guide.md', '/etc/x.md', '~/.claude/y.md')
+    expect(imports("@docs/guide.md#setup\n")).not_to include(match(/#/))
+    expect(imports("@#only\n")).to eq([])
   end
 
-  it 'takes no email address or other @ inside a word for an import' do
-    expect(imports("Mail simon@example.com or ask user@host about it.\n")).to eq([])
-  end
-
-  it 'takes an import straight after an inline element, as Claude Code may match text between elements apart' do
-    expect(imports("**bold**@a.md _em_@b.md [link](x)@c.md\n")).to eq(%w[a.md b.md c.md])
-  end
-
-  it 'skips a fenced code block, of backticks or tildes, but not a fence that nothing closes' do
-    text = "```ruby\n@a.md\n```\n~~~~\n@b.md\n~~~\n@c.md\n~~~~\n@d.md\n```\n@e.md\n"
-
-    expect(imports(text)).to eq(%w[d.md e.md])
-  end
-
-  it 'counts imports in an HTML comment, and takes no fence inside one, or inside another HTML block' do
-    text = "<!-- @a.md -->\n<!--\n```\n-->\n@b.md\n<details>\n```\n</details>\n\n@c.md\n```\n"
-
-    expect(imports(text)).to eq(%w[a.md b.md c.md])
-  end
-
-  it 'skips a code span whose backticks pair up on its line, with no escape or tag about it' do
-    expect(imports("`@a.md` and ``x ` @b.md`` but @c.md\n")).to eq(%w[c.md])
-  end
-
-  it "skips no code span in a paragraph where one may start or end otherwise than its line's backticks say" do
+  it 'finds an import where Markdown or HTML around it may end it, as Claude Code may' do
     {
-      "`a\nb` @x.md `c`\n" => %w[x.md],
-      "\\`a` @x.md `\n" => %w[x.md],
-      "<span title=\"`\"> @x.md <span title=\"`\">\n" => %w[x.md],
-      "| `a | @x.md | b` |\n" => %w[x.md],
-      "<div>\n`cat @x.md -n`\n</div>\n" => %w[x.md]
-    }.each { |text, expected| expect(imports(text)).to eq(expected), text.inspect }
+      "Read @docs/a.md<br> now\n" => 'docs/a.md',
+      "Read @docs/a.md<!-- why --> now\n" => 'docs/a.md',
+      "see <span>@docs/a.md</span>\n" => 'docs/a.md',
+      "@docs/a.md*x*\n" => 'docs/a.md',
+      "@docs/a.md[x](y)\n" => 'docs/a.md',
+      "@docs/a.md~~x~~\n" => 'docs/a.md',
+      "@docs/a.mdhttps://x.y\n" => 'docs/a.md',
+      "@docs/a.mdwww.x.y\n" => 'docs/a.md',
+      "- `curl -d @fixtures/payload.json`\n" => 'fixtures/payload.json',
+      "x \\\#@a.md\n" => 'a.md',
+      "[@docs/a.md](x)\n" => 'docs/a.md',
+      "user@host.com@docs/a.md\n" => 'docs/a.md',
+      "<!-- c --> @docs/a<!-- x -->.md\n" => 'docs/a.md'
+    }.each { |text, path| expect(imports(text)).to include(path), text.inspect }
   end
 
-  it 'still skips the code spans of a paragraph after a blank line ends an uncertain one' do
-    expect(imports("`open\n\n`@a.md` @b.md\n")).to eq(%w[b.md])
+  it 'counts imports in fenced code blocks, code spans and HTML comments, which it never skips' do
+    expect(imports("```\n@fenced.md\n```\nRun `cat @spanned.md -n`. <!-- @commented.md -->\n"))
+      .to include('fenced.md', 'spanned.md', 'commented.md')
   end
 
-  it 'gives a path once for each time it is imported' do
-    expect(imports("@a.md\n@a.md\n")).to eq(%w[a.md a.md])
+  it 'gives each path once' do
+    expect(imports("@a.md\n@a.md\n")).to eq(%w[a.md a])
   end
 end

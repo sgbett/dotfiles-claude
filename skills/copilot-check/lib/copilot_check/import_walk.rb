@@ -2,35 +2,38 @@
 
 require 'set'
 require_relative 'import_parser'
+require_relative 'import_sources'
+require_relative 'import_targets'
 require_relative 'import_tree'
 require_relative 'protected_paths'
 
 module CopilotCheck
-  # What the base's instruction files import, as Claude Code follows the
-  # imports: read from the base commit through GitHub, so the pull request
-  # can't alter them, as one recursive tree and then each file as a blob
-  # (ImportTree). The instruction files, at any depth, are each CLAUDE.md,
-  # CLAUDE.local.md and AGENTS.md (.claude/CLAUDE.md and .claude/AGENTS.md
-  # among them) and each .md file under a .claude/rules/; with the user
-  # directory's root (UserDirectory), each that would be one as
-  # .claude/<path> too. Only the base's imports matter: a pull request that
-  # adds one changes an instruction file, which is held already.
+  # What the base's instruction files (ImportSources) import, as Claude
+  # Code follows the imports: read from the base commit through GitHub, so
+  # the pull request can't alter them, as one recursive tree and then each
+  # file as a blob (ImportTree). Only the base's imports matter: a pull
+  # request that adds one changes an instruction file, which is held
+  # already.
   class ImportWalk
     # Claude Code follows imports at most four hops from an instruction
     # file, so an import in a file four hops away is one it doesn't follow,
     # or one this and Claude Code count differently.
     MAX_HOPS = 4
     MAX_FILE_READS = ImportTree::MAX_FILE_READS
-    RULES = ProtectedPaths.key(SkillSupport::InstructionFiles::RULES_DIRECTORY).freeze
-    RULE_EXTENSION = SkillSupport::InstructionFiles::RULE_EXTENSION.downcase
+    HOME_PREFIX = ImportTargets::HOME_PREFIX
 
     # Each case an import graph can't be completed for, as Result#gaps name
-    # them: an import in a file MAX_HOPS hops away, a submodule on an
-    # import's path, a file that isn't UTF-8, a tree GitHub cut off, and a
-    # base needing more than MAX_FILE_READS reads.
+    # them: an import of a file the base has, in a file MAX_HOPS hops away;
+    # a submodule on an import's path, or where Claude Code looks for
+    # instruction files; a linked .claude or rules directory it can't
+    # follow into the repository; a file that isn't UTF-8; an import from
+    # the home directory when the environment names none; a tree GitHub
+    # cut off; and a base needing more than MAX_FILE_READS reads.
     TOO_DEEP = 'past_four_hops'
     SUBMODULE = ImportTree::SUBMODULE
+    LINK_UNRESOLVED = ImportSources::LINK_UNRESOLVED
     NOT_UTF_8 = ImportTree::NOT_UTF_8
+    NO_HOME = 'no_home_directory'
     TRUNCATED = 'tree_truncated'
     TOO_MANY_READS = 'too_many_reads'
 
@@ -40,13 +43,13 @@ module CopilotCheck
     Result = Struct.new(:imported, :gaps, keyword_init: true)
 
     # +github+ is the SkillSupport::Gh for +repository+'s host; +targets+
-    # the ImportTargets; +user_directory_root+ whether Claude Code loads the
-    # repository's root as a .claude directory.
-    def initialize(github, repository, targets:, user_directory_root:)
+    # the ImportTargets; +user_directory+ where the user directory is in
+    # the repository (ProtectedPaths), or nil.
+    def initialize(github, repository, targets:, user_directory:)
       @github = github
       @repository = SkillSupport::Identifiers.repository!(repository)
       @targets = targets
-      @user_directory_root = user_directory_root
+      @user_directory = user_directory
     end
 
     # The Result for the base commit +base+.
@@ -56,16 +59,17 @@ module CopilotCheck
       return Result.new(imported: [], gaps: [{ case: TRUNCATED }]) if entries.nil?
 
       tree = ImportTree.new(@github, @repository, entries, targets: @targets)
-      follow(tree, entries.select { |entry| source?(entry) }.map { |entry| [entry['path'], 0] }.sort)
+      follow(tree, entries)
       Result.new(imported: tree.protected_paths, gaps: tree.gaps)
     end
 
     private
 
-    # Breadth first from +queue+, each a path and its hops, so each file is
-    # followed at the fewest hops it is imported in, and once for each path
-    # it is reached by.
-    def follow(tree, queue)
+    # Breadth first from the sources, so each file is followed at the
+    # fewest hops it is imported in, and once for each path it is reached
+    # by.
+    def follow(tree, entries)
+      queue = ImportSources.new(tree, entries, user_directory: @user_directory).paths.map { |path| [path, 0] }
       visited = Set.new
       queue.concat(step(tree, *queue.shift, visited)) until queue.empty?
     rescue ImportTree::ReadsExhausted
@@ -85,36 +89,21 @@ module CopilotCheck
     # The repository paths +file+, read at +hops+ hops, imports, each
     # resolved from every path in +paths+, those it was reached by and its
     # own, as whether Claude Code resolves an import from a link's path or
-    # its target's isn't documented.
+    # its target's isn't documented. Those of a file MAX_HOPS hops away are
+    # protected but not followed.
     def imports(tree, file, paths, hops)
-      text = tree.text(file)
-      return [] unless text
+      targets = targets(tree, file, paths)
+      return targets if hops < MAX_HOPS
 
-      found = ImportParser.imports(text)
-      return [] if found.empty?
-      return tree.gap(TOO_DEEP, file['path']) if hops >= MAX_HOPS
+      targets.each { |target| tree.protect(target) }
+      tree.gap(TOO_DEEP, file['path']) if targets.any? { |target| tree.present?(target) }
+      []
+    end
 
+    def targets(tree, file, paths)
+      found = ImportParser.imports(tree.text(file) || '')
+      tree.gap(NO_HOME, file['path']) if !@targets.home? && found.any? { |raw| raw.start_with?(HOME_PREFIX) }
       found.flat_map { |raw| paths.flat_map { |path| @targets.import(path, raw) } }.uniq
-    end
-
-    def source?(entry)
-      SkillSupport::TreeEntry.file?(entry) &&
-        (instruction_file?(entry['path']) ||
-         (@user_directory_root && instruction_file?("#{ProtectedPaths::CLAUDE_DIRECTORY}/#{entry['path']}")))
-    end
-
-    # Compared as a file system may open the name, so that a file Claude
-    # Code may load as one is read as one.
-    def instruction_file?(path)
-      segments = ProtectedPaths.key(path)
-      SkillSupport::InstructionFiles::FILE_NAMES.any? { |name| name.casecmp?(segments.last) } ||
-        (segments.last.end_with?(RULE_EXTENSION) && under_rules?(segments))
-    end
-
-    def under_rules?(segments)
-      segments.each_cons(RULES.length).with_index.any? do |run, index|
-        run == RULES && index + RULES.length < segments.length
-      end
     end
   end
 end

@@ -4,7 +4,7 @@ require_relative 'import_targets'
 require_relative 'protected_paths'
 
 module CopilotCheck
-  # A base commit's tree as ImportWalk goes through it: the files a path
+  # A base commit's tree as ImportWalk goes through it: the entries a path
   # names, following symlinks, with every path on the way protected, and
   # each file's text, read from GitHub as a blob once, at most
   # MAX_FILE_READS in all. Where a path can't be followed, it records the
@@ -16,6 +16,7 @@ module CopilotCheck
     SUBMODULE = 'submodule'
     NOT_UTF_8 = 'not_utf_8'
     BASE64 = 'base64'
+    SEPARATOR = '/'
 
     # Raised once the tree has read MAX_FILE_READS files and needs another.
     class ReadsExhausted < StandardError; end
@@ -28,6 +29,7 @@ module CopilotCheck
     def initialize(github, repository, entries, targets:)
       @github = github
       @repository = repository
+      @list = entries
       @entries = entries.group_by { |entry| ProtectedPaths.key(entry['path']) }
       @targets = targets
       @protected = {}
@@ -39,6 +41,10 @@ module CopilotCheck
     # Every path protected so far, each once.
     def protected_paths
       @protected.values
+    end
+
+    def protect(path)
+      @protected[ProtectedPaths.key(path)] ||= path
     end
 
     # Records a case the walk can't follow, with the path it stopped at
@@ -53,9 +59,40 @@ module CopilotCheck
     # its target. A path the base lacks names none and isn't followed, so
     # a pull request that adds it is held; a directory protects its path
     # and goes no further.
-    def files(path, links = 0)
+    def files(path)
+      reachable(path).select { |entry| SkillSupport::TreeEntry.file?(entry) }
+    end
+
+    # The directories +path+ names, as files does.
+    def directories(path)
+      reachable(path).select { |entry| SkillSupport::TreeEntry.directory?(entry) }
+    end
+
+    # The entries +path+ names, files and directories alike, as files does.
+    def reachable(path, links = 0)
       protect(path)
-      reach(path.split('/'), 0, links)
+      reach(path.split(SEPARATOR), 0, links)
+    end
+
+    # The entries below the directory at +path+, a path the tree lists.
+    def below(path)
+      prefix = ProtectedPaths.key(path)
+      @list.select do |entry|
+        key = ProtectedPaths.key(entry['path'])
+        key.length > prefix.length && key.first(prefix.length) == prefix
+      end
+    end
+
+    # Whether +path+ may name something in the tree: it does, or a link or
+    # submodule on its way may lead anywhere.
+    def present?(path)
+      segments = path.split(SEPARATOR)
+      segments.each_index.any? do |index|
+        @entries.fetch(ProtectedPaths.key(segments.first(index + 1).join(SEPARATOR)), []).any? do |entry|
+          index == segments.length - 1 || SkillSupport::TreeEntry.link?(entry) ||
+            SkillSupport::TreeEntry.submodule?(entry)
+        end
+      end
     end
 
     # +entry+'s text, or nil when it isn't UTF-8.
@@ -71,14 +108,9 @@ module CopilotCheck
 
     private
 
-    def protect(path)
-      @protected[ProtectedPaths.key(path)] ||= path
-    end
-
-    # The files reached from the entries at the first +index+ + 1 of
-    # +segments+.
+    # The entries reached from those at the first +index+ + 1 of +segments+.
     def reach(segments, index, links)
-      @entries.fetch(ProtectedPaths.key(segments.first(index + 1).join('/')), []).flat_map do |entry|
+      @entries.fetch(ProtectedPaths.key(segments.first(index + 1).join(SEPARATOR)), []).flat_map do |entry|
         reached(entry, segments, index, links)
       end
     end
@@ -87,9 +119,10 @@ module CopilotCheck
       last = index == segments.length - 1
       return gap(SUBMODULE, entry['path']) if SkillSupport::TreeEntry.submodule?(entry)
       return through_link(entry, segments.drop(index + 1), links) if SkillSupport::TreeEntry.link?(entry)
-      return (last ? [] : reach(segments, index + 1, links)) if SkillSupport::TreeEntry.directory?(entry)
+      return [entry] if last
+      return reach(segments, index + 1, links) if SkillSupport::TreeEntry.directory?(entry)
 
-      last && SkillSupport::TreeEntry.file?(entry) ? [entry] : []
+      []
     end
 
     def through_link(link, rest, links)
@@ -99,7 +132,9 @@ module CopilotCheck
       target = text(link)
       return [] unless target
 
-      @targets.link(link['path'], target).flat_map { |resolved| files([resolved, *rest].join('/'), links + 1) }
+      @targets.link(link['path'], target).flat_map do |resolved|
+        reachable([resolved, *rest].join(SEPARATOR), links + 1)
+      end
     end
 
     def read(sha)

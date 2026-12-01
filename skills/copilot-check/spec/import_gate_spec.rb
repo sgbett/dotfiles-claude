@@ -82,11 +82,12 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     common = sandbox.path('repository.git').tap { |path| FileUtils.mkdir_p(path) }
     files = { 'CLAUDE.md' => "@~/.claude/plans/kept.md\n", 'plans/kept.md' => "Kept\n" }
     identity = CopilotCheck::WorktreeIdentity
+    work = sandbox.work_directory
     user_directory = [
       [['git', '-C', claude, *identity::TOP_LEVEL_AND_COMMON_DIRECTORY], { stdout: "#{claude}\n#{common}\n" }],
-      [['git', '-C', sandbox.work_directory, *identity::COMMON_DIRECTORY], { stdout: "#{common}\n" }]
+      [['git', '-C', work, *identity::TOP_LEVEL_AND_COMMON_DIRECTORY], { stdout: "#{work}\n#{common}\n" }]
     ]
-    reads = [blob_read(files['CLAUDE.md']), worktree_listing(sandbox.work_directory), blob_read(files['plans/kept.md'])]
+    reads = [blob_read(files['CLAUDE.md']), worktree_listing(work, claude), blob_read(files['plans/kept.md'])]
     tree = base_tree(*files.map { |path, text| blob(path, text) })
     steps = { user_directory: { calls: user_directory }, imports: { tree: tree, reads: reads } }
     expect_gate(**changing('plans/kept.md', 'plans/other.md'), **steps)
@@ -119,6 +120,53 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(output)).to eq([%w[protected_paths_changed], %w[shared docs/b.md .claude/plans/p.md]])
   end
 
+  it 'takes the .md files under a linked rules directory as rules, protecting the link and each file' do
+    files = { 'shared-rules/x.md' => "@../a.md\n", 'a.md' => "A\n" }
+    reads = [blob_read('../shared-rules'), blob_read(files['shared-rules/x.md']), blob_read(files['a.md'])]
+
+    output = gate(%w[shared-rules/x.md a.md .claude/rules README.md], files,
+                  reads: reads, extra: [link('.claude/rules', '../shared-rules')])
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[shared-rules/x.md a.md .claude/rules]])
+  end
+
+  it 'takes the instruction files under a linked .claude directory as its own' do
+    files = { 'config/claude/CLAUDE.md' => "@notes.md\n", 'config/claude/rules/r.md' => "R\n",
+              'config/claude/notes.md' => "N\n" }
+    reads = [blob_read('config/claude'), *files.values.map { |text| blob_read(text) }]
+
+    output = gate(%w[config/claude/rules/r.md config/claude/notes.md], files,
+                  reads: reads, extra: [link('.claude', 'config/claude')])
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[config/claude/rules/r.md config/claude/notes.md]])
+  end
+
+  it "holds a linked rules directory it can't follow into the repository, and a submodule among the rules" do
+    links = [link('.claude/rules/abs', '/etc/rules'), link('.claude/rules/shared', '../../missing'),
+             submodule('.claude/rules/vendor')]
+    reads = [blob_read('/etc/rules'), worktree_listing(sandbox.work_directory), blob_read('../../missing')]
+
+    output = gate(%w[docs/x.md README.md], {}, reads: reads, extra: links)
+
+    expect([reasons(output), output['files']['github_text']['unfollowed_imports']])
+      .to eq([%w[import_graph_incomplete],
+              [{ 'case' => 'source_link_unresolved', 'path' => '.claude/rules/abs' },
+               { 'case' => 'source_link_unresolved', 'path' => '.claude/rules/shared' },
+               { 'case' => 'submodule', 'path' => '.claude/rules/vendor' }]])
+  end
+
+  it 'holds an import from the home directory when the environment names none' do
+    files = { 'CLAUDE.md' => "@~/.claude/x.md\n" }
+    expect_gate(**changing('docs/x.md', 'README.md'),
+                imports: { tree: base_tree(blob('CLAUDE.md', files['CLAUDE.md'])),
+                           reads: [blob_read(files['CLAUDE.md'])] })
+
+    output = run_promote_check(gate_arguments, environment: {}).last
+
+    expect(output['files']['github_text']['unfollowed_imports'])
+      .to eq([{ 'case' => 'no_home_directory', 'path' => 'CLAUDE.md' }])
+  end
+
   it 'reads each file of a cycle once, and promotes a change outside it' do
     files = { 'CLAUDE.md' => "@a.md\n", 'a.md' => "@b.md\n", 'b.md' => "@a.md @CLAUDE.md\n" }
 
@@ -131,15 +179,39 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(gate(%w[h4.md README.md], chain.merge('h4.md' => "Four\n"))))
       .to eq([%w[protected_paths_changed], %w[h4.md]])
 
-    output = gate(%w[docs/x.md README.md], chain.merge('h4.md' => "@h5.md\n"))
-    expect([reasons(output), output['files']['github_text']['unfollowed_imports']])
-      .to eq([%w[import_graph_incomplete], [{ 'case' => 'past_four_hops', 'path' => 'h4.md' }]])
+    output = gate(%w[h5.md README.md], chain.merge('h4.md' => "@h5.md\n"),
+                  reads: chain.merge('h4.md' => "@h5.md\n").values.map { |text| blob_read(text) },
+                  extra: [blob('h5.md', "Five\n")])
+    expect([held(output), output['files']['github_text']['unfollowed_imports']])
+      .to eq([[%w[protected_paths_changed import_graph_incomplete], %w[h5.md]],
+              [{ 'case' => 'past_four_hops', 'path' => 'h4.md' }]])
   end
 
-  it 'skips imports in fenced code blocks and code spans, and takes an email address for none' do
+  it "protects but doesn't hold for an import five hops away of a file the base lacks, such as an email address" do
+    chain = { 'CLAUDE.md' => "@h1.md\n", 'h1.md' => "@h2.md\n", 'h2.md' => "@h3.md\n", 'h3.md' => "@h4.md\n",
+              'h4.md' => "Mail simon@example.com.\n" }
+
+    expect(gate(%w[docs/x.md README.md], chain).values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
+  end
+
+  it 'counts imports in fenced code blocks and code spans, which Markdown may not read as Claude Code does' do
     files = { 'CLAUDE.md' => "```\n@fenced.md\n```\nRun `cat @spanned.md -n`, or mail simon@example.com.\n" }
 
-    expect(gate(%w[fenced.md spanned.md], files).values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
+    expect(held(gate(%w[fenced.md spanned.md], files))).to eq([%w[protected_paths_changed], %w[fenced.md spanned.md]])
+  end
+
+  it 'holds a change to a file imported where Markdown, HTML or a URL may end the import' do
+    {
+      "See @docs/a.md#setup\n" => 'docs/a.md', "@docs/a.md<br>\n" => 'docs/a.md',
+      "@docs/a.md<!-- x -->\n" => 'docs/a.md', "see <span>@docs/a.md</span>\n" => 'docs/a.md',
+      "@docs/a.md*x*\n" => 'docs/a.md', "@docs/a.md[x](y)\n" => 'docs/a.md', "@docs/a.md~~x~~\n" => 'docs/a.md',
+      "@docs/a.mdhttps://x.y\n" => 'docs/a.md', "- `curl -d @fixtures/payload.json`\n" => 'fixtures/payload.json',
+      "x \\\#@a.md\n" => 'a.md', "[@docs/a.md](x)\n" => 'docs/a.md', "user@host.com@docs/a.md\n" => 'docs/a.md'
+    }.each do |text, path|
+      files = { 'CLAUDE.md' => text, path => "Imported\n" }
+
+      expect(held(gate([path, 'README.md'], files))).to eq([%w[protected_paths_changed], [path]]), text.inspect
+    end
   end
 
   it 'resolves .. in an import as written, and compares its path ignoring case' do
@@ -179,9 +251,14 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(output['files']['github_text']['unfollowed_imports']).to eq([{ 'case' => 'too_many_reads' }])
   end
 
-  it 'walks no import of a pull request held already' do
-    expect_gate(**changing('CLAUDE.md', 'README.md'), imports: { walked: false })
+  it 'walks the imports of a pull request held for another reason too, giving every reason' do
+    files = { 'CLAUDE.md' => "@docs/a.md\n", 'docs/a.md' => "A\n" }
+    expect_gate(**changing('CLAUDE.md', 'docs/a.md'),
+                imports: { tree: base_tree(*files.map { |path, text| blob(path, text) }),
+                           reads: files.values.map { |text| blob_read(text) } })
 
-    expect(reasons(run_promote_check(gate_arguments).last)).to eq(%w[protected_paths_changed])
+    output = run_promote_check(gate_arguments(outcome: 'timeout')).last
+
+    expect(held(output)).to eq([%w[not_converged protected_paths_changed], %w[CLAUDE.md docs/a.md]])
   end
 end
