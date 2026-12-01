@@ -7,10 +7,12 @@ require_relative 'checks'
 require_relative 'documented_failures'
 require_relative 'gate_report'
 require_relative 'promotion_rules'
+require_relative 'protected_paths'
 require_relative 'pull_request_query'
 require_relative 'reasons'
 require_relative 'start_state'
 require_relative 'threads'
+require_relative 'user_directory'
 require_relative 'verdict'
 
 module CopilotCheck
@@ -23,10 +25,12 @@ module CopilotCheck
   class PromotionGate
     UNKNOWN = 'UNKNOWN'
 
-    # +options+ are PromoteCheckArguments' Options.
-    def initialize(options, runner:)
+    # +options+ are PromoteCheckArguments' Options; +environment+ gives the
+    # user directory (UserDirectory).
+    def initialize(options, runner:, environment:)
       @options = options
       @runner = runner
+      @environment = environment
     end
 
     # The files the lead wrote are read before anything is asked of GitHub;
@@ -65,7 +69,14 @@ module CopilotCheck
       threads = Threads.new(@github).fetch(name, @options.pr)
       { threads: threads, reviews_read: reviews_read(threads), local_head: local_head(checkout),
         files: ChangedFiles.new(@github).list(name, @options.pr, changed_files: pull_request.changed_files),
-        checks: checks(rules), mergeable: mergeable(pull_request) }
+        checks: checks(rules), mergeable: mergeable(pull_request), protection: protection(checkout) }
+    end
+
+    # The run's checkout is always one worktree of the repository, and
+    # Claude Code's user directory may be another, as this repository's
+    # main worktree is, so the test is the repository's, not the checkout's.
+    def protection(checkout)
+      ProtectedPaths.new(user_directory_root: UserDirectory.checkout_of?(@environment, checkout, @runner))
     end
 
     # The to-do reviews given as free of findings whose body file the run

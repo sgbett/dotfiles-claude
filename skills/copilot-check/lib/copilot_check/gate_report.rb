@@ -45,7 +45,7 @@ module CopilotCheck
     end
 
     def files
-      protected_paths = @facts.files.protected_paths
+      protected_paths = @verdict.protected_paths
       { complete: @facts.files.complete, protected_paths: protected_paths.length,
         github_text: { protected_paths: protected_paths.first(LISTED_PATHS) } }
     end

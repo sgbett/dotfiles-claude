@@ -143,10 +143,17 @@ module CopilotCheck
          *(['--reviews-without-findings', reviews.join(','), '--bodies-dir', bodies] unless reviews.empty?)]
       end
 
+      # The environment `check` reads the user directory from: a home
+      # directory in the sandbox, with no .claude in it unless a spec makes
+      # one, so that no example reads the real one.
+      def gate_environment(**variables)
+        { 'HOME' => sandbox.path('home') }.merge(variables.transform_keys(&:to_s))
+      end
+
       # Runs `promote-check` on +arguments+ in process, returning the exit
       # code and the output as parsed JSON.
-      def run_promote_check(arguments)
-        outcome = CopilotCheck::PromoteCheck.call(arguments, runner: fake_runner)
+      def run_promote_check(arguments, environment: gate_environment)
+        outcome = CopilotCheck::PromoteCheck.call(arguments, runner: fake_runner, environment: environment)
         [outcome.exit_code, JSON.parse(outcome.to_json)]
       end
     end

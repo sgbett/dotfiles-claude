@@ -21,9 +21,11 @@ module CopilotCheck
     # reviews in +reviews_without_findings+ (ids) the run says it read and
     # found no finding in, and those in +reviews_read+ (ids) have a body
     # file the run read that is still their body; +files+ a
-    # ChangedFiles::Result; +checks+ the Checks::Checks on the head.
+    # ChangedFiles::Result, whose paths +protection+, a ProtectedPaths,
+    # judges; +checks+ the Checks::Checks on the head.
     Facts = Struct.new(:rules, :started_as_draft, :chained, :outcome, :pull_request, :mergeable, :local_head,
-                       :threads, :reviews_without_findings, :reviews_read, :files, :checks, keyword_init: true)
+                       :threads, :reviews_without_findings, :reviews_read, :files, :protection, :checks,
+                       keyword_init: true)
 
     attr_reader :facts
 
@@ -38,6 +40,12 @@ module CopilotCheck
     def reasons
       @reasons ||= [*pull_request_reasons, *rules_reasons, *run_reasons, *review_reasons, *author_reasons,
                     *files_reasons, *checks_reasons, *merge_reasons].freeze
+    end
+
+    # The changed paths, a renamed file's previous one among them, that are
+    # protected.
+    def protected_paths
+      @protected_paths ||= @facts.protection.select(@facts.files.paths).freeze
     end
 
     # The to-do reviews the run says it found free of findings, but whose
@@ -88,7 +96,7 @@ module CopilotCheck
 
     def files_reasons
       [(:files_unlisted unless @facts.files.complete),
-       (:protected_paths_changed unless @facts.files.protected_paths.empty?)].compact
+       (:protected_paths_changed unless protected_paths.empty?)].compact
     end
 
     def checks_reasons

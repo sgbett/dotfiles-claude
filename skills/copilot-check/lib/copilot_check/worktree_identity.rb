@@ -9,6 +9,7 @@ module CopilotCheck
   # link put there to another repository, doesn't change.
   class WorktreeIdentity
     COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --git-common-dir].freeze
+    TOP_LEVEL_AND_COMMON_DIRECTORY = %w[rev-parse --path-format=absolute --show-toplevel --git-common-dir].freeze
     NOT_A_REPOSITORY = 128
 
     def initialize(runner)
@@ -21,6 +22,18 @@ module CopilotCheck
       working_common_directory == common_directory(top_level) &&
         @git.line_or_nil('-C', top_level, 'symbolic-ref', '--quiet', 'HEAD') == "refs/heads/#{branch}" &&
         @git.line_or_nil('-C', top_level, 'rev-parse', '--verify', '--quiet', 'HEAD') == head
+    end
+
+    # Whether +directory+, symlinks resolved, is the top level of a worktree
+    # of the repository +checkout+ is a checkout of. A directory in no
+    # repository, or under a worktree's top level rather than at it, isn't.
+    def worktree_of?(directory, checkout)
+      real = File.realpath(directory)
+      result = @git.run('-C', real, *TOP_LEVEL_AND_COMMON_DIRECTORY, allowed: [0, NOT_A_REPOSITORY])
+      return false unless result.success?
+
+      top_level, common = result.stdout.lines(chomp: true)
+      File.realpath(top_level) == real && File.realpath(common) == common_directory(checkout)
     end
 
     private

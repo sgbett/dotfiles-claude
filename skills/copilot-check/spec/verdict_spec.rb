@@ -47,7 +47,8 @@ RSpec.describe CopilotCheck::Verdict do
     CopilotCheck::Verdict::Facts.new(rules: rules, started_as_draft: true, chained: false, outcome: 'converged',
                                      pull_request: pull_request, mergeable: 'MERGEABLE', local_head: head,
                                      threads: threads, reviews_without_findings: [], reviews_read: [], files: files,
-                                     checks: [check('pass')], **overrides)
+                                     protection: CopilotCheck::ProtectedPaths.new, checks: [check('pass')],
+                                     **overrides)
   end
 
   def verdict(**overrides)
