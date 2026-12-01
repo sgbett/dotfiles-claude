@@ -22,15 +22,27 @@ module CopilotCheck
     CURRENT = '.'
     PARENT = '..'
 
-    # +path+, an absolute path, with its empty, . and .. segments resolved
-    # as written, never through the file system.
-    def self.lexical(path)
+    # +path+'s segments with empty and . ones dropped and each .. taking
+    # the one before it, as written, never through the file system; and
+    # whether a .. went above the first.
+    def self.segments(path)
+      escaped = false
       segments = path.split(SEPARATOR).each_with_object([]) do |segment, kept|
         next if segment.empty? || segment == CURRENT
 
-        segment == PARENT ? kept.pop : kept.push(segment)
+        if segment != PARENT
+          kept.push(segment)
+        elsif kept.pop.nil?
+          escaped = true
+        end
       end
-      "#{SEPARATOR}#{segments.join(SEPARATOR)}"
+      [segments, escaped]
+    end
+
+    # +path+, an absolute path, with its segments resolved as written; a ..
+    # above the root stays at the root.
+    def self.lexical(path)
+      "#{SEPARATOR}#{segments(path).first.join(SEPARATOR)}"
     end
 
     # +checkout+ is the run's checkout.
@@ -40,8 +52,8 @@ module CopilotCheck
     end
 
     # The repository paths +absolute+, an absolute path, names under any
-    # root, as written and with symlinks on this machine resolved; none for
-    # a path outside every root or at one's top level.
+    # root, as written and with symlinks on this machine resolved: '' for
+    # a root itself, and none for a path outside every root.
     def repository_paths(absolute)
       written = self.class.lexical(absolute)
       [written, resolved(written)].compact.uniq.flat_map { |path| roots.filter_map { |root| below(root, path) } }.uniq
@@ -65,11 +77,11 @@ module CopilotCheck
       raise Unreadable
     end
 
-    # +path+ below +root+, or nil.
+    # +path+ at or below +root+, or nil.
     def below(root, path)
       root_segments = segments(root)
       path_segments = segments(path)
-      return unless path_segments.length > root_segments.length &&
+      return unless path_segments.length >= root_segments.length &&
                     key(path_segments.first(root_segments.length)) == key(root_segments)
 
       path_segments.drop(root_segments.length).join(SEPARATOR)

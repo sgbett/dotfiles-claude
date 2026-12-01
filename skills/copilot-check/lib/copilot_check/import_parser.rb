@@ -30,12 +30,13 @@ module CopilotCheck
     # Where a run may stop being a path though no punctuation says so.
     URL_STARTS = %w[http:// https:// ftp:// www.].freeze
     ALPHANUMERIC = /[[:alnum:]]/
-    # A file whose runs give more candidates than this, counted before
-    # duplicates go, as a line of @ does, would take too long to follow.
+    # A file whose runs give more candidates than this in one reading of
+    # it, counted before duplicates go, as a line of @ does, would take too
+    # long to follow.
     MAX_CANDIDATES = 10_000
 
-    # Raised once a file's runs have given MAX_CANDIDATES candidates and
-    # give another.
+    # Raised once a reading of a file has given MAX_CANDIDATES candidates
+    # and gives another.
     class TooManyCandidates < StandardError; end
 
     module_function
@@ -43,17 +44,20 @@ module CopilotCheck
     # Each path +text+ may import, once, in the order first found. Raises
     # TooManyCandidates.
     def imports(text)
-      found = []
-      [text, text.gsub(COMMENT, '')].uniq.each do |each|
-        each_run(each) do |run|
-          candidates(run) do |candidate|
-            raise TooManyCandidates if found.length >= MAX_CANDIDATES
+      [text, text.gsub(COMMENT, '')].uniq.flat_map { |reading| read(reading) }.uniq
+    end
 
-            found << candidate
-          end
+    # The candidates of one reading of a file, with every duplicate.
+    def read(text)
+      found = []
+      each_run(text) do |run|
+        candidates(run) do |candidate|
+          raise TooManyCandidates if found.length >= MAX_CANDIDATES
+
+          found << candidate
         end
       end
-      found.uniq
+      found
     end
 
     # Yields every run, one from each "@", runs inside one another
@@ -85,6 +89,6 @@ module CopilotCheck
       URL_STARTS.flat_map { |start| run.to_enum(:scan, start).map { Regexp.last_match.begin(0) } }
     end
 
-    private_class_method :each_run, :candidates, :ends, :url_starts
+    private_class_method :read, :each_run, :candidates, :ends, :url_starts
   end
 end

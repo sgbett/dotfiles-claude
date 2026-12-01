@@ -141,15 +141,67 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(output)).to eq([%w[protected_paths_changed], %w[config/claude/rules/r.md config/claude/notes.md]])
   end
 
-  it 'protects whatever a linked .claude directory leads to as the .claude path it stands for, bar its plans' do
+  it 'protects whatever a linked .claude directory leads to whole, its plans included' do
     files = { 'config/claude/settings.json' => "{}\n", 'config/claude/skills/x/SKILL.md' => "# X\n",
               'config/claude/plans/p.md' => "P\n" }
     paths = [*files.keys, 'README.md']
 
     output = gate(paths, files, reads: [blob_read('config/claude')], extra: [link('.claude', 'config/claude')])
 
-    expect(held(output))
-      .to eq([%w[protected_paths_changed], %w[config/claude/settings.json config/claude/skills/x/SKILL.md]])
+    expect(held(output)).to eq([%w[protected_paths_changed], files.keys])
+  end
+
+  it 'protects the whole path a link under a .claude directory leads to where the base lacks it' do
+    output = gate(%w[shared-skills/demo/SKILL.md README.md], {},
+                  reads: [blob_read('../shared-skills')], extra: [link('.claude/skills', '../shared-skills')])
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[shared-skills/demo/SKILL.md]])
+  end
+
+  it 'protects the plans a linked .claude directory holds where another link loads them as skills' do
+    files = { 'shared/plans/demo/SKILL.md' => "# Demo\n" }
+    links = [link('.claude', 'shared'), link('app/.claude/skills', '../../shared')]
+
+    output = gate(%w[shared/plans/demo/SKILL.md README.md], files,
+                  reads: [blob_read('shared'), blob_read('../../shared')], extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[shared/plans/demo/SKILL.md]])
+  end
+
+  it 'takes a directory linked as a .claude directory as rules too where another link makes it one' do
+    files = { 'shared/guide.md' => "@../target.md\n", 'target.md' => "T\n" }
+    links = [link('.claude', 'shared'), link('app/.claude/rules', '../../shared')]
+    reads = [blob_read('shared'), blob_read('../../shared'), *files.values.map { |text| blob_read(text) }]
+
+    output = gate(%w[target.md README.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[target.md]])
+  end
+
+  it 'resolves a path through a link one segment at a time, a link to the root included' do
+    files = { 'CLAUDE.md' => "@shared/instructions.md\n", 'instructions.md' => "I\n" }
+    reads = [blob_read(files['CLAUDE.md']), blob_read('.'), blob_read(files['instructions.md'])]
+
+    output = gate(%w[instructions.md README.md], files, reads: reads, extra: [link('shared', '.')])
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[instructions.md]])
+  end
+
+  it 'reads two rules files whose names differ only in case, following the imports of each' do
+    files = { '.claude/rules/A.md' => "@../../one.md\n", '.claude/rules/a.md' => "@../../two.md\n",
+              'one.md' => "1\n", 'two.md' => "2\n" }
+
+    expect(held(gate(%w[one.md two.md], files))).to eq([%w[protected_paths_changed], %w[one.md two.md]])
+  end
+
+  it 'holds a base with more links under .claude than it reads' do
+    count = CopilotCheck::WalkBudget::MAX_LINK_READS + 1
+    links = Array.new(count) { |index| link(format('.claude/skills/s%04d', index), "../../t#{index}") }
+    reads = Array.new(count - 1) { |index| blob_read("../../t#{index}") }
+
+    output = gate(%w[docs/x.md README.md], {}, reads: reads, extra: links)
+
+    expect(output['files']['github_text']['unfollowed_imports']).to eq([{ 'case' => 'too_many_link_reads' }])
   end
 
   it 'protects whatever a link under a .claude directory leads to, as a linked skills directory' do
@@ -161,7 +213,7 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(output)).to eq([%w[protected_paths_changed], %w[shared-skills/x/SKILL.md]])
   end
 
-  it 'protects a directory a plans link and another link both lead to as the other stands for, in either order' do
+  it 'protects a directory a plans link and another link both lead to, in either order' do
     files = { 'shared/x/SKILL.md' => "# X\n" }
     [[link('.claude/plans', '../shared'), link('.claude/skills', '../shared'), '../shared'],
      [link('.claude/agents', '../shared'), link('.claude/plans', '../shared'), '../shared'],
@@ -193,18 +245,17 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(output.values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
   end
 
-  it "holds a linked rules directory it can't follow into the repository, and a submodule among the rules" do
+  it 'protects a rules link out of the repository, and the missing target of another, without holding for ' \
+     'either, and holds a submodule among the rules' do
     links = [link('.claude/rules/abs', '/etc/rules'), link('.claude/rules/shared', '../../missing'),
              submodule('.claude/rules/vendor')]
     reads = [blob_read('/etc/rules'), worktree_listing(sandbox.work_directory), blob_read('../../missing')]
 
-    output = gate(%w[docs/x.md README.md], {}, reads: reads, extra: links)
+    output = gate(%w[missing/x.md README.md], {}, reads: reads, extra: links)
 
-    expect([reasons(output), output['files']['github_text']['unfollowed_imports']])
-      .to eq([%w[import_graph_incomplete],
-              [{ 'case' => 'source_link_unresolved', 'path' => '.claude/rules/abs' },
-               { 'case' => 'source_link_unresolved', 'path' => '.claude/rules/shared' },
-               { 'case' => 'submodule', 'path' => '.claude/rules/vendor' }]])
+    expect([held(output), output['files']['github_text']['unfollowed_imports']])
+      .to eq([[%w[protected_paths_changed import_graph_incomplete], %w[missing/x.md]],
+              [{ 'case' => 'submodule', 'path' => '.claude/rules/vendor' }]])
   end
 
   it 'holds an import from the home directory when the environment names none' do
@@ -292,11 +343,11 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
   end
 
   it 'holds a base whose imports need more file reads than it makes, stopping there' do
-    imported = Array.new(CopilotCheck::ImportWalk::MAX_FILE_READS) { |index| "f#{index}.md" }
+    imported = Array.new(CopilotCheck::WalkBudget::MAX_FILE_READS) { |index| "f#{index}.md" }
     files = { 'CLAUDE.md' => "#{imported.map { |path| "@#{path}" }.join(' ')}\n" }
     imported.each { |path| files[path] = "#{path}\n" }
 
-    reads = files.values.first(CopilotCheck::ImportWalk::MAX_FILE_READS).map { |text| blob_read(text) }
+    reads = files.values.first(CopilotCheck::WalkBudget::MAX_FILE_READS).map { |text| blob_read(text) }
 
     output = gate(%w[docs/x.md README.md], files, reads: reads)
 

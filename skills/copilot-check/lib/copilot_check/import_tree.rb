@@ -1,25 +1,26 @@
 # frozen_string_literal: true
 
+require_relative 'blob_texts'
 require_relative 'import_targets'
 require_relative 'protected_paths'
 
 module CopilotCheck
   # A base commit's tree as ImportWalk goes through it: the entries a path
-  # names, following symlinks, with every path on the way protected, and
-  # each file's text, read from GitHub as a blob once, at most
-  # MAX_FILE_READS in all. Where a path can't be followed, it records the
-  # case (ImportWalk's SUBMODULE and NOT_UTF_8).
+  # names, following symlinks one segment at a time, with every path on the
+  # way protected, and whatever a link leads to, there or not, protected
+  # whole (#subtrees); and each file's text (BlobTexts). Where a path
+  # can't be followed, it records the case (SUBMODULE, NOT_UTF_8,
+  # TOO_MANY_LINKS), and it counts what the walk goes through (#visit!) on
+  # its WalkBudget.
   class ImportTree
-    MAX_FILE_READS = 100
     # As a file system gives up on a chain of links (ELOOP).
     MAX_LINKS = 40
     SUBMODULE = 'submodule'
     NOT_UTF_8 = 'not_utf_8'
-    BASE64 = 'base64'
+    TOO_MANY_LINKS = 'too_many_links'
     SEPARATOR = '/'
-
-    # Raised once the tree has read MAX_FILE_READS files and needs another.
-    class ReadsExhausted < StandardError; end
+    # The repository's root, as a link to it reaches it.
+    ROOT = { 'path' => '', 'mode' => '040000', 'type' => 'tree' }.freeze
 
     attr_reader :gaps
 
@@ -27,15 +28,30 @@ module CopilotCheck
     # +repository+ on +github+'s host; +targets+ the ImportTargets a link's
     # target resolves through.
     def initialize(github, repository, entries, targets:)
-      @github = github
-      @repository = repository
-      @list = entries
-      @entries = entries.group_by { |entry| ProtectedPaths.key(entry['path']) }
+      @budget = WalkBudget.new
+      @blobs = BlobTexts.new(github, repository, @budget)
+      @keyed = entries.map { |entry| [ProtectedPaths.key(entry['path']), entry] }
+      @entries = @keyed.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
       @targets = targets
       @protected = {}
       @gaps = []
-      @texts = {}
-      @reads = 0
+      @subtrees = {}
+    end
+
+    # Every path reached through a link, each to be protected with all
+    # that is under it.
+    def subtrees
+      @subtrees.keys
+    end
+
+    # Protects +path+ with everything under it, as reached through a link.
+    def protect_whole(path)
+      @subtrees[path] = true
+    end
+
+    # Counts one more thing the walk goes through.
+    def visit!
+      @budget.spend(WalkBudget::VISITS)
     end
 
     # Every path protected so far, each once.
@@ -68,8 +84,11 @@ module CopilotCheck
       reachable(path).select { |entry| SkillSupport::TreeEntry.directory?(entry) }
     end
 
-    # The entries +path+ names, files and directories alike, as files does.
+    # The entries +path+ names, files and directories alike, as files does;
+    # ROOT for ''.
     def reachable(path, links = 0)
+      return [ROOT] if path.empty?
+
       protect(path)
       reach(path.split(SEPARATOR), 0, links)
     end
@@ -77,9 +96,8 @@ module CopilotCheck
     # The entries below the directory at +path+, a path the tree lists.
     def below(path)
       prefix = ProtectedPaths.key(path)
-      @list.select do |entry|
-        key = ProtectedPaths.key(entry['path'])
-        key.length > prefix.length && key.first(prefix.length) == prefix
+      @keyed.filter_map do |key, entry|
+        entry if key.length > prefix.length && key.first(prefix.length) == prefix
       end
     end
 
@@ -95,15 +113,10 @@ module CopilotCheck
       end
     end
 
-    # +entry+'s text, or nil when it isn't UTF-8.
-    def text(entry)
-      sha = entry['sha']
-      unless sha.is_a?(String) && SkillSupport::GitTree::OBJECT_ID.match?(sha)
-        raise SkillSupport::UnexpectedResponse, "a tree of #{@repository} lists a file without a valid object id"
-      end
-
-      @texts[sha] = read(sha) unless @texts.key?(sha)
-      @texts[sha] || gap(NOT_UTF_8, entry['path']).first
+    # +entry+'s text, or nil when it isn't UTF-8; read on +budget+
+    # (WalkBudget).
+    def text(entry, budget: WalkBudget::FILE_READS)
+      @blobs.text(entry['sha'], budget) || gap(NOT_UTF_8, entry['path']).first
     end
 
     private
@@ -125,29 +138,22 @@ module CopilotCheck
       []
     end
 
+    # A link that leads out of the repository reaches nothing, as no pull
+    # request changes what it leads to but by changing the link. One that
+    # leads to the root isn't protected whole here, as an import's prefix
+    # can name it; ClaudeLinks protects it where Claude Code loads it.
     def through_link(link, rest, links)
       protect(link['path'])
-      return [] if links >= MAX_LINKS
+      return gap(TOO_MANY_LINKS, link['path']) if links >= MAX_LINKS
 
-      target = text(link)
+      target = text(link, budget: WalkBudget::LINK_READS)
       return [] unless target
 
       @targets.link(link['path'], target).flat_map do |resolved|
-        reachable([resolved, *rest].join(SEPARATOR), links + 1)
+        reached = [*resolved.split(SEPARATOR), *rest].join(SEPARATOR)
+        protect_whole(reached) unless reached.empty?
+        reachable(reached, links + 1)
       end
-    end
-
-    def read(sha)
-      raise ReadsExhausted if @reads >= MAX_FILE_READS
-
-      @reads += 1
-      blob = @github.api("repos/#{@repository}/git/blobs/#{sha}")
-      unless blob.is_a?(Hash) && blob['encoding'] == BASE64 && blob['content'].is_a?(String)
-        raise SkillSupport::UnexpectedResponse, "a blob of #{@repository} came back without its content"
-      end
-
-      text = blob['content'].unpack1('m').force_encoding(Encoding::UTF_8)
-      text if text.valid_encoding?
     end
   end
 end

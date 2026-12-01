@@ -7,6 +7,7 @@ require_relative 'import_sources'
 require_relative 'import_targets'
 require_relative 'import_tree'
 require_relative 'protected_paths'
+require_relative 'walk_budget'
 
 module CopilotCheck
   # What the base's instruction files (ImportSources) import, as Claude
@@ -20,30 +21,23 @@ module CopilotCheck
     # file, so an import in a file four hops away is one it doesn't follow,
     # or one this and Claude Code count differently.
     MAX_HOPS = 4
-    MAX_FILE_READS = ImportTree::MAX_FILE_READS
     HOME_PREFIX = ImportTargets::HOME_PREFIX
 
-    # Each case an import graph can't be completed for, as Result#gaps name
-    # them: an import of a file the base has, in a file MAX_HOPS hops away;
-    # a submodule on an import's path, or where Claude Code looks for
-    # instruction files; a linked .claude or rules directory it can't
-    # follow into the repository; a file that isn't UTF-8; an import from
-    # the home directory when the environment names none; a tree GitHub
-    # cut off; a base needing more than MAX_FILE_READS reads; and a file
-    # giving more than ImportParser::MAX_CANDIDATES candidates.
+    # The cases the walk itself records, among those Result#gaps name: an
+    # import of a file the base has, in a file MAX_HOPS hops away; an
+    # import from the home directory when the environment names none; a
+    # tree GitHub cut off; and a file giving more than
+    # ImportParser::MAX_CANDIDATES candidates. ImportTree, ImportSources
+    # and ClaudeLinks record the rest.
     TOO_DEEP = 'past_four_hops'
-    SUBMODULE = ImportTree::SUBMODULE
-    LINK_UNRESOLVED = ImportSources::LINK_UNRESOLVED
-    NOT_UTF_8 = ImportTree::NOT_UTF_8
     NO_HOME = 'no_home_directory'
     TRUNCATED = 'tree_truncated'
-    TOO_MANY_READS = 'too_many_reads'
     TOO_MANY_CANDIDATES = 'too_many_candidates'
 
     # +imported+ are the repository paths imported, each link on the way
     # and its target among them, whether or not the base has them;
-    # +linked+ ClaudeLinks#directories; +gaps+ each case, with its path
-    # where it has one, the walk couldn't follow.
+    # +linked+ ImportTree#subtrees; +gaps+ each case, with its path where
+    # it has one, the walk couldn't follow.
     Result = Struct.new(:imported, :linked, :gaps, keyword_init: true)
 
     # +github+ is the SkillSupport::Gh for +repository+'s host; +targets+
@@ -60,34 +54,35 @@ module CopilotCheck
     def walk(base)
       entries = SkillSupport::GitTree.new(@github, @repository)
                                      .entries(SkillSupport::Identifiers.commit_sha!(base), recursive: true)
-      return Result.new(imported: [], linked: {}, gaps: [{ case: TRUNCATED }]) if entries.nil?
+      return Result.new(imported: [], linked: [], gaps: [{ case: TRUNCATED }]) if entries.nil?
 
       tree = ImportTree.new(@github, @repository, entries, targets: @targets)
-      links = ClaudeLinks.new(tree, entries, user_directory: @user_directory)
-      follow(tree, entries, links)
-      Result.new(imported: tree.protected_paths, linked: links.directories, gaps: tree.gaps)
+      follow(tree, entries)
+      Result.new(imported: tree.protected_paths, linked: tree.subtrees, gaps: tree.gaps)
     end
 
     private
 
     # Breadth first from the sources, so each file is followed at the
-    # fewest hops it is imported in, and once for each path it is reached
-    # by.
-    def follow(tree, entries, links)
-      links.follow
+    # fewest hops it is imported in, and once for each exact path it is
+    # reached by and each way, as a source or an import: two files whose
+    # names differ only in case are two files on the base.
+    def follow(tree, entries)
+      ClaudeLinks.new(tree, entries, user_directory: @user_directory).follow
       queue = ImportSources.new(tree, entries, user_directory: @user_directory).paths.map { |path| [path, 0] }
       visited = Set.new
       queue.concat(step(tree, *queue.shift, visited)) until queue.empty?
-    rescue ImportTree::ReadsExhausted
-      tree.gap(TOO_MANY_READS)
+    rescue WalkBudget::Exhausted => e
+      tree.gap(e.message)
     end
 
     # The paths to follow next, with their hops, from the files +path+
     # names at +hops+ hops.
     def step(tree, path, hops, visited)
       tree.files(path).flat_map do |file|
-        next [] unless visited.add?([ProtectedPaths.key(file['path']), ProtectedPaths.key(path)])
+        next [] unless visited.add?([file['path'], path, hops.zero?])
 
+        tree.visit!
         imports(tree, file, [path, file['path']].uniq, hops).map { |target| [target, hops + 1] }
       end
     end

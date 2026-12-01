@@ -8,12 +8,11 @@ module CopilotCheck
   # .. segments as written; an absolute one, or an import from the home
   # directory (@~/...), names a repository path only under one of the
   # LocalRoots. Anything outside the repository names none, as no pull
-  # request changes it.
+  # request changes it. A link may lead to the repository's root, '', as
+  # "shared -> ." does; an import of the root names nothing to read.
   class ImportTargets
     HOME_PREFIX = '~/'
     SEPARATOR = '/'
-    CURRENT = '.'
-    PARENT = '..'
 
     # +roots+ is the LocalRoots; +home+ the home directory, nil when the
     # environment gives none.
@@ -29,9 +28,7 @@ module CopilotCheck
 
     # Those of an import of +raw+ in the file at +from+, a repository path.
     def import(from, raw)
-      return from_home(raw) if raw.start_with?(HOME_PREFIX)
-
-      target(from, raw)
+      (raw.start_with?(HOME_PREFIX) ? from_home(raw) : target(from, raw)).reject(&:empty?)
     end
 
     # Those of a symlink at +from+ to +raw+, where no ~ is expanded.
@@ -51,27 +48,8 @@ module CopilotCheck
       return @roots.repository_paths(raw) if raw.start_with?(SEPARATOR)
 
       relative = File.join(File.dirname(from), raw)
-      segments, escaped = normal(relative)
-      return @roots.outside(relative) if escaped
-      return [] if segments.empty?
-
-      [segments.join(SEPARATOR)]
-    end
-
-    # +path+'s segments with empty and . ones dropped and each .. taking the
-    # one before it, and whether a .. went above the root.
-    def normal(path)
-      escaped = false
-      segments = path.split(SEPARATOR).each_with_object([]) do |segment, kept|
-        next if segment.empty? || segment == CURRENT
-
-        if segment != PARENT
-          kept.push(segment)
-        elsif kept.pop.nil?
-          escaped = true
-        end
-      end
-      [segments, escaped]
+      segments, escaped = LocalRoots.segments(relative)
+      escaped ? @roots.outside(relative) : [segments.join(SEPARATOR)]
     end
   end
 end

@@ -12,12 +12,13 @@ module CopilotCheck
   # user directory each that would be one as .claude/<the rest>. Claude
   # Code follows symlinks, so a .claude directory, a rules directory or
   # one under it that is a link adds the instruction files under its
-  # target, protecting the link and the target; one it can't follow into
-  # the repository, or a submodule there, is a case the walk can't
-  # complete. Each target directory is gone through once, so links that
-  # lead back into it end.
+  # target, which ImportTree protects whole, there or not; one that leads
+  # out of the repository protects only the link, as no pull request
+  # changes what it leads to but by changing the link. A submodule there
+  # is a case the walk can't complete. A directory is gone through once
+  # for each part it is reached as, a .claude directory or a rules one,
+  # so links that lead back into it end.
   class ImportSources
-    LINK_UNRESOLVED = 'source_link_unresolved'
     SEPARATOR = '/'
     CLAUDE_DIRECTORY = ProtectedPaths.key(ProtectedPaths::CLAUDE_DIRECTORY).freeze
     RULES = ProtectedPaths.key(SkillSupport::InstructionFiles::RULES_DIRECTORY).freeze
@@ -42,24 +43,19 @@ module CopilotCheck
     def from(entry, path, links)
       loaded = loaded(path)
       sources = SkillSupport::TreeEntry.file?(entry) && loaded.any? { |each| instruction_file?(each) } ? [path] : []
-      sources + (loaded.any? { |each| source_directory?(each) } ? linked(entry, path, links) : [])
+      part = loaded.filter_map { |each| part(each) }.first
+      sources + (part ? linked(entry, path, part, links) : [])
     end
 
-    # The sources under the target of +entry+, a link at +path+.
-    def linked(entry, path, links)
+    # The sources under the target of +entry+, a link at +path+ reached as
+    # +part+.
+    def linked(entry, path, part, links)
       return @tree.gap(ImportTree::SUBMODULE, path) if SkillSupport::TreeEntry.submodule?(entry)
       return [] unless SkillSupport::TreeEntry.link?(entry) && links < ImportTree::MAX_LINKS
 
-      reached = @tree.reachable(path)
-      return @tree.gap(LINK_UNRESOLVED, path) if reached.empty?
-
-      unvisited(reached).flat_map { |directory| inside(directory, path, links + 1) }
-    end
-
-    # The directories among +reached+ not gone through yet.
-    def unvisited(reached)
-      reached.select do |target|
-        SkillSupport::TreeEntry.directory?(target) && @visited.add?(ProtectedPaths.key(target['path']))
+      @tree.directories(path).select { |directory| @visited.add?([directory['path'], part]) }.flat_map do |directory|
+        @tree.visit!
+        inside(directory, path, links + 1)
       end
     end
 
@@ -85,10 +81,14 @@ module CopilotCheck
         (segments.last.end_with?(RULE_EXTENSION) && rules_at(segments).any? { |index| index < segments.length })
     end
 
-    # A .claude directory, or a rules directory or a directory under one.
-    def source_directory?(path)
+    # What part +path+ plays where Claude Code looks for instruction
+    # files: a .claude directory, a rules directory or one under it, or
+    # neither (nil).
+    def part(path)
       segments = ProtectedPaths.key(path)
-      segments.last(CLAUDE_DIRECTORY.length) == CLAUDE_DIRECTORY || rules_at(segments).any?
+      return :rules if rules_at(segments).any?
+
+      :claude if segments.last(CLAUDE_DIRECTORY.length) == CLAUDE_DIRECTORY
     end
 
     # The index just past each .claude/rules in +segments+.

@@ -75,19 +75,18 @@ module CopilotCheck
     # +imported+ are the paths the base's instruction files import
     # (ImportWalk), each protected with every directory above it, as a
     # file or link put in a directory's place changes what the import
-    # reaches. +linked+ maps each directory a link at or under a .claude
-    # directory leads to (ClaudeLinks) to the path under .claude it stands
-    # for, so that a path under it is protected as that path would be.
-    def initialize(user_directory: nil, imported: [], linked: {})
+    # reaches. +linked+ are the paths reached through a link (ImportTree's
+    # subtrees), each protected with everything under it.
+    def initialize(user_directory: nil, imported: [], linked: [])
       @user_directory = user_directory
       @imported = imported.map { |path| self.class.key(path) }
-      @linked = linked.map { |directory, claude_path| [self.class.key(directory), claude_path] }
+      @linked = linked.map { |path| self.class.key(path) }
     end
 
     attr_reader :user_directory
 
-    # This policy with +paths+ imported, and +linked+ directories, too.
-    def with_imports(paths, linked = {})
+    # This policy with +paths+ imported, and +linked+ paths, too.
+    def with_imports(paths, linked = [])
       self.class.new(user_directory: @user_directory, imported: paths, linked: linked)
     end
 
@@ -103,8 +102,8 @@ module CopilotCheck
     # those last two at any depth, as Claude Code can start in any directory
     # of a checkout and GitHub doesn't say where Copilot looks for each; or,
     # under the user directory, would be any of these as .claude/<the rest>;
-    # or is an imported path or a directory above one; or, under a linked
-    # directory, would be protected as the path it stands for.
+    # or is an imported path or a directory above one; or is, or is under,
+    # a path reached through a link, plans included.
     # Claude Code doesn't load a plan as configuration: an agent reads one
     # once it is merged or when asked to, so a plan nothing imports doesn't
     # steer the pull request's own promotion (#33). A pull request's files
@@ -124,11 +123,7 @@ module CopilotCheck
 
     def linked?(path)
       changed = self.class.key(path)
-      segments = path.split('/', -1)
-      @linked.any? do |directory, claude_path|
-        changed.first(directory.length) == directory &&
-          listed?([claude_path, *segments.drop(directory.length)].join('/'))
-      end
+      @linked.any? { |linked| changed.first(linked.length) == linked }
     end
 
     def imported?(path)
@@ -153,17 +148,16 @@ module CopilotCheck
     # only some file systems open it as that directory. A path with
     # a segment that is, or normalises to, empty, . or .. gets no exemption,
     # as it may resolve to something other than a plan.
-    # Warning: an import into plans/, or a symlink an import, a rules file,
-    # a rules directory or a .claude directory goes through, is protected
+    # Warning: an import into plans/, and whatever a link at or under a
+    # .claude directory, or on an import's way, leads to, is protected
     # (ImportWalk), but the exemption still assumes nothing else that Claude
-    # Code loads or runs reaches into it: any other symlink, such as
-    # .claude/skills/x -> ../plans/x; a hook, statusLine or MCP server
+    # Code loads or runs reaches into it: a hook, statusLine or MCP server
     # command in the settings or .mcp.json that runs a script under
     # .claude/plans/; or an instruction file the base doesn't hold, whose
     # imports are never read, such as an untracked CLAUDE.local.md, the
     # user directory's own files where it isn't this repository, or a
-    # CLAUDE.md above the checkout. Any of these would load or run a plan
-    # the pull request changes.
+    # CLAUDE.md above the checkout. Either would load or run a plan the
+    # pull request changes.
     def under_claude_directory?(parts, normalised)
       exemptible = ![*parts, *normalised].intersect?(UNRESOLVED_SEGMENTS)
       normalised.each_index.any? do |index|

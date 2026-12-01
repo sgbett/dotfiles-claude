@@ -58,6 +58,12 @@ RSpec.describe CopilotCheck::ImportParser do
     expect([path.bytesize, path.count(' ')]).to eq([4096, 4095])
   end
 
+  it 'counts candidates for each reading of a file, with its HTML comments and without them, apart' do
+    text = "<!-- x -->\n#{Array.new(2500) { |index| "@a#{index}.md " }.join}\n"
+
+    expect(imports(text).length).to eq(7500)
+  end
+
   it 'gives up on a file whose runs give more than 10,000 candidates, as a line of @ does' do
     expect { imports("#{'@' * 4096}\n") }.to raise_error(described_class::TooManyCandidates)
     expect(imports("#{'@a.md ' * 1000}\n")).to eq(%w[a.md a a.])
