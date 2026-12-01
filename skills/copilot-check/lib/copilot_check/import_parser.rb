@@ -20,7 +20,10 @@ module CopilotCheck
     # character only one of them counts ends a candidate as any other
     # character that isn't a letter or digit does.
     WHITESPACE = "\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000"
-    RUN = /\G@((?:[^#{WHITESPACE}\\]|\\ )+)/
+    # PATH_MAX: Claude Code can open no longer path, and a cap keeps each
+    # run's candidates, which grow with the square of its length, small.
+    MAX_RUN_BYTES = 4096
+    RUN = /\G@((?:[^#{WHITESPACE}\\]|\\ ){1,#{MAX_RUN_BYTES}})/
     ESCAPED_SPACE = '\\ '
     FRAGMENT = '#'
     COMMENT = /<!--.*?-->/m
@@ -40,18 +43,24 @@ module CopilotCheck
     def runs(text)
       text.to_enum(:scan, /@/).filter_map do
         run = RUN.match(text, Regexp.last_match.begin(0))
-        run[1].gsub(ESCAPED_SPACE, ' ').split(FRAGMENT, 2).first if run
+        run[1].gsub(ESCAPED_SPACE, ' ').split(FRAGMENT, 2).first.byteslice(0, MAX_RUN_BYTES).scrub('') if run
       end.reject(&:empty?)
     end
 
-    # +run+ whole and each start of it that ends before a character that
-    # isn't a letter or digit, or before a URL inside it.
+    # +run+ whole and each start of it that ends before or at a character
+    # that isn't a letter or digit, as an email autolink after one may end
+    # Claude Code's path just past it (@a.md;user@host.com imports a.md;),
+    # or before a URL inside it.
     def candidates(run)
-      ends = run.each_char.with_index.filter_map { |character, index| index unless ALPHANUMERIC.match?(character) }
-      ends += URL_STARTS.flat_map { |start| run.to_enum(:scan, start).map { Regexp.last_match.begin(0) } }
-      [run, *ends.select(&:positive?).sort.map { |index| run[0...index] }].uniq
+      cuts = run.each_char.with_index.filter_map { |character, index| index unless ALPHANUMERIC.match?(character) }
+      ends = [*cuts, *cuts.map(&:succ), *url_starts(run)].select(&:positive?).uniq.sort
+      [run, *ends.map { |index| run[0...index] }].uniq
     end
 
-    private_class_method :runs, :candidates
+    def url_starts(run)
+      URL_STARTS.flat_map { |start| run.to_enum(:scan, start).map { Regexp.last_match.begin(0) } }
+    end
+
+    private_class_method :runs, :candidates, :url_starts
   end
 end

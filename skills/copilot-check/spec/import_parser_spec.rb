@@ -9,7 +9,7 @@ RSpec.describe CopilotCheck::ImportParser do
 
   it "takes each @ to the next whitespace Claude Code's pattern and Unicode both match, with every start of it " \
      'that ends before punctuation' do
-    expect(imports("Read @docs/a.md\tfirst\n")).to eq(%w[docs/a.md docs docs/a])
+    expect(imports("Read @docs/a.md\tfirst\n")).to eq(%w[docs/a.md docs docs/ docs/a docs/a.])
     expect(imports("x\u00A0@a.md\r@b.md\u3000@c.md\u2028@d.md\n").select { |path| path.end_with?('.md') })
       .to eq(%w[a.md b.md c.md d.md])
   end
@@ -39,12 +39,25 @@ RSpec.describe CopilotCheck::ImportParser do
     }.each { |text, path| expect(imports(text)).to include(path), text.inspect }
   end
 
+  it 'takes a path ending just past punctuation, as an email autolink after it ends it for Claude Code' do
+    expect(imports("@docs/a.md;user@host.com\n")).to include('docs/a.md;', 'docs/a.md')
+    expect(imports("@docs/a.md,user@host.com\n")).to include('docs/a.md,', 'docs/a.md')
+  end
+
+  it 'takes at most 4,096 bytes of a run, as no longer path can be opened' do
+    run = "#{'a/' * 5000}b.md"
+
+    paths = imports("@#{run}\n")
+
+    expect([paths.map(&:bytesize).max, paths.length, paths.first]).to eq([4096, 4096, run.byteslice(0, 4096)])
+  end
+
   it 'counts imports in fenced code blocks, code spans and HTML comments, which it never skips' do
     expect(imports("```\n@fenced.md\n```\nRun `cat @spanned.md -n`. <!-- @commented.md -->\n"))
       .to include('fenced.md', 'spanned.md', 'commented.md')
   end
 
   it 'gives each path once' do
-    expect(imports("@a.md\n@a.md\n")).to eq(%w[a.md a])
+    expect(imports("@a.md\n@a.md\n")).to eq(%w[a.md a a.])
   end
 end

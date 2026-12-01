@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'set'
 require_relative 'import_tree'
 require_relative 'protected_paths'
 
@@ -13,7 +14,8 @@ module CopilotCheck
   # one under it that is a link adds the instruction files under its
   # target, protecting the link and the target; one it can't follow into
   # the repository, or a submodule there, is a case the walk can't
-  # complete.
+  # complete. Each target directory is gone through once, so links that
+  # lead back into it end.
   class ImportSources
     LINK_UNRESOLVED = 'source_link_unresolved'
     SEPARATOR = '/'
@@ -27,6 +29,7 @@ module CopilotCheck
       @tree = tree
       @entries = entries
       @user_directory = user_directory
+      @visited = Set.new
     end
 
     def paths
@@ -50,8 +53,14 @@ module CopilotCheck
       reached = @tree.reachable(path)
       return @tree.gap(LINK_UNRESOLVED, path) if reached.empty?
 
-      reached.select { |target| SkillSupport::TreeEntry.directory?(target) }
-             .flat_map { |directory| inside(directory, path, links + 1) }
+      unvisited(reached).flat_map { |directory| inside(directory, path, links + 1) }
+    end
+
+    # The directories among +reached+ not gone through yet.
+    def unvisited(reached)
+      reached.select do |target|
+        SkillSupport::TreeEntry.directory?(target) && @visited.add?(ProtectedPaths.key(target['path']))
+      end
     end
 
     # The sources under +directory+, reached at +path+.

@@ -55,7 +55,7 @@ module CopilotCheck
     def verdict(rules, start)
       facts = facts(rules, start)
       result = walk(facts, start.checkout)
-      facts.protection = facts.protection.with_imports(result.imported)
+      facts.protection = facts.protection.with_imports(result.imported, result.linked)
       facts.unfollowed_imports = result.gaps
       Verdict.new(facts)
     end

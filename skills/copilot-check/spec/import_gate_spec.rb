@@ -141,6 +141,36 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(output)).to eq([%w[protected_paths_changed], %w[config/claude/rules/r.md config/claude/notes.md]])
   end
 
+  it 'protects whatever a linked .claude directory leads to as the .claude path it stands for, bar its plans' do
+    files = { 'config/claude/settings.json' => "{}\n", 'config/claude/skills/x/SKILL.md' => "# X\n",
+              'config/claude/plans/p.md' => "P\n" }
+    paths = [*files.keys, 'README.md']
+
+    output = gate(paths, files, reads: [blob_read('config/claude')], extra: [link('.claude', 'config/claude')])
+
+    expect(held(output))
+      .to eq([%w[protected_paths_changed], %w[config/claude/settings.json config/claude/skills/x/SKILL.md]])
+  end
+
+  it 'protects whatever a link under a .claude directory leads to, as a linked skills directory' do
+    files = { 'shared-skills/x/SKILL.md' => "# X\n" }
+
+    output = gate(%w[shared-skills/x/SKILL.md README.md], files,
+                  reads: [blob_read('../shared-skills')], extra: [link('.claude/skills', '../shared-skills')])
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[shared-skills/x/SKILL.md]])
+  end
+
+  it 'goes through each directory once where links lead back into it, reading each file once' do
+    files = { '.claude/rules/x.md' => "X\n" }
+    links = [link('.claude/rules/a', '.'), link('.claude/rules/b', '.')]
+
+    output = gate(%w[docs/x.md README.md], files, reads: [blob_read('.'), blob_read(files['.claude/rules/x.md'])],
+                                                  extra: links)
+
+    expect(output.values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
+  end
+
   it "holds a linked rules directory it can't follow into the repository, and a submodule among the rules" do
     links = [link('.claude/rules/abs', '/etc/rules'), link('.claude/rules/shared', '../../missing'),
              submodule('.claude/rules/vendor')]

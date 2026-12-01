@@ -75,17 +75,20 @@ module CopilotCheck
     # +imported+ are the paths the base's instruction files import
     # (ImportWalk), each protected with every directory above it, as a
     # file or link put in a directory's place changes what the import
-    # reaches.
-    def initialize(user_directory: nil, imported: [])
+    # reaches. +linked+ maps each directory a link at or under a .claude
+    # directory leads to (ClaudeLinks) to the path under .claude it stands
+    # for, so that a path under it is protected as that path would be.
+    def initialize(user_directory: nil, imported: [], linked: {})
       @user_directory = user_directory
       @imported = imported.map { |path| self.class.key(path) }
+      @linked = linked.map { |directory, claude_path| [self.class.key(directory), claude_path] }
     end
 
     attr_reader :user_directory
 
-    # This policy with +paths+ imported too.
-    def with_imports(paths)
-      self.class.new(user_directory: @user_directory, imported: paths)
+    # This policy with +paths+ imported, and +linked+ directories, too.
+    def with_imports(paths, linked = {})
+      self.class.new(user_directory: @user_directory, imported: paths, linked: linked)
     end
 
     def select(paths)
@@ -100,7 +103,8 @@ module CopilotCheck
     # those last two at any depth, as Claude Code can start in any directory
     # of a checkout and GitHub doesn't say where Copilot looks for each; or,
     # under the user directory, would be any of these as .claude/<the rest>;
-    # or is an imported path or a directory above one.
+    # or is an imported path or a directory above one; or, under a linked
+    # directory, would be protected as the path it stands for.
     # Claude Code doesn't load a plan as configuration: an agent reads one
     # once it is merged or when asked to, so a plan nothing imports doesn't
     # steer the pull request's own promotion (#33). A pull request's files
@@ -113,10 +117,19 @@ module CopilotCheck
     # volume.
     def protected?(path)
       loaded = self.class.in_user_directory(path, @user_directory)
-      listed?(path) || (!loaded.nil? && listed?(loaded)) || imported?(path)
+      listed?(path) || (!loaded.nil? && listed?(loaded)) || imported?(path) || linked?(path)
     end
 
     private
+
+    def linked?(path)
+      changed = self.class.key(path)
+      segments = path.split('/', -1)
+      @linked.any? do |directory, claude_path|
+        changed.first(directory.length) == directory &&
+          listed?([claude_path, *segments.drop(directory.length)].join('/'))
+      end
+    end
 
     def imported?(path)
       changed = self.class.key(path)

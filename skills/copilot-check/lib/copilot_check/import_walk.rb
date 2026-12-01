@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'set'
+require_relative 'claude_links'
 require_relative 'import_parser'
 require_relative 'import_sources'
 require_relative 'import_targets'
@@ -38,9 +39,10 @@ module CopilotCheck
     TOO_MANY_READS = 'too_many_reads'
 
     # +imported+ are the repository paths imported, each link on the way
-    # and its target among them, whether or not the base has them; +gaps+
-    # each case, with its path where it has one, the walk couldn't follow.
-    Result = Struct.new(:imported, :gaps, keyword_init: true)
+    # and its target among them, whether or not the base has them;
+    # +linked+ ClaudeLinks#directories; +gaps+ each case, with its path
+    # where it has one, the walk couldn't follow.
+    Result = Struct.new(:imported, :linked, :gaps, keyword_init: true)
 
     # +github+ is the SkillSupport::Gh for +repository+'s host; +targets+
     # the ImportTargets; +user_directory+ where the user directory is in
@@ -56,11 +58,12 @@ module CopilotCheck
     def walk(base)
       entries = SkillSupport::GitTree.new(@github, @repository)
                                      .entries(SkillSupport::Identifiers.commit_sha!(base), recursive: true)
-      return Result.new(imported: [], gaps: [{ case: TRUNCATED }]) if entries.nil?
+      return Result.new(imported: [], linked: {}, gaps: [{ case: TRUNCATED }]) if entries.nil?
 
       tree = ImportTree.new(@github, @repository, entries, targets: @targets)
-      follow(tree, entries)
-      Result.new(imported: tree.protected_paths, gaps: tree.gaps)
+      links = ClaudeLinks.new(tree, entries, user_directory: @user_directory)
+      follow(tree, entries, links)
+      Result.new(imported: tree.protected_paths, linked: links.directories, gaps: tree.gaps)
     end
 
     private
@@ -68,7 +71,8 @@ module CopilotCheck
     # Breadth first from the sources, so each file is followed at the
     # fewest hops it is imported in, and once for each path it is reached
     # by.
-    def follow(tree, entries)
+    def follow(tree, entries, links)
+      links.follow
       queue = ImportSources.new(tree, entries, user_directory: @user_directory).paths.map { |path| [path, 0] }
       visited = Set.new
       queue.concat(step(tree, *queue.shift, visited)) until queue.empty?
