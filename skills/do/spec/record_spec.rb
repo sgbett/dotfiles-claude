@@ -87,11 +87,15 @@ RSpec.describe 'skills/do/bin/record' do
   end
 
   it "brings the open pull request's closing lines into line under the issue's lock, leaving #50's own alone" do
+    origin = 'https://github.com/sgbett/dotfiles-claude.git'
+    system('git', 'remote', 'add', 'origin', origin, exception: true)
     pull_request_query = JSON.generate(JSON.parse(fixture('graphql/open-pull-requests-none.request.json')))
     shim = install_gh_shim(
       [login, issue_query,
        { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/issues/24],
          stdout_file: fixture_path('rest/issue-24.json') },
+       { args: ['repo', 'view', origin, '--json', 'nameWithOwner,parent,viewerPermission'],
+         stdout_file: fixture_path('repo-view/push-origin.json') },
        { args: graphql, stdin: pull_request_query, stdout_file: fixture_path('graphql/open-pull-requests-50.json') },
        { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/pulls/50],
          stdout_file: fixture_path('rest/pull-50.json') },
@@ -106,13 +110,12 @@ RSpec.describe 'skills/do/bin/record' do
     )
 
     exit_code, stdout, stderr = run_record('closes', issue, '--base', 'master', '--branch',
-                                           'feat/49-hlr-do-opens-a-pr-ready')
+                                           'feat/49-hlr-do-opens-a-pr-ready', '--push-remote', 'origin')
     output = JSON.parse(stdout)
 
     expect([exit_code, stderr, shim.unmatched_calls]).to eq([0, '', []])
     expect(output.values_at('closes_lines', 'pull_request', 'still_closing'))
-      .to eq([[], { 'number' => 50, 'removed' => [], 'added' => [], 'kept' => [], 'written' => false,
-                    'dry_run' => false }, []])
+      .to eq([[], { 'number' => 50, 'removed' => [], 'added' => [], 'written' => false, 'dry_run' => false }, []])
     expect(File).to exist(File.join(sandbox.work_directory, '.git', 'do', 'I_kwDOQzoXSs8AAAABfBUanQ.lock'))
   end
 

@@ -70,8 +70,9 @@ module Do
                           "session_only.push_urls), so /do can't tell which copy to resume from. Tell the " \
                           'user, who can bring them into line and run /do again.',
       untrusted_pull_request: "A pull request by an author the Trust rule doesn't trust is open on the branch " \
-                              "(pull_requests, under branch in check's output). /do never adopts it: tell the " \
-                              'user, who can choose another branch or deal with that pull request first.',
+                              "(pull_requests: preflight check's branch.pull_requests, or record closes' own " \
+                              'pull_requests). /do never adopts it: tell the user, who can choose another branch ' \
+                              'or deal with that pull request first.',
       local_branch_unpushed: 'The local branch was never pushed, or has commits the push remote lacks ' \
                              '(session_only.local_branch_commits: those its copy there lacks or, for a branch ' \
                              'never pushed, those neither the base nor its branches hold). Show them to the ' \
@@ -121,7 +122,16 @@ module Do
       pull_request_base_differs: 'The pull request open on the branch (pull_requests) is into a base other than ' \
                                  'the one this call was given, so its closing lines would not act as closes ' \
                                  'worked them out. Nothing was written. Tell the user, who can retarget it or ' \
-                                 'resolve the base again.'
+                                 'resolve the base again.',
+      bare_carriage_return: 'The body of the pull request open on the branch (pull_request) has a carriage ' \
+                            'return that ends no line (lines, counting from 1), which GitHub reads as a line ' \
+                            "break, so record can't tell its closing lines as GitHub reads them. Nothing was " \
+                            'written. Tell the user, who can remove it and run /do again.',
+      closing_lines_hidden: 'Edited, the body of the pull request open on the branch (pull_request) would not ' \
+                            'hold exactly the closing lines intended: a code fence or HTML block it leaves open ' \
+                            'would hide a line added after it, or a line taken out would change what such a ' \
+                            'block holds. Nothing was written. Tell the user, who can close that block and run ' \
+                            '/do again.'
     }.transform_values(&:freeze).freeze
   end
 end

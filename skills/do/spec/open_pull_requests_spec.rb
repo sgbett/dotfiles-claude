@@ -8,10 +8,16 @@ RSpec.describe Do::OpenPullRequests do
   let(:view) { Do::IssueView.new(Do::ResultMapping.new(issue_response.fetch('data')).result) }
   let(:github) { SkillSupport::Gh.new(host: 'github.com', runner: fake_runner) }
   let(:stranger) { authored_by('example-stranger', association: 'NONE') }
+  let(:fork) { 'example-fork-owner/dotfiles-claude' }
 
-  def read(nodes = [], **options)
-    expect_open_pull_requests(nodes, **options)
-    described_class.read(github, view, Do::Testing::ClosesCalls::BRANCH)
+  # Those open on the branch, the push remote pushing to +push_repositories+.
+  def read(nodes = [], response: nil, push_repositories: [recorded_repository])
+    expect_open_pull_requests(nodes, response: response)
+    described_class.read(github, view, Do::Testing::ClosesCalls::BRANCH, push_repositories: push_repositories)
+  end
+
+  def numbers(pull_requests)
+    pull_requests.to_a.map { |entry| entry[:number] }
   end
 
   it 'sends the query and variables the fixtures were recorded with, but for the state of #50' do
@@ -30,18 +36,32 @@ RSpec.describe Do::OpenPullRequests do
   end
 
   it "reads the recorded #50 with its author's trust, its base and GitHub's closing list" do
-    pull_request = read([open_pull_request_node]).only
+    pull_requests = read([open_pull_request_node])
+    pull_request = pull_requests.only
 
-    expect([pull_request.number, pull_request.verdict.to_h, pull_request.base])
-      .to eq([50, { trusted: true, reason: :viewer }, 'master'])
+    expect([pull_requests.to_a, pull_request.number, pull_request.base])
+      .to eq([[{ number: 50, author: 'sgbett', trusted: true, trust_reason: :viewer }], 50, 'master'])
     expect(pull_request.closing_references.map(&:to_h)).to eq([{ repository: recorded_repository, number: 49 }])
   end
 
-  it "takes one whose head is here, in the viewer's own fork or in one GitHub no longer names, and none other" do
-    nodes = [open_pull_request_node(51, head: 'sgbett/dotfiles-claude-fork'), open_pull_request_node(52, head: nil),
-             open_pull_request_node(53, head: 'example-stranger/dotfiles-claude', by: stranger)]
+  describe 'whose head it takes, as preflight check does' do
+    it 'takes one whose head is on a repository the push remote pushes to, or that GitHub no longer names' do
+      nodes = [open_pull_request_node(51, head: fork), open_pull_request_node(52, head: nil)]
 
-    expect(read(nodes).to_a.map { |entry| entry[:number] }).to eq([51, 52])
+      expect(numbers(read(nodes, push_repositories: [fork]))).to eq([51, 52])
+    end
+
+    it "ignores one whose head is in this repository when the push remote is a fork, and the viewer's other fork" do
+      expect(numbers(read([open_pull_request_node], push_repositories: [fork]))).to eq([])
+      expect(numbers(read([open_pull_request_node(51, head: 'sgbett/dotfiles-claude-fork')]))).to eq([])
+    end
+
+    it "never reads the closing list of one it ignores, so a namesake's can't fail the call" do
+      namesake = open_pull_request_node(53, head: 'example-stranger/dotfiles-claude', by: stranger)
+      namesake['closingIssuesReferences']['pageInfo']['hasNextPage'] = true
+
+      expect(read([namesake]).to_a).to eq([])
+    end
   end
 
   describe 'what it refuses' do
@@ -66,7 +86,7 @@ RSpec.describe Do::OpenPullRequests do
     end
   end
 
-  it 'fails as a tool when they, or the closing list of one of them, overflow a page' do
+  it 'fails as a tool when they, or the closing list of one on the branch, overflow a page' do
     overflowing = open_pull_request_node
     overflowing['closingIssuesReferences']['pageInfo']['hasNextPage'] = true
     full = { 'data' => { 'repository' => { 'pullRequests' => connection([], more: true) } } }

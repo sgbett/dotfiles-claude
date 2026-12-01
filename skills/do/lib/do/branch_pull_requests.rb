@@ -23,6 +23,11 @@ module Do
       @entries.any? { |entry| !entry.verdict.trusted }
     end
 
+    # Those on the branch, whoever wrote them.
+    def pull_requests
+      @entries.map(&:pull_request)
+    end
+
     def to_a
       @entries.map do |entry|
         { number: entry.pull_request.number, author: entry.pull_request.author.login, trusted: entry.verdict.trusted,

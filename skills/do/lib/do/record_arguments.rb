@@ -15,11 +15,13 @@ module Do
     # takes, those it needs (all of +required+, exactly one of +one_of+, and
     # with each key of +needs+ its value), and whether it takes --dry-run.
     # Box positions come with the digest of the body facts counted them in;
-    # closes writes only with --branch, so has nothing to dry-run without it.
+    # closes writes only with --branch, so has nothing to dry-run without it,
+    # and finds the branch's pull request through the push remote.
     SUBCOMMANDS = {
-      'closes' => { values: %w[--base --branch --verified-items --verified-boxes --boxes-digest],
-                    required: %w[--base], needs: { '--verified-boxes' => '--boxes-digest', DRY_RUN => '--branch' },
-                    dry_run: true },
+      'closes' => { values: %w[--base --branch --push-remote --verified-items --verified-boxes --boxes-digest],
+                    required: %w[--base], dry_run: true,
+                    needs: { '--verified-boxes' => '--boxes-digest', DRY_RUN => '--branch',
+                             '--branch' => '--push-remote', '--push-remote' => '--branch' } },
       'tick' => { values: %w[--ledger --issue-boxes --boxes-digest], one_of: %w[--ledger --issue-boxes],
                   needs: { '--issue-boxes' => '--boxes-digest', '--boxes-digest' => '--issue-boxes' }, dry_run: true },
       'gate add' => { values: %w[--finding-file], required: %w[--finding-file] },
@@ -38,17 +40,18 @@ module Do
     ANSWERS = { 'fix-here' => 'fix here', 'advisory' => 'advisory' }.freeze
     STATES = { 'fixed' => 'fixed', 'user-decided' => 'user decided' }.freeze
     # How each flag's value is checked, and turned into its option's value;
-    # convert hands --base, --branch, --number, --finding-file,
-    # --boxes-digest and --accept-scripts to the checks other modules own.
+    # convert hands --base, --branch, --push-remote, --number,
+    # --finding-file, --boxes-digest and --accept-scripts to the checks
+    # other modules own.
     CONVERTERS = {
       '--verified-items' => :ledger_ids!, '--ledger' => :ledger_ids!, '--verified-boxes' => :positions!,
       '--issue-boxes' => :positions!, '--k' => :gate_id!, '--answer' => :answer!, '--state' => :state!,
       '--item' => :item!
     }.freeze
 
-    Options = Struct.new(:command, :reference, :base, :branch, :verified_items, :verified_boxes, :ledger, :issue_boxes,
-                         :boxes_digest, :k, :finding_file, :answer, :state, :item, :number, :accept_scripts, :dry_run,
-                         keyword_init: true)
+    Options = Struct.new(:command, :reference, :base, :branch, :push_remote, :verified_items, :verified_boxes,
+                         :ledger, :issue_boxes, :boxes_digest, :k, :finding_file, :answer, :state, :item, :number,
+                         :accept_scripts, :dry_run, keyword_init: true)
 
     module_function
 
@@ -107,6 +110,7 @@ module Do
     def convert(flag, value, runner)
       case flag
       when '--base', '--branch' then SkillSupport::Identifiers.branch!(value, runner: runner)
+      when '--push-remote' then SkillSupport::Identifiers.remote!(value)
       when '--number' then SkillSupport::Identifiers.issue_number!(value)
       when '--finding-file' then SkillSupport::WrittenFile.path!(:finding_file, value)
       when '--boxes-digest' then Checklist.digest!(value)

@@ -1,23 +1,22 @@
 # frozen_string_literal: true
 
+require_relative 'branch_pull_requests'
 require_relative 'reasons'
 require_relative 'records'
 
 module Do
   # The pull requests open into this repository from a branch of a given
-  # name that `record closes --branch` may bring into line: those whose head
-  # is in this repository, in one the viewer owns, or in one GitHub no
-  # longer names (a deleted fork), which can't be shown to be elsewhere. A
-  # namesake branch in anyone else's fork heads a pull request that isn't
-  # /do's. Each comes with its author's trust under the Trust rule, its base
-  # and GitHub's closing list, read before any write, since GitHub updates
-  # that list some time after an edit.
+  # name that `record closes --branch` may bring into line: those
+  # BranchPullRequests takes as on the branch, as `preflight check` does,
+  # each with its author's trust. Each also comes with its base and GitHub's
+  # closing list, read before any write, since GitHub updates that list some
+  # time after an edit.
   class OpenPullRequests
     QUERY = File.read(File.join(__dir__, 'open_pull_requests.graphql'))
 
     # +closing_references+ are the issues GitHub closes when it merges,
     # however they were linked.
-    Entry = Struct.new(:number, :author, :verdict, :base, :closing_references, keyword_init: true)
+    Entry = Struct.new(:number, :base, :closing_references, keyword_init: true)
 
     # An issue on GitHub's closing list, +repository+ its nameWithOwner.
     ClosingReference = Struct.new(:repository, :number, keyword_init: true) do
@@ -34,23 +33,27 @@ module Do
     end
 
     # Those open on +branch+ for the issue +view+ (IssueView) reads, through
-    # +github+. Raises IncompleteResults when they, or the closing list of
-    # one of them, overflow a page.
-    def self.read(github, view, branch)
+    # +github+; +push_repositories+ are those the push remote's URLs
+    # resolved to (PushRemote). Raises IncompleteResults when they, or the
+    # closing list of one on the branch, overflow a page.
+    def self.read(github, view, branch, push_repositories:)
       data = github.graphql(QUERY, variables(view.query.repository.name_with_owner, branch))
-      new(SkillSupport::Pagination.ensure_complete!(data, 'repository', 'pullRequests').fetch('nodes'), view)
+      nodes = SkillSupport::Pagination.ensure_complete!(data, 'repository', 'pullRequests').fetch('nodes')
+      new(nodes, view, push_repositories: push_repositories)
     end
 
-    def initialize(nodes, view)
-      @view = view
-      @entries = nodes.select { |node| ours?(node['headRepository']) }.map { |node| entry(node) }
+    def initialize(nodes, view, push_repositories:)
+      @nodes = nodes.to_h { |node| [SkillSupport::Identifiers.issue_number!(node['number']), node] }
+      @on_branch = BranchPullRequests.new(@nodes.map { |number, node| pull_request(number, node) },
+                                          push_repositories: push_repositories, trust: view.trust)
+      @entries = @on_branch.pull_requests.map { |pull_request| entry(pull_request.number) }
     end
 
     # Why none of them can be brought into line against +base+, or nil: an
     # untrusted author's is open, more than one is, or the one open is into
     # another base, where its closing lines would not act as closes said.
     def refusal(base)
-      return Reasons::UNTRUSTED_PULL_REQUEST unless @entries.all? { |entry| entry.verdict.trusted }
+      return Reasons::UNTRUSTED_PULL_REQUEST if @on_branch.untrusted?
       return Reasons::SEVERAL_PULL_REQUESTS if @entries.length > 1
 
       Reasons::PULL_REQUEST_BASE_DIFFERS if @entries.any? { |entry| entry.base != base }
@@ -62,29 +65,21 @@ module Do
     end
 
     def to_a
-      @entries.map do |entry|
-        { number: entry.number, author: entry.author.login, trusted: entry.verdict.trusted,
-          trust_reason: entry.verdict.reason }
-      end
+      @on_branch.to_a
     end
 
     private
 
-    def ours?(head)
-      return true if head.nil?
-
-      head['nameWithOwner'].to_s.casecmp?(@view.query.repository.name_with_owner) || viewer_owns?(head)
+    def pull_request(number, node)
+      PullRequest.new(number: number, author: Author.from_node(node),
+                      head_repository: node.dig('headRepository', 'nameWithOwner'))
     end
 
-    def viewer_owns?(head)
-      viewer = @view.query.viewer
-      !viewer.nil? && head.dig('owner', 'login').to_s.casecmp?(viewer)
-    end
-
-    def entry(node)
-      author = Author.from_node(node)
-      Entry.new(number: SkillSupport::Identifiers.issue_number!(node['number']), author: author,
-                verdict: @view.trust.here(author), base: base(node), closing_references: closing_references(node))
+    # Only for one on the branch, so a namesake elsewhere can't fail the
+    # call.
+    def entry(number)
+      node = @nodes.fetch(number)
+      Entry.new(number: number, base: base(node), closing_references: closing_references(node))
     end
 
     def base(node)

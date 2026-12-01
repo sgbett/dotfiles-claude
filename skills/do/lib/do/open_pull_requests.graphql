@@ -4,7 +4,7 @@ query ClosesPullRequests($owner: String!, $name: String!, $branch: String!) {
       pageInfo { hasNextPage hasPreviousPage }
       nodes {
         number author { login } authorAssociation viewerDidAuthor
-        headRepository { nameWithOwner owner { login } }
+        headRepository { nameWithOwner }
         baseRefName
         closingIssuesReferences(first: 100) {
           pageInfo { hasNextPage hasPreviousPage }

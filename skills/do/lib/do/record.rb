@@ -28,10 +28,19 @@ module Do
       return unreviewed(scripts) if scripts.ask
 
       COMMANDS.fetch(options.command).new(options, runner: runner).call
-    rescue BodyChanged
-      Reasons.stop(Reasons::BODY_CHANGED)
-    rescue AmbiguousCheckbox => e
-      Reasons.stop(Reasons::AMBIGUOUS_CHECKBOX, target: e.target, lines: e.lines)
+    rescue BodyChanged, AmbiguousCheckbox, BareCarriageReturn, ClosingLinesHidden => e
+      stopped(e)
+    end
+
+    # The stop for a body a subcommand found it can't edit as it should.
+    def stopped(error)
+      case error
+      when BodyChanged then Reasons.stop(Reasons::BODY_CHANGED)
+      when AmbiguousCheckbox then Reasons.stop(Reasons::AMBIGUOUS_CHECKBOX, target: error.target, lines: error.lines)
+      when BareCarriageReturn
+        Reasons.stop(Reasons::BARE_CARRIAGE_RETURN, pull_request: error.pull_request, lines: error.lines)
+      else Reasons.stop(Reasons::CLOSING_LINES_HIDDEN, pull_request: error.pull_request)
+      end
     end
 
     # The ask for scripts that may not be the reviewed ones, naming their
@@ -41,6 +50,6 @@ module Do
                                                                scripts_changes: scripts.changes.map(&:to_s) })
     end
 
-    private_class_method :unreviewed
+    private_class_method :stopped, :unreviewed
   end
 end

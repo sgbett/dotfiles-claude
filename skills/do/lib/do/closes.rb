@@ -3,15 +3,15 @@
 require_relative 'checklist'
 require_relative 'ci_signal'
 require_relative 'closing'
+require_relative 'branch_sync'
 require_relative 'copilot_signal'
-require_relative 'open_pull_requests'
-require_relative 'pull_request_sync'
 require_relative 'reasons'
 require_relative 'record_issue'
 
 module Do
-  # `record closes <issue> --base B [--branch NAME [--dry-run]]
-  # [--verified-items IDS] [--verified-boxes POSITIONS --boxes-digest D]`:
+  # `record closes <issue> --base B [--branch NAME --push-remote R
+  # [--dry-run]] [--verified-items IDS] [--verified-boxes POSITIONS
+  # --boxes-digest D]`:
   # the issues /do's PR closes under the Closing rule, as `Closes #N` lines
   # when B is this repository's default branch, where GitHub acts on them,
   # or else as the numbers the lead closes by hand; and every issue left
@@ -27,10 +27,9 @@ module Do
   # Beside them it gives the Copilot signal for B (CopilotSignal), whether
   # B has CI (CiSignal), and whether /do opens its PR as a draft by default.
   # Without --branch it writes nothing, so takes no lock. With it, the PR
-  # already open on NAME, if one is (OpenPullRequests), has its closing
-  # lines brought into line (PullRequestSync), under the issue's lock unless
-  # it is a dry run; an untrusted author's PR, more than one, or one into
-  # another base stops it, writing nothing. Each held issue that PR still
+  # already open on NAME, if one is, with its head on a repository R
+  # pushes to, has its closing lines brought into line (BranchSync), under
+  # the issue's lock unless it is a dry run. Each held issue that PR still
   # closes through something record doesn't write is named under
   # "still_closing", or "session_only" where it may not be named.
   class Closes
@@ -92,25 +91,12 @@ module Do
       fields = closing_fields(issue.view.query.default_branch_ref, closing)
       return proceed(issue, closing, fields) unless @options.branch
 
-      pull_requests = open_pull_requests(issue)
-      refusal = pull_requests.refusal(@options.base)
-      return Reasons.stop(refusal, pull_requests: pull_requests.to_a) if refusal
-
-      proceed(issue, closing, fields, sync(issue, closing, pull_requests.only, fields))
+      stop, sync = BranchSync.new(@options, runner: @runner)
+                             .call(issue, closing, into_default: fields[:base_is_default])
+      stop || proceed(issue, closing, fields, sync)
     end
 
-    def open_pull_requests(issue)
-      OpenPullRequests.read(issue.github, issue.view, @options.branch)
-    end
-
-    # PullRequestSync's Result for +pull_request+, or nil for none open.
-    def sync(issue, closing, pull_request, fields)
-      return unless pull_request
-
-      PullRequestSync.new(issue, closing, dry_run: @options.dry_run)
-                     .call(pull_request, into_default: fields[:base_is_default])
-    end
-
+    # +sync+ is PullRequestSync's Result, nil for none open.
     def proceed(issue, closing, fields, sync = nil)
       view = issue.view
       held, hidden = nameable(view, closing.held)
@@ -130,7 +116,7 @@ module Do
 
     def pull_request(view, sync)
       { number: sync.number, removed: listed(view, sync.removed), added: sync.added.map { |number| "##{number}" },
-        kept: listed(view, sync.kept), written: sync.written, dry_run: @options.dry_run }
+        written: sync.written, dry_run: @options.dry_run }
     end
 
     # +held+ listed where GitHub text may name them, and apart where it may

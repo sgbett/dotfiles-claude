@@ -20,8 +20,8 @@ module Do
   # record was called with arguments it doesn't take.
   class RecordUsageError < UsageError
     USAGE = [
-      'usage: record closes <issue> --base <branch> [--branch <branch> [--dry-run]] [--verified-items <ids>]',
-      '                     [--verified-boxes <positions> --boxes-digest <digest>]',
+      'usage: record closes <issue> --base <branch> [--branch <branch> --push-remote <remote> [--dry-run]]',
+      '                     [--verified-items <ids>] [--verified-boxes <positions> --boxes-digest <digest>]',
       '       record tick <issue> (--ledger <ids> | --issue-boxes <positions> --boxes-digest <digest>) [--dry-run]',
       '       record gate add <issue> --finding-file <path>',
       '       record gate answer <issue> --k G<k> --answer fix-here|advisory',

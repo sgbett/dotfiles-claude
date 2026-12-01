@@ -13,10 +13,12 @@ RSpec.describe Do::Closes, '--branch' do
   let(:upstream) { 'example-owner/upstream' }
   let(:waiting) { with_sub_issues(blocked_node(31, open: 1), ledger: "- [x] **L1 One.**\n- [x] #31 Waits\n") }
   let(:ready) { with_sub_issues(sub_issue_node(31), ledger: "- [x] **L1 One.**\n- [x] #31 Ours\n") }
+  let(:push_urls) { [Do::Testing::ClosesCalls::ORIGIN_URL] }
   let(:open_held) { { 'reference' => '#24', 'reasons' => ['sub_issue_open'] } }
 
-  # Runs closes with --branch, then +flags+, on the recorded issue answered
-  # with +response+, an issue body of issue_body and the open pull requests
+  # Runs closes with --branch and --push-remote origin, then +flags+, on
+  # the recorded issue answered with +response+, an issue body of
+  # issue_body, origin pushing to push_urls and the open pull requests
   # +pull_requests+, after which the block expects the pull request's own
   # calls. +signals+ false is a run that stops before the review signals.
   def closes(response = record_response, base: 'master', pull_requests: [open_pull_request_node], flags: [],
@@ -24,10 +26,12 @@ RSpec.describe Do::Closes, '--branch' do
     [base, branch].each { |name| expect_base(name) }
     expect_located(response)
     expect_read(Do::Testing::RecordCalls::ISSUE_PATH, issue_body)
+    expect_push_remote(urls: push_urls)
     expect_open_pull_requests(pull_requests)
     yield if block_given?
     expect_review_signals(base) if signals
-    record('closes', 'sgbett/dotfiles-claude#24', '--base', base, '--branch', branch, *flags)
+    record('closes', 'sgbett/dotfiles-claude#24', '--base', base, '--branch', branch, '--push-remote', 'origin',
+           *flags)
   end
 
   # closes, the pull request's body reading +before+ and, unless +after+ is
@@ -40,7 +44,7 @@ RSpec.describe Do::Closes, '--branch' do
   end
 
   def written(output)
-    output['pull_request'].values_at('removed', 'added', 'kept', 'written')
+    output['pull_request'].values_at('removed', 'added', 'written')
   end
 
   describe 'a line it removes' do
@@ -48,8 +52,7 @@ RSpec.describe Do::Closes, '--branch' do
       output = sync(waiting, before: "Summary\n\nCloses #31\nCloses #24\n", after: "Summary\n\n")
 
       expect(output['closes_lines']).to eq([])
-      expect(written(output)).to eq([[open_held, { 'reference' => '#31', 'reasons' => ['waiting_blocked'] }], [], [],
-                                     true])
+      expect(written(output)).to eq([[open_held, { 'reference' => '#31', 'reasons' => ['waiting_blocked'] }], [], true])
     end
 
     it 'leaves alone Closes #99, Fixes #24, a fenced Closes #24 and every other byte' do
@@ -59,15 +62,14 @@ RSpec.describe Do::Closes, '--branch' do
       expect(written(sync(waiting, before: before, after: after)).first.length).to eq(2)
     end
 
-    context 'with a box unverified' do
-      let(:issue_body) { "- [x] One\n- [ ] Two\n" }
+    context 'with a box the owner added after the line was written' do
+      let(:issue_body) { "- [x] One\n- [ ] Added since\n" }
 
-      it "keeps a line held only as unverified, as an earlier run's QA verified it, naming it and why" do
-        output = sync(before: "Closes #24\n")
+      it 'takes the line out, held only as unverified, so the PR never closes the issue on merge' do
+        output = sync(before: "Summary\n\nCloses #24\n", after: "Summary\n\n")
 
         expect(written(output))
-          .to eq([[], [], [{ 'reference' => '#24', 'reasons' => ['unverified_boxes'], 'unverified' => [2] }], false])
-        expect(gh_writes).to eq([])
+          .to eq([[{ 'reference' => '#24', 'reasons' => ['unverified_boxes'], 'unverified' => [2] }], [], true])
       end
     end
   end
@@ -77,19 +79,19 @@ RSpec.describe Do::Closes, '--branch' do
       before = "Summary\r\n\r\nCloses #24\r\n"
       output = sync(ready, before: before, after: before.sub('Closes #24', "Closes #31\r\nCloses #24"))
 
-      expect([output['closes_lines'], written(output)]).to eq([['Closes #31', 'Closes #24'], [[], ['#31'], [], true]])
+      expect([output['closes_lines'], written(output)]).to eq([['Closes #31', 'Closes #24'], [[], ['#31'], true]])
     end
 
     it 'appends them after a blank line to a body that has none' do
       output = sync(ready, before: '- [x] Tested', after: "- [x] Tested\n\nCloses #31\nCloses #24\n")
 
-      expect(written(output)).to eq([[], ['#31', '#24'], [], true])
+      expect(written(output)).to eq([[], ['#31', '#24'], true])
     end
   end
 
   it 'writes nothing when the lines are already right, reordered or duplicated' do
     ["Closes #31\nCloses #24\n", "Closes #24\nCloses #31\n", "Closes #31\nCloses #24\nCloses #31\n"].each do |before|
-      expect(written(sync(ready, before: before))).to eq([[], [], [], false])
+      expect(written(sync(ready, before: before))).to eq([[], [], false])
     end
     expect(gh_writes).to eq([])
   end
@@ -102,7 +104,7 @@ RSpec.describe Do::Closes, '--branch' do
       expect_edit(pull_request_path, before, "#{before}\nCloses #24\n")
     end
 
-    expect(written(output)).to eq([[], ['#24'], [], true])
+    expect(written(output)).to eq([[], ['#24'], true])
   end
 
   describe 'what GitHub still closes' do
@@ -118,7 +120,7 @@ RSpec.describe Do::Closes, '--branch' do
       output = sync(response, before: "Summary\n", pull_requests: closing([recorded_repository, 24]))
 
       expect(output['still_closing']).to eq([{ 'reference' => '#24', 'reasons' => %w[sub_issue_open open_elsewhere] }])
-      expect(written(output)).to eq([[], [], [], false])
+      expect(written(output)).to eq([[], [], false])
     end
 
     it 'never names one held for a same number in another repository, nor one whose line it takes out' do
@@ -152,6 +154,34 @@ RSpec.describe Do::Closes, '--branch' do
       expect(gh_writes).to eq([])
     end
 
+    it 'stops, writing nothing, when the push remote is not one check would take' do
+      ['master', branch].each { |name| expect_base(name) }
+      expect_located(record_response)
+      expect_read(Do::Testing::RecordCalls::ISSUE_PATH, issue_body)
+      fake_runner.expect_call(%w[git remote], stdout: "upstream\n")
+
+      exit_code, output = record('closes', 'sgbett/dotfiles-claude#24', '--base', 'master', '--branch', branch,
+                                 '--push-remote', 'origin')
+
+      expect([exit_code, output['reason'], output['push_remote'], gh_writes]).to eq([2, 'remote_missing', 'origin', []])
+    end
+
+    it 'stops, reading nothing more and writing nothing, on a carriage return that ends no line' do
+      exit_code, output = closes(waiting, signals: false) { expect_read(pull_request_path, "Closes #24\rFixes #31\n") }
+
+      expect([exit_code, output.values_at('reason', 'pull_request', 'lines'), gh_writes])
+        .to eq([2, ['bare_carriage_return', 50, [1]], []])
+    end
+
+    it 'stops, writing nothing even on a dry run, when a block the body leaves open would hide a line added' do
+      [["Summary\n```\nsome code\n", []], ["Summary\n<!--\na note\n", ['--dry-run']]].each do |before, flags|
+        exit_code, output = closes(flags: flags, signals: false) { expect_read(pull_request_path, before) }
+
+        expect([exit_code, output.values_at('reason', 'pull_request')]).to eq([2, ['closing_lines_hidden', 50]])
+      end
+      expect(gh_writes).to eq([])
+    end
+
     it 'stops, writing nothing, when the body changed between the read and the write' do
       exit_code, output = closes(waiting, signals: false) do
         expect_read(pull_request_path, "Closes #24\n")
@@ -173,11 +203,19 @@ RSpec.describe Do::Closes, '--branch' do
     expect(gh_writes).to eq([])
   end
 
+  context 'with a fork as the push remote' do
+    let(:push_urls) { [Do::Testing::ClosesCalls::FORK_URL] }
+
+    it 'ignores a namesake whose head is in this repository' do
+      expect([closes.last['pull_request'], gh_writes]).to eq([nil, []])
+    end
+  end
+
   it 'reports what it would change on a dry run, writing nothing and taking no lock' do
     output = sync(waiting, before: "Closes #31\nCloses #24\n", flags: ['--dry-run'])
 
     expect([written(output).first.length, *written(output).drop(1), output['pull_request']['dry_run']])
-      .to eq([2, [], [], false, true])
+      .to eq([2, [], false, true])
     expect([gh_writes, File.exist?(lock_directory)]).to eq([[], false])
   end
 
@@ -186,7 +224,7 @@ RSpec.describe Do::Closes, '--branch' do
 
     expect(output.values_at('closes_lines', 'close_by_hand')).to eq([[], [31, 24]])
     expect([output['pull_request'], output['still_closing'], gh_writes])
-      .to eq([{ 'number' => 50, 'removed' => [], 'added' => [], 'kept' => [], 'written' => false, 'dry_run' => false },
+      .to eq([{ 'number' => 50, 'removed' => [], 'added' => [], 'written' => false, 'dry_run' => false },
               [], []])
   end
 

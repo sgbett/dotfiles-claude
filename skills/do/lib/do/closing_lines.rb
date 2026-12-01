@@ -17,12 +17,20 @@ module Do
     # +numbers+ are those whose lines it manages.
     def initialize(body, numbers)
       @body = body
+      @numbers = numbers
+      @blocks = BlockReader.read(body)
       wanted = numbers.to_h { |number| [self.class.line(number), number] }
-      hidden = BlockReader.read(body).map(&:hidden)
       @managed = body.lines.each_with_index.filter_map do |line, index|
         number = wanted[line.sub(LedgerEdits::LINE_ENDING, '')]
-        [index, number] if number && hidden[index].nil?
+        [index, number] if number && @blocks[index].hidden.nil?
       end
+    end
+
+    # The lines, counting from 1, with a carriage return that ends no line:
+    # GitHub reads one as a line break, so a line holding one may not be
+    # the line it reads as here.
+    def carriage_returns
+      @blocks.select { |line| line.text.include?(BlockReader::CARRIAGE_RETURN) }.map { |line| line.index + 1 }
     end
 
     # The numbers with a line, each once, in the body's order.
@@ -42,6 +50,14 @@ module Do
       @managed.reverse_each { |index, number| lines.delete_at(index) if remove.include?(number) }
       lines.insert(@managed.first.first, *additions.map { |line| "#{line}#{LedgerEdits.newline(@body)}" })
       lines.join
+    end
+
+    # Whether +after+, an edit of the body, has exactly the lines it should:
+    # those it had, less +remove+, and +add+. A line added after a code
+    # fence or HTML block the body leaves open would be hidden in it, and a
+    # line taken out could change what such a block holds.
+    def edited?(after, add:, remove:)
+      ClosingLines.new(after, @numbers).numbers.sort == ((numbers - remove) | add).sort
     end
 
     private
