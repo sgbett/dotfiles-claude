@@ -41,7 +41,7 @@ module Do
 
       COMMANDS.fetch(options.command).new(options, runner: runner).call
     rescue *STOPS.keys => e
-      STOPS.fetch(e.class).call(e)
+      STOPS.find { |error_class, _stop| e.is_a?(error_class) }.last.call(e)
     end
 
     # The ask for scripts that may not be the reviewed ones, naming their

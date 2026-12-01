@@ -9,7 +9,7 @@ module Do
   # closing, while a missed one would leave it to close on merge unreported.
   # https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue
   module ClosingKeywords
-    KEYWORD = '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+'
+    KEYWORD = '\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[[:space:]]*'
 
     module_function
 

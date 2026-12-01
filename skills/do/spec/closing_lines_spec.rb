@@ -26,11 +26,15 @@ RSpec.describe Do::ClosingLines do
       end
     end
 
-    it 'takes a line that no span covers: spans closed before it, an unmatched run, an escaped backtick, or one ' \
-       'a blank line parts from it' do
-      ["A `x` and ``y``\nCloses #24\n", "a ``` b\nCloses #24\n`\n", "\\`x\nCloses #24\n`\n",
-       "`a\n\nCloses #24\n`\n"].each do |body|
+    it 'takes a line with no backtick after it in its paragraph, or one a blank line parts from the backticks' do
+      ["A `x` and ``y``\nCloses #24\n", "`a\n\nCloses #24\n`\n"].each do |body|
         expect(lines(body).numbers).to eq([24]), body
+      end
+    end
+
+    it 'leaves alone a line between backticks in one paragraph, though CommonMark would pair none across it' do
+      ["a ``` b\nCloses #24\n`\n", "\\`x\nCloses #24\n`\n", "# Heading `\n`code\nCloses #24\n`\n"].each do |body|
+        expect(lines(body).numbers).to eq([]), body
       end
     end
 
