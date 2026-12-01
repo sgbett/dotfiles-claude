@@ -62,13 +62,23 @@ module CopilotCheck
     # Each way +absolute+, an absolute path as a link gives it, goes into
     # a root: the segments after a start of it that names one, as written
     # or with symlinks on this machine resolved, its .. segments not yet
-    # resolved, as a link inside the repository may come before one.
+    # resolved, as a link inside the repository may come before one. A
+    # rest that starts with .. leaves the root it starts from, and a longer
+    # start that names a root, if any, gives the way it goes back in.
     def within(absolute)
       parts = absolute.split(SEPARATOR).reject(&:empty?)
       (0..parts.length).filter_map do |length|
         start = self.class.lexical("#{SEPARATOR}#{parts.first(length).join(SEPARATOR)}")
-        parts.drop(length) if [start, resolved(start)].compact.any? { |path| root?(path) }
+        rest = parts.drop(length)
+        rest if rest.first != PARENT && [start, resolved(start)].compact.any? { |path| root?(path) }
       end.uniq
+    end
+
+    # Each way +relative+, a path from the repository's root that leaves
+    # it through "..", goes back into a root, from each root, as #within
+    # gives them.
+    def back_in(relative)
+      roots.flat_map { |root| within("#{root}#{SEPARATOR}#{relative}") }.uniq
     end
 
     # The repository paths +relative+, a path from the repository's root

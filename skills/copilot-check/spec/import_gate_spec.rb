@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'timeout'
 require_relative 'support/gate_calls'
 
 # `promote-check check` following the base's imports, in process: a pull
@@ -274,6 +275,29 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     output = gate(%w[dir/hidden.md README.md], files, reads: reads, extra: links)
 
     expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md]])
+  end
+
+  it "follows a link's target that climbs out of the repository and back in physically, a .. after a link included" do
+    target = "../../../#{File.basename(sandbox.work_directory)}/alias/../hidden.md"
+    files = { 'dir/hidden.md' => "H\n", 'dir/sub/keep.md' => "K\n" }
+    links = [link('alias', 'dir/sub'), link('.claude/rules/r.md', target)]
+    reads = [blob_read(target), worktree_listing(sandbox.work_directory), blob_read('dir/sub'),
+             blob_read(files['dir/hidden.md'])]
+
+    output = gate(%w[dir/hidden.md README.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md]])
+  end
+
+  it 'goes through case variants of every directory on the way to a link target once, as d1/D1 to d20/D20' do
+    lower = (1..20).map { |level| "d#{level}" }
+    files = { "#{lower.join('/')}/x.md" => "L\n", "#{lower.join('/').upcase}/x.md" => "U\n" }
+    links = [link('.claude/rules/r.md', "../../#{lower.join('/')}/x.md")]
+    reads = [blob_read("../../#{lower.join('/')}/x.md"), *files.values.reverse.map { |text| blob_read(text) }]
+
+    output = Timeout.timeout(10) { gate([*files.keys, 'README.md'], files, reads: reads, extra: links) }
+
+    expect(held(output)).to eq([%w[protected_paths_changed], files.keys])
   end
 
   it 'follows every link a segment may name, as Alias and alias on a base that tells them apart' do

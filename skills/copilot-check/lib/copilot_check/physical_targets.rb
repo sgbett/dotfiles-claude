@@ -43,23 +43,36 @@ module CopilotCheck
 
     private
 
-    # The paths reached from +segments+, a path in the repository, by
-    # +parts+.
-    def walk(segments, parts, links)
-      return [segments.join(SEPARATOR)] if parts.empty?
+    # The paths reached from +start+, a path's segments in the repository,
+    # by +parts+, a part at a time, the paths reached so far each kept once,
+    # as case variants of one path reach the same entries.
+    def walk(start, parts, links)
+      left = []
+      reached = parts.each_with_index.inject([start]) do |paths, (part, index)|
+        paths.flat_map do |segments|
+          next step(segments, part, links) unless part == PARENT && segments.empty?
 
-      part, *rest = parts
+          left.concat(leaving(parts.drop(index + 1), links))
+          []
+        end.uniq
+      end
+      left + reached.map { |segments| segments.join(SEPARATOR) }
+    end
+
+    # +segments+ moved on by +part+, which isn't a .. above the root.
+    def step(segments, part, links)
       case part
-      when '', CURRENT then walk(segments, rest, links)
-      when PARENT then segments.empty? ? leaving(rest) : walk(segments[0...-1], rest, links)
-      else through([*segments, part], links).flat_map { |reached| walk(reached, rest, links) }
+      when '', CURRENT then [segments]
+      when PARENT then [segments[0...-1]]
+      else through([*segments, part], links)
       end
     end
 
-    # Where +parts+, after a .. from the root, lead back into the
-    # repository, read as written.
-    def leaving(parts)
-      @roots.outside([PARENT, *parts].join(SEPARATOR))
+    # Where +parts+, after a .. above the root, lead back into the
+    # repository, from each root's parent, as an absolute target does.
+    def leaving(parts, links)
+      @tree.visit!
+      @roots.back_in([PARENT, *parts].join(SEPARATOR)).flat_map { |rest| walk([], rest, links) }
     end
 
     # Where +segments+ lead: themselves where the tree has nothing there,

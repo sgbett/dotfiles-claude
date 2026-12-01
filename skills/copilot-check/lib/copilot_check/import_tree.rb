@@ -114,20 +114,25 @@ module CopilotCheck
     private
 
     # The entries reached from those at the first +index+ + 1 of +segments+.
+    # Case variants of a directory go on alike, as the next segment is
+    # looked up as a file system may open it, so they go on once.
     def reach(segments, index, links)
-      @index.at(segments.first(index + 1)).flat_map do |entry|
-        reached(entry, segments, index, links)
+      last = index == segments.length - 1
+      directories, others = @index.at(segments.first(index + 1)).partition do |entry|
+        SkillSupport::TreeEntry.directory?(entry)
       end
+      onwards = if directories.empty? then []
+                elsif last then directories
+                else reach(segments, index + 1, links)
+                end
+      others.flat_map { |entry| reached(entry, segments, index, links) } + onwards
     end
 
     def reached(entry, segments, index, links)
-      last = index == segments.length - 1
       return gap(SUBMODULE, entry['path']) if SkillSupport::TreeEntry.submodule?(entry)
       return through_link(entry, segments.drop(index + 1), links) if SkillSupport::TreeEntry.link?(entry)
-      return [entry] if last
-      return reach(segments, index + 1, links) if SkillSupport::TreeEntry.directory?(entry)
 
-      []
+      index == segments.length - 1 ? [entry] : []
     end
 
     # A link that leads out of the repository reaches nothing, as no pull
