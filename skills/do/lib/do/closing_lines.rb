@@ -1,17 +1,25 @@
 # frozen_string_literal: true
 
 require_relative 'block_reader'
-require_relative 'inline_spans'
 require_relative 'ledger_edits'
+require_relative 'hidden_html'
 
 module Do
   # The closing lines record manages in a pull request's body: whole lines
   # reading exactly "Closes #N", their line ending aside, for an N it is
-  # given, outside the code and HTML blocks, and the code spans and inline
-  # HTML (InlineSpans), where GitHub shows a line as code, or not at all,
-  # rather than acting on it. Any other line, such as "Fixes #N", "closes
-  # #N" or "Closes #N.", is the author's own and never changes.
+  # given, each in a paragraph of nothing but such lines, for any number,
+  # and outside any comment or raw-text element (HiddenHtml). A line that shares its paragraph with anything else may
+  # sit in a code span, inline HTML, a link's title or an image's alt text,
+  # where GitHub shows it rather than acting on it; record writes its own
+  # lines as a paragraph of their own, so never needs to read one there.
+  # Any other line, such as "Fixes #N", "closes #N" or "Closes #N.", is the
+  # author's own and never changes.
   class ClosingLines
+    CLOSING_LINE = /\ACloses #[1-9][0-9]*\z/
+    # CommonMark's blank line holds only spaces and tabs; a form feed or a
+    # vertical tab, which String#strip also takes, leaves a paragraph going.
+    BLANK = /\A[ \t]*\z/
+
     def self.line(number)
       "Closes ##{number}"
     end
@@ -22,10 +30,9 @@ module Do
       @numbers = numbers
       @blocks = BlockReader.read(body)
       wanted = numbers.to_h { |number| [self.class.line(number), number] }
-      skipped = not_acted_on
-      @managed = body.lines.each_with_index.filter_map do |line, index|
-        number = wanted[line.sub(LedgerEdits::LINE_ENDING, '')]
-        [index, number] if number && !skipped.include?(index)
+      @managed = closing_paragraph_lines.filter_map do |line|
+        number = wanted[line.text]
+        [line.index, number] if number
       end
     end
 
@@ -57,16 +64,29 @@ module Do
 
     # Whether +after+, an edit of the body, has exactly the lines it should:
     # those it had, less +remove+, and +add+. A line added after a code
-    # fence or HTML block the body leaves open would be hidden in it, and a
-    # line taken out could change what such a block holds.
+    # fence, HTML block or comment the body leaves open would be hidden in
+    # it, and a line taken out could change what such a block holds.
     def edited?(after, add:, remove:)
       ClosingLines.new(after, @numbers).numbers.sort == ((numbers - remove) | add).sort
     end
 
     private
 
-    def not_acted_on
-      @blocks.reject { |line| line.hidden.nil? }.map(&:index) | InlineSpans.covered(@blocks)
+    # The lines of every paragraph made of closing lines alone, outside any
+    # comment or raw-text element.
+    def closing_paragraph_lines
+      hidden = HiddenHtml.covered(@blocks)
+      paragraphs.select { |run| run.all? { |line| CLOSING_LINE.match?(line.text) } }
+                .flatten.reject { |line| hidden.include?(line.index) }
+    end
+
+    # Each run of lines neither blank nor hidden in a code or HTML block.
+    def paragraphs
+      @blocks.slice_when { |line, following| gap?(line) != gap?(following) }.reject { |run| gap?(run.first) }
+    end
+
+    def gap?(line)
+      !line.hidden.nil? || BLANK.match?(line.text)
     end
 
     def appended(additions)

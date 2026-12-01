@@ -56,17 +56,19 @@ RSpec.describe Do::Closes, '--branch' do
     end
 
     it 'leaves alone Closes #99, Fixes #24, a fenced Closes #24 and every other byte, naming #24 as still closing' do
-      before = "Closes #99\r\nFixes #24\r\n```\r\nCloses #24\r\n```\r\nCloses #24\r\nCloses #31\r\nTrailer"
-      after = "Closes #99\r\nFixes #24\r\n```\r\nCloses #24\r\n```\r\nTrailer"
+      before = "Fixes #24\r\n```\r\nCloses #24\r\n```\r\nCloses #99\r\nCloses #24\r\nCloses #31\r\n\r\nTrailer"
+      after = "Fixes #24\r\n```\r\nCloses #24\r\n```\r\nCloses #99\r\n\r\nTrailer"
       output = sync(waiting, before: before, after: after)
 
       expect([written(output).first.length, output['still_closing']]).to eq([2, [open_held]])
     end
 
-    it 'leaves alone a Closes #24 GitHub shows inside a code span across lines, or hides in inline HTML, writing ' \
-       'nothing' do
-      ["Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
-        expect(written(sync(waiting, before: before))).to eq([[], [], false]), before
+    it "leaves alone a Closes #24 that shares its paragraph, writing nothing, and names it from GitHub's list" do
+      listed = [open_pull_request_node(closes: [[recorded_repository, 24]])]
+      ["Some text\nCloses #24\n", "Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
+        output = sync(waiting, before: before, pull_requests: listed)
+
+        expect([written(output), output['still_closing']]).to eq([[[], [], false], [open_held]]), before
       end
       expect(gh_writes).to eq([])
     end
@@ -91,8 +93,8 @@ RSpec.describe Do::Closes, '--branch' do
       expect([output['closes_lines'], written(output)]).to eq([['Closes #31', 'Closes #24'], [[], ['#31'], true]])
     end
 
-    it "appends a real line for one whose only line is in a code span or inline HTML, which GitHub doesn't act on" do
-      ["Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
+    it 'appends a real line for one whose only line shares its paragraph, which GitHub may not act on' do
+      ["Some text\nCloses #24\n", "Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
         output = sync(ready, before: before, after: "#{before}\nCloses #31\nCloses #24\n")
 
         expect(written(output)).to eq([[], ['#31', '#24'], true]), before
@@ -151,8 +153,8 @@ RSpec.describe Do::Closes, '--branch' do
 
     it 'names one whose line it takes out that a closing keyword in the body as written still references' do
       held = { 'reference' => '#24', 'reasons' => %w[sub_issue_open open_elsewhere] }
-      ["Fixes #24\nCloses #24\n", "fixed: sgbett/dotfiles-claude#24\nCloses #24\n",
-       "Resolves https://github.com/sgbett/dotfiles-claude/issues/24\nCloses #24\n"].each do |before|
+      ["Fixes #24\n\nCloses #24\n", "fixed: sgbett/dotfiles-claude#24\n\nCloses #24\n",
+       "Resolves https://github.com/sgbett/dotfiles-claude/issues/24\n\nCloses #24\n"].each do |before|
         output = sync(response, before: before, after: before.sub("Closes #24\n", ''))
 
         expect(output['still_closing']).to eq([held]), before
