@@ -46,7 +46,7 @@ By area: memories 76, the application repository 35, skills 27, vendored 27, iss
 | Other | 14 | 1 |
 
 - **Reworded facts are half of all the drift.**
-- **Examples drift at the highest rate.** Five now contradict the rule they illustrate: a sample command using a retired tool, an example issue title without the required prefix.
+- **Of the named kinds, examples drift at the highest rate** (19 of 31). Five now contradict the rule they illustrate: a sample command using a retired tool, an example issue title without the required prefix.
 - **Summaries mostly hold.** Every memory index line was paired with its file: of 270, at most 16 no longer say what their file says.
 - **Exact copies are four cases.** 13 of the 16 findings are one vendored file behind its source, seen from five areas.
 
@@ -58,7 +58,7 @@ Of 180 findings that could be dated, 92 began in November 2026; the oldest date 
 
 18 findings point to any evidence of cost, and in most the evidence is the cost of the original incident, not of the stale text. Three cases where stale or conflicting text plausibly led to a wrong action:
 
-- `/do`'s rule on force-pushing disagreed with the git profile, and a session merged the base into two branches by hand, unannounced, citing both (`docs/git-strategy-review.md`).
+- `/do`'s ban on force-pushing outranked a project's rule to rebase, while the git profile said nothing on keeping a branch current; a session merged the base into two branches by hand, unannounced, citing "the git-workflow rules and `/do`" (`docs/git-strategy-review.md`).
 - A premise restated from a review into an issue is the stated reason a hook was built, fixed twice and then removed (#41's own account).
 - A memory recording a temporary constraint was still read as current, and a session proposed a slower route on the strength of it, which the owner overruled.
 
