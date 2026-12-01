@@ -39,6 +39,18 @@ RSpec.describe Do::ClosingLines do
       end
     end
 
+    it 'leaves alone a line inline HTML covers: a comment opened mid-line, or a tag spread over lines' do
+      ["Summary <!--\nCloses #24\n-->\n", "Text <span title=\"\nCloses #24\n\">x</span>\n"].each do |body|
+        expect(lines(body).numbers).to eq([]), body
+      end
+    end
+
+    it 'takes a line after inline HTML closed on an earlier line, or in a paragraph of its own' do
+      ["A <b>bold</b> word\nCloses #24\n", "Ask <NAME> to review.\n\nCloses #24\n"].each do |body|
+        expect(lines(body).numbers).to eq([24]), body
+      end
+    end
+
     it 'leaves alone a line GitHub shows inside a code fence or an HTML block, rather than acting on it' do
       body = "```\nCloses #24\n```\n\n<details>\nCloses #31\n</details>\n\n<!--\nCloses #24\n-->\n"
 
