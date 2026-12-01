@@ -9,8 +9,11 @@ module SkillSupport
     #
     #   fake_runner.expect_call(%w[gh api --hostname github.com -X GET repos/o/r/contents/x -f ref=master],
     #                           stdout: fixture('contents/x.json'))
+    #
+    # A block given to expect_call runs when the call does, before it
+    # answers, to look at what the code under test holds at that moment.
     class FakeRunner
-      Expectation = Struct.new(:argv, :stdin, :result, keyword_init: true)
+      Expectation = Struct.new(:argv, :stdin, :result, :during, keyword_init: true)
 
       attr_reader :calls
 
@@ -19,9 +22,9 @@ module SkillSupport
         @calls = []
       end
 
-      def expect_call(argv, stdin: nil, stdout: '', stderr: '', exit_status: 0)
+      def expect_call(argv, stdin: nil, stdout: '', stderr: '', exit_status: 0, &during)
         result = CommandRunner::Result.new(stdout: stdout, stderr: stderr, exit_status: exit_status)
-        @expectations << Expectation.new(argv: argv, stdin: stdin, result: result)
+        @expectations << Expectation.new(argv: argv, stdin: stdin, result: result, during: during)
         self
       end
 
@@ -30,6 +33,7 @@ module SkillSupport
         expected = @expectations.shift
         fail_example("unexpected command #{argv.inspect}") if expected.nil?
         check_call(expected, argv, stdin)
+        expected.during&.call
         expected.result
       end
 

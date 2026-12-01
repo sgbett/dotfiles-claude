@@ -63,10 +63,12 @@ RSpec.describe Do::Closes, '--branch' do
       expect([written(output).first.length, output['still_closing']]).to eq([2, [open_held]])
     end
 
-    it 'leaves alone a Closes #24 GitHub shows inside a code span across lines, writing nothing' do
-      output = sync(waiting, before: "Example: `\nCloses #24\n`\n")
-
-      expect([written(output), gh_writes]).to eq([[[], [], false], []])
+    it 'leaves alone a Closes #24 GitHub shows inside a code span across lines, or hides in inline HTML, writing ' \
+       'nothing' do
+      ["Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
+        expect(written(sync(waiting, before: before))).to eq([[], [], false]), before
+      end
+      expect(gh_writes).to eq([])
     end
 
     context 'with a box the owner added after the line was written' do
@@ -89,11 +91,12 @@ RSpec.describe Do::Closes, '--branch' do
       expect([output['closes_lines'], written(output)]).to eq([['Closes #31', 'Closes #24'], [[], ['#31'], true]])
     end
 
-    it "appends a real line for one whose only line is inside a code span, which GitHub doesn't act on" do
-      before = "Example: `\nCloses #24\n`\n"
-      output = sync(ready, before: before, after: "#{before}\nCloses #31\nCloses #24\n")
+    it "appends a real line for one whose only line is in a code span or inline HTML, which GitHub doesn't act on" do
+      ["Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
+        output = sync(ready, before: before, after: "#{before}\nCloses #31\nCloses #24\n")
 
-      expect(written(output)).to eq([[], ['#31', '#24'], true])
+        expect(written(output)).to eq([[], ['#31', '#24'], true]), before
+      end
     end
 
     it 'appends them after a blank line to a body that has none' do
@@ -260,11 +263,28 @@ RSpec.describe Do::Closes, '--branch' do
               [], []])
   end
 
-  it "holds the issue's lock while it writes, and gives its fields after what is held open" do
-    output = sync(ready, before: "Closes #31\nCloses #24\n")
+  # Whether a lock on the issue's lock file can be taken now, released at
+  # once; flock(2) locks belong to an open file, so a second open in this
+  # process contends with the one record holds.
+  def lock_free?
+    File.open(lock_path, File::RDWR) do |file|
+      next false unless file.flock(File::LOCK_EX | File::LOCK_NB)
 
+      file.flock(File::LOCK_UN)
+      true
+    end
+  end
+
+  it "holds the issue's lock while it writes, releases it after, and gives its fields after what is held open" do
+    free_during_write = nil
+    _exit_code, output = closes(ready) do
+      expect_read(pull_request_path, "Closes #24\n")
+      expect_edit(pull_request_path, "Closes #24\n", "Closes #31\nCloses #24\n") { free_during_write = lock_free? }
+    end
+
+    expect([free_during_write, lock_free?]).to eq([false, true])
     expect(output.keys).to eq(%w[status base default_branch base_is_default closes_lines close_by_hand criteria held
                                  pull_request still_closing copilot_review ci draft_default session_only])
-    expect([File.exist?(lock_path), output['session_only']]).to eq([true, { 'held' => [], 'still_closing' => [] }])
+    expect(output['session_only']).to eq('held' => [], 'still_closing' => [])
   end
 end
