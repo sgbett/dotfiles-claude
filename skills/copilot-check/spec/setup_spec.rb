@@ -108,6 +108,25 @@ RSpec.describe CopilotCheck::Setup do
       .to eq([0, sources, sources])
   end
 
+  it "stops on a rules source whose path isn't safe on Phase 6's command line, having written nothing" do
+    expect_resolution
+    expect_scripts_step
+    expect_checkout_step
+    fake_runner.expect_call(CopilotCheck::Testing::ScriptCalls::BRANCH_CHECK, stdout: "master\n")
+    expect_rubric
+    expect_contents('CLAUDE.md', "# Project\n")
+    expect_contents('.claude/CLAUDE.md', nil)
+    fake_runner.expect_call(contents_call('.claude/rules'),
+                            stdout: as_json([{ 'path' => ".claude/rules/a'$(x).md", 'type' => 'file' }]))
+    fake_runner.expect_call(contents_call('.claude/rules/a%27%24%28x%29.md'),
+                            stdout: as_json(rubric_response("## Promotion\n", path: ".claude/rules/a'$(x).md")))
+
+    exit_code, output = run_setup(*arguments)
+
+    expect([exit_code, output.values_at('status', 'reason')]).to eq([2, %w[stop rules_source_unsafe]])
+    expect([start_file, rubric_file, focus_file].map { |path| File.exist?(path) }).to eq([false, false, false])
+  end
+
   it 'fails as a tool when the security focus read fails, having written nothing' do
     expect_resolution
     expect_scripts_step
