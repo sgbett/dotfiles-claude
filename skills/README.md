@@ -63,6 +63,7 @@ What every script needs is in `_support/lib/`:
 | `ScriptsCheckout#examine` | Whether the checkout a skill's scripts run from may hold unreviewed scripts, and the `scripts_unreviewed` ask, in the skill's words, whose yes `--accept-scripts <digest>` names that state |
 | `Markdown.lines_with_fences` | Markdown's lines, each paired with whether a fenced code block holds it, so a heading quoted in one is never taken for a real one |
 | `FocusSections.extract` | A Markdown document's `## Security focus` sections, each to the next heading of level one or two, as GitHub renders it |
+| `GitTree#entries`, `TreeEntry` | A git tree at a branch or commit through GitHub's trees API, each level of it when recursive, as entries with their path, mode and object id; `nil` when GitHub cuts the listing off |
 | `InstructionFiles` | The files Claude Code loads as a project's instructions: `CLAUDE.md` and `.claude/CLAUDE.md`, else `AGENTS.md` and `.claude/AGENTS.md` where there's no `CLAUDE.local.md` either, and each `.md` file under `.claude/rules/` |
 | `RulesSources#read` | A repository's rules sources at a commit, the `InstructionFiles` it holds, read through GitHub so the change under review can't alter them |
 | `SecurityFocus#read`, `.of` | A repository's security focus at a commit: the `## Security focus` sections of its rules sources, read through `RulesSources` or given already read |
