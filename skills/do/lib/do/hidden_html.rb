@@ -10,9 +10,10 @@ module Do
   # https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-rawtext
   #
   # Every opener counts, though one inside a comment or a code span opens
-  # nothing, and its closer is the first after it: covering too much is the
-  # safe side. Only a line BlockReader hides as code is passed over, as
-  # GitHub escapes its text.
+  # nothing, while a closer counts only on a line BlockReader hides as an
+  # HTML block: anywhere else Markdown escapes it ("--&gt;"), so it closes
+  # nothing. Covering too much is the safe side. A line hidden as code is
+  # passed over, as GitHub escapes its text.
   module HiddenHtml
     RAW_TEXT = %w[script style textarea title xmp plaintext noscript iframe noembed noframes].freeze
     OPENER = %r{<!--|<(#{RAW_TEXT.join('|')})(?=[\s>/]|\z)}i
@@ -25,38 +26,56 @@ module Do
     # The indices of +lines+ (BlockReader's BlockLines) a comment or
     # raw-text element covers.
     def covered(lines)
-      shown = lines.reject { |line| line.hidden == :code }
-      spans = spans(shown.map(&:text).join("\n"))
-      line_ranges(shown).filter_map do |index, start, finish|
-        index if spans.any? { |first, last| first <= finish && last >= start }
+      open = nil
+      lines.reject { |line| line.hidden == :code }.filter_map do |line|
+        covered = !open.nil?
+        open, opened = scan(line, open)
+        line.index if covered || opened
       end
     end
 
-    # Each comment or raw-text element in +text+, as the offsets of its
-    # opener and of where it ends.
-    def spans(text)
-      text.to_enum(:scan, OPENER).map { Regexp.last_match }.map { |match| [match.begin(0), close(text, match)] }
+    # What is open at the end of +line+, given +open+ at its start (nil,
+    # or the closer awaited), and whether anything opened on it.
+    def scan(line, open)
+      position = 0
+      opened = false
+      while position
+        open, position, started = open ? close(line, open, position) : opening(line, position)
+        opened ||= started
+      end
+      [open, opened]
     end
 
-    # The offset in +text+ where +match+'s comment or element ends.
-    def close(text, match)
+    # +open+ closed on +line+ at or after +position+, where the line is an
+    # HTML block's: nil and where scanning goes on, else +open+ and nil.
+    def close(line, open, position)
+      found = line.text.index(open, position) if html_block?(line)
+      found ? [nil, found, false] : [open, nil, false]
+    end
+
+    # The next opener on +line+ at or after +position+: its closer, where
+    # scanning goes on and true, else nil, nil and false.
+    def opening(line, position)
+      match = OPENER.match(line.text, position)
+      match ? [closer(match), match.end(0), true] : [nil, nil, false]
+    end
+
+    # Whether BlockReader hides +line+ as part of an HTML block, of any
+    # kind, rather than as code or not at all.
+    def html_block?(line)
+      !line.hidden.nil? && line.hidden != :code
+    end
+
+    # What closes +match+'s comment or element; one that nothing closes
+    # waits for a closer no text holds.
+    def closer(match)
       name = match[1]&.downcase
-      closer = name.nil? ? COMMENT_CLOSER : %r{</#{name}}i
-      found = text.index(closer, match.end(0)) unless name == ENDLESS
-      found || text.length
+      return COMMENT_CLOSER if name.nil?
+      return /(?!)/ if name == ENDLESS
+
+      %r{</#{name}}i
     end
 
-    # Each line's index, and the offsets of its first and last characters
-    # in the text the lines make, joined by line breaks.
-    def line_ranges(lines)
-      offset = 0
-      lines.map do |line|
-        start = offset
-        offset += line.text.length + 1
-        [line.index, start, offset - 1]
-      end
-    end
-
-    private_class_method :spans, :close, :line_ranges
+    private_class_method :scan, :close, :opening, :html_block?, :closer
   end
 end

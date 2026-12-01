@@ -40,8 +40,15 @@ RSpec.describe Do::ClosingLines do
       end
     end
 
-    it 'takes a line after a comment or element closed before it, or one quoted in a code fence' do
-      ["<!-- note -->\n\nCloses #24\n", "x <script>a</script>\n\nCloses #24\n", "x <scripts\n\nCloses #24\n",
+    it 'leaves alone a line after a closer Markdown escapes, outside an HTML block, as closing nothing' do
+      ["x <script>a</script>\n\nCloses #24\n", "<div><!--\n\nfoo -->\n\nCloses #24\n",
+       "<div><!--\n\n`-->`\n\nCloses #24\n", "<div><textarea>\n\n`</textarea>`\n\nCloses #24\n"].each do |body|
+        expect(lines(body).numbers).to eq([]), body.inspect
+      end
+    end
+
+    it 'takes a line after a comment or element closed in an HTML block before it, or one quoted in a code fence' do
+      ["<!-- note -->\n\nCloses #24\n", "<div><script>a</script></div>\n\nCloses #24\n", "x <scripts\n\nCloses #24\n",
        "```\n<!--\n```\n\nCloses #24\n", "Closes #24\n\n<!--\n"].each do |body|
         expect(lines(body).numbers).to eq([24]), body.inspect
       end

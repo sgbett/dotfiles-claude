@@ -94,7 +94,7 @@ RSpec.describe Do::Closes, '--branch' do
     end
 
     it 'appends a real line for one whose only line shares its paragraph, which GitHub may not act on' do
-      ["Some text\nCloses #24\n", "Example: `\nCloses #24\n`\n", "Summary <!--\nCloses #24\n-->\n"].each do |before|
+      ["Some text\nCloses #24\n", "Example: `\nCloses #24\n`\n"].each do |before|
         output = sync(ready, before: before, after: "#{before}\nCloses #31\nCloses #24\n")
 
         expect(written(output)).to eq([[], ['#31', '#24'], true]), before
