@@ -73,6 +73,29 @@ F=skills/do/spec/fixtures
 gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/issues/24 > $F/rest/issue-24.json
 ```
 
+`record closes --branch` reads the pull requests open on the branch, and the body of the one it brings into line, recorded the same way after the same check. No pull request on this repository is open, so its query, written from `Do::OpenPullRequests`' own query and variables, is recorded for the branch of #50, merged since: `open-pull-requests-none.json` is GitHub's answer for a branch with none open. `open-pull-requests-50.json` was recorded with the same query, its states filter swapped for `MERGED`, to give a real pull request's node, which asks nothing of its state: its author, head repository, base and closing list, #49, which its body links, so the part linked by hand is empty. `pull-50.json` is that pull request's body through REST, whose `Closes #49` names neither #24 nor a sub-issue of it. `open_pull_requests_spec.rb` checks both requests against the code.
+
+```sh
+F=skills/do/spec/fixtures
+open_request() {
+  ruby -I skills/_support/lib -r skill_support -r ./skills/do/lib/do/open_pull_requests -r json \
+    -e 'query = Do::OpenPullRequests::QUERY
+        query = query.sub("states: [OPEN]", "states: [#{ARGV[2]}]") if ARGV[2]
+        puts JSON.pretty_generate("query" => query, "variables" => Do::OpenPullRequests.variables(ARGV[0], ARGV[1]))' "$@"
+}
+
+open_request sgbett/dotfiles-claude feat/49-hlr-do-opens-a-pr-ready > $F/graphql/open-pull-requests-none.request.json
+gh api graphql --hostname github.com --input $F/graphql/open-pull-requests-none.request.json \
+  > $F/graphql/open-pull-requests-none.json
+
+open_request sgbett/dotfiles-claude feat/49-hlr-do-opens-a-pr-ready MERGED \
+  > $F/graphql/open-pull-requests-50.request.json
+gh api graphql --hostname github.com --input $F/graphql/open-pull-requests-50.request.json \
+  > $F/graphql/open-pull-requests-50.json
+
+gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/pulls/50 > $F/rest/pull-50.json
+```
+
 `CopilotSignal`'s two recordings are the rules for a base branch, which `check` and `record closes` read, recorded the same way after also checking that `gh repo view sgbett/bsv-ruby-sdk --json visibility` prints `PUBLIC`: `branch-rules-copilot.json` holds a `copilot_code_review` rule beside a status-check rule, and `branch-rules-none.json` is this repository's empty list. A contents 404 reads the same for any path, so an absent `.github/copilot-instructions.md` is `rules-not-found.json` again.
 
 ```sh
@@ -120,3 +143,5 @@ The specs build every other case in Ruby (`spec/support/issue_responses.rb`) by 
 `CiSignal`'s other cases are built in `spec/support/ci_signal_calls.rb` and the specs themselves: no pull request merged into the base, a latest merge listed after an older one, two merged in the same second, a rollup of no checks, answers it can't read, and a failed read.
 
 `record`'s other cases are built in `spec/support/record_calls.rb` and the specs themselves: other ledgers, issue bodies and sub-issues, and every write, whose answers are synthesised rather than recorded. Its gate file and lock are written in each example's sandbox.
+
+`record closes --branch`'s other cases are built in `spec/support/closes_calls.rb` from the recorded #50 node, open: other numbers, authors, heads, bases and closing lists, an issue elsewhere among them, and pull request bodies with and without closing lines of their own, in either line ending, with a bare carriage return, leaving a code fence or HTML comment open, or with a closing line sharing its paragraph or inside a comment, and issues linked by hand. Its push remote pushes to this repository, through `push-origin.json`, or to a synthesised `example-` fork.

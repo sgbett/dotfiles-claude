@@ -10,13 +10,18 @@ module Do
   # runs: the subcommand, the issue as the user gave it (IssueLocator's to
   # judge), then the subcommand's flags, each with its value, in any order.
   module RecordArguments
+    DRY_RUN = '--dry-run'
     # Each subcommand's flags that take a value, beside the yes every one
     # takes, those it needs (all of +required+, exactly one of +one_of+, and
     # with each key of +needs+ its value), and whether it takes --dry-run.
-    # Box positions come with the digest of the body facts counted them in.
+    # Box positions come with the digest of the body facts counted them in;
+    # closes writes only with --branch, so has nothing to dry-run without it,
+    # and finds the branch's pull request through the push remote.
     SUBCOMMANDS = {
-      'closes' => { values: %w[--base --verified-items --verified-boxes --boxes-digest], required: %w[--base],
-                    needs: { '--verified-boxes' => '--boxes-digest' } },
+      'closes' => { values: %w[--base --branch --push-remote --verified-items --verified-boxes --boxes-digest],
+                    required: %w[--base], dry_run: true,
+                    needs: { '--verified-boxes' => '--boxes-digest', DRY_RUN => '--branch',
+                             '--branch' => '--push-remote', '--push-remote' => '--branch' } },
       'tick' => { values: %w[--ledger --issue-boxes --boxes-digest], one_of: %w[--ledger --issue-boxes],
                   needs: { '--issue-boxes' => '--boxes-digest', '--boxes-digest' => '--issue-boxes' }, dry_run: true },
       'gate add' => { values: %w[--finding-file], required: %w[--finding-file] },
@@ -25,7 +30,6 @@ module Do
       'gate mark' => { values: %w[--k --state], required: %w[--k --state], dry_run: true },
       'sub-issue' => { values: %w[--item --number], required: %w[--item --number], dry_run: true }
     }.transform_values { |spec| spec.merge(values: [*spec[:values], ScriptsCheckout::ACCEPT_FLAG]) }.freeze
-    DRY_RUN = '--dry-run'
     LIST_SEPARATOR = ','
     LINE_ITEM_ID = /\A[LP][1-9][0-9]{0,5}\z/
     SUB_ISSUE_ID = /\A(?:#{Ledger::REPOSITORY})?#[1-9][0-9]{0,9}\z/
@@ -36,17 +40,18 @@ module Do
     ANSWERS = { 'fix-here' => 'fix here', 'advisory' => 'advisory' }.freeze
     STATES = { 'fixed' => 'fixed', 'user-decided' => 'user decided' }.freeze
     # How each flag's value is checked, and turned into its option's value;
-    # convert hands --base, --number, --finding-file, --boxes-digest and
-    # --accept-scripts to the checks other modules own.
+    # convert hands --base, --branch, --push-remote, --number,
+    # --finding-file, --boxes-digest and --accept-scripts to the checks
+    # other modules own.
     CONVERTERS = {
       '--verified-items' => :ledger_ids!, '--ledger' => :ledger_ids!, '--verified-boxes' => :positions!,
       '--issue-boxes' => :positions!, '--k' => :gate_id!, '--answer' => :answer!, '--state' => :state!,
       '--item' => :item!
     }.freeze
 
-    Options = Struct.new(:command, :reference, :base, :verified_items, :verified_boxes, :ledger, :issue_boxes,
-                         :boxes_digest, :k, :finding_file, :answer, :state, :item, :number, :accept_scripts, :dry_run,
-                         keyword_init: true)
+    Options = Struct.new(:command, :reference, :base, :branch, :push_remote, :verified_items, :verified_boxes,
+                         :ledger, :issue_boxes, :boxes_digest, :k, :finding_file, :answer, :state, :item, :number,
+                         :accept_scripts, :dry_run, keyword_init: true)
 
     module_function
 
@@ -76,7 +81,9 @@ module Do
       dry_runs = flags.count(DRY_RUN)
       raise RecordUsageError if dry_runs > (spec[:dry_run] ? 1 : 0)
 
-      [values(flags - [DRY_RUN], spec), dry_runs == 1]
+      values = values(flags - [DRY_RUN], spec)
+      check_presence([*values.keys, *(DRY_RUN if dry_runs == 1)], spec)
+      [values, dry_runs == 1]
     end
 
     def values(pairs, spec)
@@ -85,7 +92,6 @@ module Do
       values = pairs.each_slice(2).to_h
       raise RecordUsageError unless values.length * 2 == pairs.length && (values.keys - spec[:values]).empty?
 
-      check_presence(values.keys, spec)
       values
     end
 
@@ -103,7 +109,8 @@ module Do
 
     def convert(flag, value, runner)
       case flag
-      when '--base' then SkillSupport::Identifiers.branch!(value, runner: runner)
+      when '--base', '--branch' then SkillSupport::Identifiers.branch!(value, runner: runner)
+      when '--push-remote' then SkillSupport::Identifiers.remote!(value)
       when '--number' then SkillSupport::Identifiers.issue_number!(value)
       when '--finding-file' then SkillSupport::WrittenFile.path!(:finding_file, value)
       when '--boxes-digest' then Checklist.digest!(value)

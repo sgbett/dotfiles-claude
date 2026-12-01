@@ -56,4 +56,12 @@ RSpec.describe Do::BodyEdit do
 
     expect(issue.read).to eq('Body')
   end
+
+  it "addresses a pull request's body through the pulls endpoint, never the issues one" do
+    pull_request = described_class.pull_request(SkillSupport::Gh.new(host: 'github.com', runner: fake_runner), here, 50)
+    fake_runner.expect_call(%w[gh api --hostname github.com -X GET repos/example-owner/example-repo/pulls/50],
+                            stdout: answer('Closes #24'))
+
+    expect(pull_request.read).to eq('Closes #24')
+  end
 end

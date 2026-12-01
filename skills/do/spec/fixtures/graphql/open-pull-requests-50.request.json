@@ -1,0 +1,8 @@
+{
+  "query": "query ClosesPullRequests($owner: String!, $name: String!, $branch: String!) {\n  repository(owner: $owner, name: $name) {\n    pullRequests(headRefName: $branch, states: [MERGED], first: 100) {\n      pageInfo { hasNextPage hasPreviousPage }\n      nodes {\n        number author { login } authorAssociation viewerDidAuthor\n        headRepository { nameWithOwner }\n        baseRefName\n        closingIssuesReferences(first: 100) {\n          pageInfo { hasNextPage hasPreviousPage }\n          nodes { number repository { nameWithOwner } }\n        }\n        userLinked: closingIssuesReferences(first: 100, userLinkedOnly: true) {\n          pageInfo { hasNextPage hasPreviousPage }\n          nodes { number repository { nameWithOwner } }\n        }\n      }\n    }\n  }\n}\n",
+  "variables": {
+    "owner": "sgbett",
+    "name": "dotfiles-claude",
+    "branch": "feat/49-hlr-do-opens-a-pr-ready"
+  }
+}

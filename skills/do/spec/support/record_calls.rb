@@ -78,15 +78,17 @@ module Do
                                 stdout: JSON.generate('body' => body))
       end
 
-      def expect_write(path, body)
+      # The block, if given, runs as the write does.
+      def expect_write(path, body, &)
         fake_runner.expect_call(['gh', 'api', '--hostname', 'github.com', '-X', 'PATCH', path, '--input', '-'],
-                                stdin: JSON.generate('body' => body), stdout: JSON.generate('body' => body))
+                                stdin: JSON.generate('body' => body), stdout: JSON.generate('body' => body), &)
       end
 
-      # The re-read before a write, the write, and the read back after it.
-      def expect_edit(path, before, after, read_back: after)
+      # The re-read before a write, the write, and the read back after it;
+      # the block, if given, runs as the write does.
+      def expect_edit(path, before, after, read_back: after, &during)
         expect_read(path, before)
-        expect_write(path, after)
+        expect_write(path, after, &during)
         expect_read(path, read_back)
       end
 

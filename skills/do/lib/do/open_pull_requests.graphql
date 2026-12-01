@@ -1,0 +1,20 @@
+query ClosesPullRequests($owner: String!, $name: String!, $branch: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(headRefName: $branch, states: [OPEN], first: 100) {
+      pageInfo { hasNextPage hasPreviousPage }
+      nodes {
+        number author { login } authorAssociation viewerDidAuthor
+        headRepository { nameWithOwner }
+        baseRefName
+        closingIssuesReferences(first: 100) {
+          pageInfo { hasNextPage hasPreviousPage }
+          nodes { number repository { nameWithOwner } }
+        }
+        userLinked: closingIssuesReferences(first: 100, userLinkedOnly: true) {
+          pageInfo { hasNextPage hasPreviousPage }
+          nodes { number repository { nameWithOwner } }
+        }
+      }
+    }
+  }
+}
