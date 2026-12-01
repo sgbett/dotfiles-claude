@@ -16,8 +16,10 @@ module CopilotCheck
   # out of the repository protects only the link, as no pull request
   # changes what it leads to but by changing the link. A submodule there
   # is a case the walk can't complete. A directory is gone through once
-  # for each part it is reached as, a .claude directory or a rules one,
-  # so links that lead back into it end.
+  # for each path it is reached by and each part it is reached as, a
+  # .claude directory or a rules one, as an import in it resolves from the
+  # path it is reached by; links that lead back into it end at the
+  # 40-link limit or ImportTree's visit cap.
   class ImportSources
     SEPARATOR = '/'
     CLAUDE_DIRECTORY = ProtectedPaths.key(ProtectedPaths::CLAUDE_DIRECTORY).freeze
@@ -53,7 +55,8 @@ module CopilotCheck
       return @tree.gap(ImportTree::SUBMODULE, path) if SkillSupport::TreeEntry.submodule?(entry)
       return [] unless SkillSupport::TreeEntry.link?(entry) && links < ImportTree::MAX_LINKS
 
-      @tree.directories(path).select { |directory| @visited.add?([directory['path'], part]) }.flat_map do |directory|
+      directories = @tree.directories(path).select { |directory| @visited.add?([path, directory['path'], part]) }
+      directories.flat_map do |directory|
         @tree.visit!
         inside(directory, path, links + 1)
       end

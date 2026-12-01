@@ -2,7 +2,9 @@
 
 require_relative 'blob_texts'
 require_relative 'import_targets'
+require_relative 'physical_targets'
 require_relative 'protected_paths'
+require_relative 'tree_index'
 
 module CopilotCheck
   # A base commit's tree as ImportWalk goes through it: the entries a path
@@ -30,8 +32,8 @@ module CopilotCheck
     def initialize(github, repository, entries, targets:)
       @budget = WalkBudget.new
       @blobs = BlobTexts.new(github, repository, @budget)
-      @keyed = entries.map { |entry| [ProtectedPaths.key(entry['path']), entry] }
-      @entries = @keyed.group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+      @index = TreeIndex.new(entries)
+      @physical = PhysicalTargets.new(self, @index)
       @targets = targets
       @protected = {}
       @gaps = []
@@ -95,22 +97,12 @@ module CopilotCheck
 
     # The entries below the directory at +path+, a path the tree lists.
     def below(path)
-      prefix = ProtectedPaths.key(path)
-      @keyed.filter_map do |key, entry|
-        entry if key.length > prefix.length && key.first(prefix.length) == prefix
-      end
+      @index.below(path)
     end
 
-    # Whether +path+ may name something in the tree: it does, or a link or
-    # submodule on its way may lead anywhere.
+    # Whether +path+ may name something in the tree.
     def present?(path)
-      segments = path.split(SEPARATOR)
-      segments.each_index.any? do |index|
-        @entries.fetch(ProtectedPaths.key(segments.first(index + 1).join(SEPARATOR)), []).any? do |entry|
-          index == segments.length - 1 || SkillSupport::TreeEntry.link?(entry) ||
-            SkillSupport::TreeEntry.submodule?(entry)
-        end
-      end
+      @index.present?(path)
     end
 
     # +entry+'s text, or nil when it isn't UTF-8; read on +budget+
@@ -123,7 +115,7 @@ module CopilotCheck
 
     # The entries reached from those at the first +index+ + 1 of +segments+.
     def reach(segments, index, links)
-      @entries.fetch(ProtectedPaths.key(segments.first(index + 1).join(SEPARATOR)), []).flat_map do |entry|
+      @index.at(segments.first(index + 1)).flat_map do |entry|
         reached(entry, segments, index, links)
       end
     end
@@ -149,11 +141,18 @@ module CopilotCheck
       target = text(link, budget: WalkBudget::LINK_READS)
       return [] unless target
 
-      @targets.link(link['path'], target).flat_map do |resolved|
+      resolutions(link, target, links).flat_map do |resolved|
         reached = [*resolved.split(SEPARATOR), *rest].join(SEPARATOR)
         protect_whole(reached) unless reached.empty?
         reachable(reached, links + 1)
       end
+    end
+
+    # +target+, +link+'s target, read as written (ImportTargets) and as a
+    # file system resolves it (PhysicalTargets): both are followed, as
+    # either may be what loads.
+    def resolutions(link, target, links)
+      @targets.link(link['path'], target) | @physical.resolve(link, target, links)
     end
   end
 end

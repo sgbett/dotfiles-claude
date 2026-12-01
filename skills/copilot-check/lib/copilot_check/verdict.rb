@@ -22,11 +22,12 @@ module CopilotCheck
     # found no finding in, and those in +reviews_read+ (ids) have a body
     # file the run read that is still their body; +files+ a
     # ChangedFiles::Result, whose paths +protection+, a ProtectedPaths,
-    # judges; +unfollowed_imports+ ImportWalk::Result#gaps; +checks+ the
-    # Checks::Checks on the head.
+    # judges; +unfollowed_imports+ ImportWalk::Result#gaps;
+    # +rules_sources_changed+ whether the base's rules sources aren't those
+    # the start file records; +checks+ the Checks::Checks on the head.
     Facts = Struct.new(:rules, :started_as_draft, :chained, :outcome, :pull_request, :mergeable, :local_head,
                        :threads, :reviews_without_findings, :reviews_read, :files, :protection, :unfollowed_imports,
-                       :checks, keyword_init: true)
+                       :rules_sources_changed, :checks, keyword_init: true)
 
     attr_reader :facts
 
@@ -69,7 +70,8 @@ module CopilotCheck
     def rules_reasons
       [(:no_draft_flow unless @facts.rules.draft_flow? || @facts.chained),
        (:merge_not_owners_step unless @facts.rules.merge_is_owners_step? || @facts.chained),
-       (:not_draft_at_start unless @facts.started_as_draft)].compact
+       (:not_draft_at_start unless @facts.started_as_draft),
+       (:rules_sources_changed if @facts.rules_sources_changed)].compact
     end
 
     def run_reasons

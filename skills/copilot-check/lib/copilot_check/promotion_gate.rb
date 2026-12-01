@@ -57,7 +57,14 @@ module CopilotCheck
       result = walk(facts, start.checkout)
       facts.protection = facts.protection.with_imports(result.imported, result.linked)
       facts.unfollowed_imports = result.gaps
+      facts.rules_sources_changed = rules_sources(facts.pull_request.base) != start.rules_sources
       Verdict.new(facts)
+    end
+
+    # The base may gain or lose a rules source while the loop runs, after
+    # setup recorded the ones Phase 6 reads the rules from.
+    def rules_sources(base)
+      SkillSupport::RulesSources.new(SkillSupport::RepositoryFiles.new(@github)).read(name, base).map(&:path)
     end
 
     def walk(facts, checkout)

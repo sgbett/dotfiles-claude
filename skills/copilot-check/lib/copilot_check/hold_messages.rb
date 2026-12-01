@@ -13,6 +13,9 @@ module CopilotCheck
                              "chained from /do, which counts it as one, as the owner's own rules make merging " \
                              'their call in every repository.',
       not_draft_at_start: "The pull request wasn't a draft when the run began, as Phase 0 recorded it.",
+      rules_sources_changed: "The base's rules sources changed since setup recorded them, so the rules Phase 6 " \
+                             'read may not be the ones that apply. Run /copilot-check again, so that Phase 6 reads ' \
+                             'the current set.',
       not_converged: "The run didn't converge: it halted, timed out, stopped or failed to push.",
       local_head_differs: "The checkout's HEAD (local_head) isn't the pull request's head commit.",
       copilot_not_on_head: "Copilot's latest review isn't of the pull request's head commit, or there is none.",

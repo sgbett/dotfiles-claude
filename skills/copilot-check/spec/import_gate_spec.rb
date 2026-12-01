@@ -67,13 +67,32 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     reads = [recorded_blob_read('blob-42-base-claude-md'), worktree_listing(sandbox.work_directory, claude),
              recorded_blob_read('blob-42-base-git-workflow'), recorded_blob_read('blob-42-base-work-organisation')]
     imports = { base: base, tree: base_tree(*CopilotCheck::Testing::BaseTree::TREE_42), reads: reads }
-    expect_gate(**changing(*paths, base: base), imports: imports)
+    claude_md = JSON.parse(fixture('rest/blob-42-base-claude-md.json'))['content'].unpack1('m')
+    rules = { calls: memory_reads({ 'CLAUDE.md' => claude_md }, base: base) }
+    expect_gate(**changing(*paths, base: base), imports: imports, rules_sources: rules)
 
-    output = run_promote_check(gate_arguments,
+    output = run_promote_check(gate_arguments(start: start_file(rules_sources: %w[CLAUDE.md])),
                                environment: gate_environment(CLAUDE_CONFIG_DIR: sandbox.path('config'))).last
 
     expect(held(output)).to eq([%w[protected_paths_changed], %w[profiles/git-workflow.md]])
     expect(output.to_json).not_to include(sandbox.root)
+  end
+
+  it 'holds when the base has gained or lost a rules source since setup, and not while it has the same ones' do
+    expect_gate(rules_sources: { calls: memory_reads({ '.claude/CLAUDE.md' => "# Rules\n" }) })
+    expect(reasons(run_promote_check(gate_arguments).last)).to eq(%w[rules_sources_changed])
+
+    expect_gate(rules_sources: { calls: memory_reads({ '.claude/CLAUDE.md' => "# Rules\n" }) })
+    output = run_promote_check(gate_arguments(start: start_file(rules_sources: %w[.claude/CLAUDE.md]))).last
+    expect(output.values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
+
+    expect_gate(rules_sources: { calls: memory_reads({}).first(2) + [absent_read('CLAUDE.local.md'),
+                                                                     absent_read('AGENTS.md'),
+                                                                     absent_read('.claude/AGENTS.md'),
+                                                                     memory_reads({}).last] })
+    output = run_promote_check(gate_arguments(start: start_file(rules_sources: %w[CLAUDE.md]))).last
+    expect([output['reasons'].first['reason'], output['reasons'].first['message']])
+      .to eq(['rules_sources_changed', CopilotCheck::Reasons::HOLD_MESSAGES[:rules_sources_changed]])
   end
 
   it 'holds a plan the base imports from ~/.claude where the user directory is a worktree of the repository, ' \
@@ -235,14 +254,35 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
       .to eq([{ 'case' => 'too_many_candidates', 'path' => 'CLAUDE.md' }])
   end
 
-  it 'goes through each directory once where links lead back into it, reading each file once' do
+  it "follows a link before a .. after it in a link's target, as a file system does, and protects both readings" do
+    files = { 'dir/hidden.md' => "H\n", 'dir/sub/keep.md' => "K\n" }
+    links = [link('alias', 'dir/sub'), link('.claude/rules/r.md', '../../alias/../hidden.md')]
+    reads = [blob_read('../../alias/../hidden.md'), blob_read('dir/sub'), blob_read(files['dir/hidden.md'])]
+
+    output = gate(%w[dir/hidden.md hidden.md README.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md hidden.md]])
+  end
+
+  it 'ends links that lead back into their own directory at the visit cap, holding, reading each link once' do
     files = { '.claude/rules/x.md' => "X\n" }
     links = [link('.claude/rules/a', '.'), link('.claude/rules/b', '.')]
 
-    output = gate(%w[docs/x.md README.md], files, reads: [blob_read('.'), blob_read(files['.claude/rules/x.md'])],
-                                                  extra: links)
+    output = gate(%w[docs/x.md README.md], files, reads: [blob_read('.')], extra: links)
 
-    expect(output.values_at('verdict', 'reasons')).to eq(['PROMOTE', []])
+    expect([reasons(output), output['files']['github_text']['unfollowed_imports']])
+      .to eq([%w[import_graph_incomplete], [{ 'case' => 'too_many_visits' }]])
+  end
+
+  it 'takes the rules a directory holds from each link that leads to it, resolving their imports from each' do
+    files = { 'shared/rule.md' => "@../../../target.md\n" }
+    links = [link('.claude/rules/a', '../../shared'), link('app/.claude/rules/b', '../../../shared')]
+    reads = [blob_read('../../shared'), blob_read('../../../shared'), blob_read(files['shared/rule.md']),
+             worktree_listing(sandbox.work_directory)]
+
+    output = gate(%w[target.md app/target.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[target.md app/target.md]])
   end
 
   it 'protects a rules link out of the repository, and the missing target of another, without holding for ' \

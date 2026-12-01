@@ -31,8 +31,8 @@ module CopilotCheck
       # the pull request of +repository+, the CheckoutRepository::Repository,
       # as it was when the run began, the top level of the +checkout+ the run
       # works in, whether /do +chained+ the run, and the paths of the
-      # +rules_sources+ on the base, which Phase 6 reads and promote-check
-      # doesn't.
+      # +rules_sources+ on the base, which Phase 6 reads, and promote-check
+      # compares with the base's now.
       def start_state(repository, checkout:, chained:, rules_sources:)
         { 'number' => number, 'repository' => repository.argument, 'baseRefName' => base,
           'isCrossRepository' => cross_repository, 'isDraft' => draft, 'checkout' => checkout, 'chained' => chained,

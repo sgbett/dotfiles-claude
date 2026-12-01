@@ -60,7 +60,8 @@ module CopilotCheck
 
     # Why promote-check's verdict holds a draft: Phase 6's conditions, in its
     # order, each named for how it fails.
-    HOLD = %i[not_open not_a_draft no_draft_flow merge_not_owners_step not_draft_at_start not_converged
+    HOLD = %i[not_open not_a_draft no_draft_flow merge_not_owners_step not_draft_at_start rules_sources_changed
+              not_converged
               local_head_differs copilot_not_on_head todo_threads unanswered_reviews review_bodies_unread
               not_viewers_own from_fork files_unlisted protected_paths_changed import_graph_incomplete no_checks
               checks_pending

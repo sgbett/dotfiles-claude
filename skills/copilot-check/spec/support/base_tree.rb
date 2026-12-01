@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
+require_relative 'rules_source_reads'
 
 module CopilotCheck
   module Testing
@@ -56,32 +57,39 @@ module CopilotCheck
         skills/repo-security-purge/SKILL.md
       ].freeze
 
-      # The runner a gate run is given: the fake runner, but for the read of
-      # the default base's tree, which every run that reaches a verdict
-      # makes, so that no example that doesn't follow the imports need
-      # expect it. While +default_base+, that read gets a tree without an
-      # instruction file; once an example expects its own reads, it goes to
-      # the fake runner like any other.
+      # The runner a gate run is given: the fake runner, but for the reads
+      # of the default base that every run reaching a verdict makes, so that
+      # no example about something else need expect them. While
+      # +default_base+, the read of its tree gets one without an
+      # instruction file; while +default_rules+, each read of a rules
+      # source gets GitHub's 404. Once an example expects its own reads,
+      # they go to the fake runner like any other.
       class Default
-        attr_writer :default_base
+        attr_writer :default_base, :default_rules
 
-        def initialize(runner, tree_call, tree)
+        # +answers+ are the default reads' results by their arguments.
+        def initialize(runner, tree_call, answers)
           @runner = runner
           @tree_call = tree_call
-          @tree = tree
+          @answers = answers
           @default_base = true
+          @default_rules = true
         end
 
         def run(argv, stdin: nil)
-          return SkillSupport::CommandRunner::Result.new(stdout: @tree, stderr: '', exit_status: 0) if
-            @default_base && argv == @tree_call && stdin.nil?
-
-          @runner.run(argv, stdin: stdin)
+          answer = @answers[argv] if stdin.nil? && (argv == @tree_call ? @default_base : @default_rules)
+          answer || @runner.run(argv, stdin: stdin)
         end
       end
 
       def gate_runner
-        @gate_runner ||= Default.new(fake_runner, tree_call, JSON.generate(base_tree(blob('README.md', "# x\n"))))
+        @gate_runner ||= Default.new(fake_runner, tree_call, default_answers)
+      end
+
+      def default_answers
+        tree = JSON.generate(base_tree(blob('README.md', "# x\n")))
+        { tree_call => SkillSupport::CommandRunner::Result.new(stdout: tree, stderr: '', exit_status: 0),
+          **no_rules_sources_answers }
       end
 
       # GateCalls' last step: the tree of the +base+ commit, +tree+, and the

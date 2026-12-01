@@ -62,6 +62,7 @@ RSpec.describe CopilotCheck::Verdict do
     no_draft_flow: -> { { rules: rules(draft_flow: false) } },
     merge_not_owners_step: -> { { rules: rules(merge_is_owners_step: false) } },
     not_draft_at_start: -> { { started_as_draft: false } },
+    rules_sources_changed: -> { { rules_sources_changed: true } },
     not_converged: -> { { outcome: 'halted' } },
     local_head_differs: -> { { local_head: other } },
     copilot_not_on_head: -> { { threads: threads(commit: other) } },
@@ -104,7 +105,7 @@ RSpec.describe CopilotCheck::Verdict do
       local_head: other, threads: threads(commit: other, todo_threads: [todo_thread], todo_reviews: [7, 8]),
       reviews_without_findings: [8],
       files: files(paths: %w[.github/workflows/ci.yml], complete: false), mergeable: 'CONFLICTING',
-      unfollowed_imports: [{ case: 'tree_truncated' }],
+      unfollowed_imports: [{ case: 'tree_truncated' }], rules_sources_changed: true,
       checks: [check('pending'), check('cancel'), check('fail', documented: false)]
     }
 

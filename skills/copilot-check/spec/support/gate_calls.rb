@@ -16,6 +16,7 @@ module CopilotCheck
     #   expect_gate(checks: { entries: [check_entry('lint', 'pending')] })
     module GateCalls
       include BaseTree
+      include RulesSourceReads
       include JobAnswers
       include LeadFiles
 
@@ -35,7 +36,7 @@ module CopilotCheck
       CHECKS = ['gh', 'pr', 'checks', NUMBER.to_s, '-R', "github.com/#{HERE}", '--json', 'name,bucket,link'].freeze
       JOB_LINK = "https://github.com/#{HERE}/actions/runs/7/job/%<job>d".freeze
       STEPS = %i[repository pull_request threads local_head files checks mergeable user_directory
-                 imports].freeze
+                 imports rules_sources].freeze
 
       def graphql_request(query, variables)
         JSON.generate('query' => query, 'variables' => variables)
@@ -80,7 +81,7 @@ module CopilotCheck
 
       # Expects every step's calls up to and including +through+; +steps+
       # holds each step's overrides by name.
-      def expect_gate(through: :imports, **steps)
+      def expect_gate(through: :rules_sources, **steps)
         STEPS.take(STEPS.index(through) + 1).each { |step| send(:"expect_#{step}_step", **steps.fetch(step, {})) }
       end
 

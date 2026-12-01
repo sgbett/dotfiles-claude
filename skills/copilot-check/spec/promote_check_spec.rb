@@ -53,7 +53,16 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
      { args: graphql, stdin: recorded_request('pull-request-18'),
        stdout: JSON.generate(pull_request_response('headRefOid' => head, **fields)) },
      { args: graphql, stdin: recorded_request('threads-18'), stdout: JSON.generate(threads_reviewing(head)) },
-     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }, plain_base]
+     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }, plain_base,
+     *no_rules_sources]
+  end
+
+  # The rules sources' reads on a base that has none.
+  def no_rules_sources
+    CopilotCheck::Testing::RulesSourceReads::NONE.map do |path|
+      { args: base_contents_call(path).drop(1), exit: 1, stdout_file: fixture_path('contents/rubric-not-found.json'),
+        stderr: fixture('contents/rubric-not-found.stderr') }
+    end
   end
 
   def plain_base
@@ -95,7 +104,7 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
     local_commit
     shim = install_gh_shim([repo_view, recorded('pull-request-18', repeat: true), recorded('threads-18'), files,
                             { args: checks_args, exit: 1, stderr: fixture('pr-checks/no-checks-18.stderr') },
-                            plain_base])
+                            plain_base, *no_rules_sources])
     arguments = gate_arguments(reviews: [], rules: rules_file(draft_flow: false, merge_is_owners_step: false),
                                start: start_file(draft: false))
 
