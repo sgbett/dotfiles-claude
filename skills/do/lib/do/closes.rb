@@ -4,12 +4,14 @@ require_relative 'checklist'
 require_relative 'ci_signal'
 require_relative 'closing'
 require_relative 'copilot_signal'
+require_relative 'open_pull_requests'
+require_relative 'pull_request_sync'
 require_relative 'reasons'
 require_relative 'record_issue'
 
 module Do
-  # `record closes <issue> --base B [--verified-items IDS] [--verified-boxes
-  # POSITIONS --boxes-digest D]`, which writes nothing, so takes no lock:
+  # `record closes <issue> --base B [--branch NAME [--dry-run]]
+  # [--verified-items IDS] [--verified-boxes POSITIONS --boxes-digest D]`:
   # the issues /do's PR closes under the Closing rule, as `Closes #N` lines
   # when B is this repository's default branch, where GitHub acts on them,
   # or else as the numbers the lead closes by hand; and every issue left
@@ -24,6 +26,13 @@ module Do
   # GitHub tells them now rather than as facts did.
   # Beside them it gives the Copilot signal for B (CopilotSignal), whether
   # B has CI (CiSignal), and whether /do opens its PR as a draft by default.
+  # Without --branch it writes nothing, so takes no lock. With it, the PR
+  # already open on NAME, if one is (OpenPullRequests), has its closing
+  # lines brought into line (PullRequestSync), under the issue's lock unless
+  # it is a dry run; an untrusted author's PR, more than one, or one into
+  # another base stops it, writing nothing. Each held issue that PR still
+  # closes through something record doesn't write is named under
+  # "still_closing", or "session_only" where it may not be named.
   class Closes
     # +options+ are RecordArguments' Options.
     def initialize(options, runner:)
@@ -32,7 +41,7 @@ module Do
     end
 
     def call
-      RecordIssue.locate(@options.reference, runner: @runner, writes: false) { |issue| decide(issue) }
+      RecordIssue.locate(@options.reference, runner: @runner, writes: writes?) { |issue| decide(issue) }
     end
 
     private
@@ -75,12 +84,59 @@ module Do
       [items, found, missing_items + missing_boxes]
     end
 
+    def writes?
+      !@options.branch.nil? && !@options.dry_run
+    end
+
     def report(issue, closing)
+      fields = closing_fields(issue.view.query.default_branch_ref, closing)
+      return proceed(issue, closing, fields) unless @options.branch
+
+      pull_requests = open_pull_requests(issue)
+      refusal = pull_requests.refusal(@options.base)
+      return Reasons.stop(refusal, pull_requests: pull_requests.to_a) if refusal
+
+      proceed(issue, closing, fields, sync(issue, closing, pull_requests.only, fields))
+    end
+
+    def open_pull_requests(issue)
+      OpenPullRequests.read(issue.github, issue.view, @options.branch)
+    end
+
+    # PullRequestSync's Result for +pull_request+, or nil for none open.
+    def sync(issue, closing, pull_request, fields)
+      return unless pull_request
+
+      PullRequestSync.new(issue, closing, dry_run: @options.dry_run)
+                     .call(pull_request, into_default: fields[:base_is_default])
+    end
+
+    def proceed(issue, closing, fields, sync = nil)
       view = issue.view
-      nameable, hidden = closing.held.partition { |held| view.nameable?(held.record) }
-      SkillSupport::Outcome.proceed(**closing_fields(view.query.default_branch_ref, closing),
-                                    criteria: closing.criteria, held: listed(view, nameable),
-                                    **review_fields(issue), session_only: { held: listed(view, hidden) })
+      held, hidden = nameable(view, closing.held)
+      synced, hidden_synced = sync_fields(view, sync)
+      SkillSupport::Outcome.proceed(**fields,
+                                    criteria: closing.criteria, held: held, **synced,
+                                    **review_fields(issue), session_only: { held: hidden, **hidden_synced })
+    end
+
+    # The fields --branch adds, and those it adds to session_only.
+    def sync_fields(view, sync)
+      return [{}, {}] unless @options.branch
+
+      still_closing, hidden = nameable(view, sync&.still_closing || [])
+      [{ pull_request: sync && pull_request(view, sync), still_closing: still_closing }, { still_closing: hidden }]
+    end
+
+    def pull_request(view, sync)
+      { number: sync.number, removed: listed(view, sync.removed), added: sync.added.map { |number| "##{number}" },
+        kept: listed(view, sync.kept), written: sync.written, dry_run: @options.dry_run }
+    end
+
+    # +held+ listed where GitHub text may name them, and apart where it may
+    # not.
+    def nameable(view, held)
+      held.partition { |entry| view.nameable?(entry.record) }.map { |entries| listed(view, entries) }
     end
 
     # Read again, not taken from pre-flight, whose output compaction may

@@ -86,6 +86,36 @@ RSpec.describe 'skills/do/bin/record' do
     expect(output.values_at('ci', 'draft_default')).to eq([{ 'present' => false, 'pull_request' => 47 }, false])
   end
 
+  it "brings the open pull request's closing lines into line under the issue's lock, leaving #50's own alone" do
+    pull_request_query = JSON.generate(JSON.parse(fixture('graphql/open-pull-requests-none.request.json')))
+    shim = install_gh_shim(
+      [login, issue_query,
+       { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/issues/24],
+         stdout_file: fixture_path('rest/issue-24.json') },
+       { args: graphql, stdin: pull_request_query, stdout_file: fixture_path('graphql/open-pull-requests-50.json') },
+       { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/pulls/50],
+         stdout_file: fixture_path('rest/pull-50.json') },
+       { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/rules/branches/master -f per_page=100],
+         stdout_file: fixture_path('rest/branch-rules-none.json') },
+       { args: %w[api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/.github/copilot-instructions.md
+                  -f ref=master],
+         exit: 1, stdout_file: fixture_path('contents/rules-not-found.json'),
+         stderr: fixture('contents/rules-not-found.stderr') },
+       { args: graphql, stdin: JSON.generate(JSON.parse(fixture('graphql/ci-signal-none.request.json'))),
+         stdout_file: fixture_path('graphql/ci-signal-none.json') }]
+    )
+
+    exit_code, stdout, stderr = run_record('closes', issue, '--base', 'master', '--branch',
+                                           'feat/49-hlr-do-opens-a-pr-ready')
+    output = JSON.parse(stdout)
+
+    expect([exit_code, stderr, shim.unmatched_calls]).to eq([0, '', []])
+    expect(output.values_at('closes_lines', 'pull_request', 'still_closing'))
+      .to eq([[], { 'number' => 50, 'removed' => [], 'added' => [], 'kept' => [], 'written' => false,
+                    'dry_run' => false }, []])
+    expect(File).to exist(File.join(sandbox.work_directory, '.git', 'do', 'I_kwDOQzoXSs8AAAABfBUanQ.lock'))
+  end
+
   it 'reports the box a dry run would tick, asking gh nothing but its login and the issue query' do
     shim = install_gh_shim([login, issue_query(ledger: ledger)])
 

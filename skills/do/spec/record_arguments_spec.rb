@@ -18,6 +18,8 @@ RSpec.describe Do::RecordArguments do
                    '--verified-items', 'L1,#31,example-owner/upstream#5,P4'))
       .to eq(command: 'closes', reference: '24', base: 'feat/24+x', verified_boxes: [2, 1], boxes_digest: digest,
              verified_items: %w[L1 #31 example-owner/upstream#5 P4], dry_run: false)
+    expect(options('closes', '24', '--dry-run', '--branch', 'feat/#48+x', '--base', 'master'))
+      .to eq(command: 'closes', reference: '24', base: 'master', branch: 'feat/#48+x', dry_run: true)
     expect([options('tick', '24', '--dry-run', '--ledger', 'L2'),
             options('tick', '24', '--boxes-digest', digest, '--issue-boxes', '3')])
       .to eq([{ command: 'tick', reference: '24', ledger: ['L2'], dry_run: true },
@@ -50,8 +52,9 @@ RSpec.describe Do::RecordArguments do
       .to eq([digest, digest])
   end
 
-  it 'refuses an unknown subcommand, a missing issue, a flag missing, unknown, repeated or unpaired, and box ' \
-     'positions without the digest of the body they were counted in, or a digest without them' do
+  it 'refuses an unknown subcommand, a missing issue, a flag missing, unknown, repeated or unpaired, box ' \
+     'positions without the digest of the body they were counted in, or a digest without them, and a dry run of ' \
+     'closes without the branch it would write to' do
     twice = %W[--accept-scripts #{'c' * 64} --accept-scripts #{'d' * 64}]
     [[], %w[close 24 --base master], %w[gate 24], %w[gate open 24 --k G1], %w[closes --base master],
      %w[closes 24], %w[closes 24 --base master --base main], %w[closes 24 --base master --dry-run],
@@ -59,7 +62,8 @@ RSpec.describe Do::RecordArguments do
      %w[tick 24 --ledger L1 --dry-run --dry-run], %w[gate add 24 --k G1],
      %w[gate answer 24 --k G1 --dry-run --answer advisory], %w[sub-issue 24 --item L1],
      %w[closes 24 --base=master], %w[tick 24 --ledger L1] + twice, %w[closes 24 --base master --verified-boxes 1],
-     %w[tick 24 --issue-boxes 1], %W[tick 24 --ledger L1 --boxes-digest #{'e' * 64}]].each do |arguments|
+     %w[tick 24 --issue-boxes 1], %W[tick 24 --ledger L1 --boxes-digest #{'e' * 64}], %w[closes 24 --branch x],
+     %w[closes 24 --base master --branch x --dry-run --dry-run]].each do |arguments|
       expect { parse(*arguments) }.to raise_error(Do::RecordUsageError, /usage: record closes/), arguments.inspect
     end
   end
@@ -73,6 +77,7 @@ RSpec.describe Do::RecordArguments do
       %w[gate-mark --k G1 --state] => ['user decided', 'open'],
       %w[gate-publish --k] => %w[1 G0 g1 G1x],
       %w[gate-add --finding-file] => ['-f', "a\nb"],
+      %w[closes --base master --branch] => ['-x', 'a..b', 'x y'],
       %w[closes --base master --accept-scripts] => ['C' * 64, 'c' * 63, 'yes'],
       %w[sub-issue --number 31 --item] => %w[#31 L1a G1], %w[sub-issue --item L1 --number] => %w[0 -3 x] }
       .each do |(command, *flags), values|

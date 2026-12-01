@@ -9,10 +9,11 @@ require_relative 'tick'
 
 module Do
   # skills/do/bin/record: /do's closing and recording. `closes` works out
-  # what /do's PR closes and writes nothing; `tick`, `gate` and
-  # `sub-issue` each edit one record in place: the ledger comment, the issue
-  # body or the local gate file. Like `preflight check`, each first asks
-  # about scripts that may not be the reviewed ones.
+  # what /do's PR closes and, given the branch, brings the closing lines of
+  # the PR already open on it into line, the only body it writes; `tick`,
+  # `gate` and `sub-issue` each edit one record in place: the ledger
+  # comment, the issue body or the local gate file. Like `preflight check`,
+  # each first asks about scripts that may not be the reviewed ones.
   module Record
     COMMANDS = { 'closes' => Closes, 'tick' => Tick, 'gate add' => GateRecord::Add, 'gate answer' => GateRecord::Answer,
                  'gate publish' => GateRecord::Publish, 'gate mark' => GateRecord::Mark,

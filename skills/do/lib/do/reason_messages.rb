@@ -70,8 +70,8 @@ module Do
                           "session_only.push_urls), so /do can't tell which copy to resume from. Tell the " \
                           'user, who can bring them into line and run /do again.',
       untrusted_pull_request: "A pull request by an author the Trust rule doesn't trust is open on the branch " \
-                              '(branch.pull_requests). /do never adopts it: tell the user, who can choose ' \
-                              'another branch or deal with that pull request first.',
+                              "(pull_requests, under branch in check's output). /do never adopts it: tell the " \
+                              'user, who can choose another branch or deal with that pull request first.',
       local_branch_unpushed: 'The local branch was never pushed, or has commits the push remote lacks ' \
                              '(session_only.local_branch_commits: those its copy there lacks or, for a branch ' \
                              'never pushed, those neither the base nor its branches hold). Show them to the ' \
@@ -114,7 +114,14 @@ module Do
                           'reference or a non-ASCII space, inside HTML or a footnote, where GitHub may not start ' \
                           'a list or may make a heading or a table, a carriage return GitHub reads as a line ' \
                           'break, or a form feed or vertical tab. Nothing was written. Tell the user, who can fix ' \
-                          'those lines and run /do again.'
+                          'those lines and run /do again.',
+      several_pull_requests: 'More than one pull request by a trusted author is open on the branch ' \
+                             "(pull_requests), so record can't tell which one's closing lines to bring into " \
+                             'line. Nothing was written. Tell the user, who can choose which stays open.',
+      pull_request_base_differs: 'The pull request open on the branch (pull_requests) is into a base other than ' \
+                                 'the one this call was given, so its closing lines would not act as closes ' \
+                                 'worked them out. Nothing was written. Tell the user, who can retarget it or ' \
+                                 'resolve the base again.'
     }.transform_values(&:freeze).freeze
   end
 end

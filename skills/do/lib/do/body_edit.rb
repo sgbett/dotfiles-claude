@@ -6,11 +6,11 @@ module Do
   # Reasons::BODY_CHANGED.
   class BodyChanged < StandardError; end
 
-  # A body on GitHub that record edits in place, the issue's or the ledger
-  # comment's, through REST. One writer per body: a change is made from the
-  # body as it was read, so the body is read again just before the write,
-  # which goes ahead only if nothing changed in between, and read back after
-  # it.
+  # A body on GitHub that record edits in place, the issue's, the ledger
+  # comment's or the branch's pull request's, through REST. One writer per
+  # body: a change is made from the body as it was read, so the body is read
+  # again just before the write, which goes ahead only if nothing changed in
+  # between, and read back after it.
   class BodyEdit
     # +github+ is the SkillSupport::Gh for the issue's host and +repository+
     # its "owner/repo".
@@ -22,6 +22,14 @@ module Do
     def self.comment(github, repository, comment_id)
       new(github, "repos/#{SkillSupport::Identifiers.repository!(repository)}/issues/comments/" \
                   "#{SkillSupport::Identifiers.comment_id!(comment_id)}")
+    end
+
+    # Through the pulls endpoint rather than the issues one, which takes a
+    # pull request's number too, so an issue's number can never reach an
+    # issue's body.
+    def self.pull_request(github, repository, number)
+      new(github, "repos/#{SkillSupport::Identifiers.repository!(repository)}/pulls/" \
+                  "#{SkillSupport::Identifiers.issue_number!(number)}")
     end
 
     def initialize(github, path)

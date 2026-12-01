@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require_relative 'record_calls'
+
+module Do
+  module Testing
+    # The calls `record closes` makes beyond RecordCalls', expected on the
+    # fake runner: the Copilot signal and CI it reads again, and, with
+    # --branch, the pull requests open on the branch and the body of the one
+    # it brings into line. Their nodes are built from the one recorded for
+    # #50, through its branch, as no pull request on this repository is open
+    # to record; every write is synthesised.
+    module ClosesCalls
+      include RecordCalls
+
+      BRANCH = 'feat/49-hlr-do-opens-a-pr-ready'
+
+      def expect_review_signals(base, copilot = {}, ci_signal = {})
+        expect_copilot_signal(branch: base, ref: base, **copilot)
+        expect_ci_signal(base: base, **ci_signal)
+      end
+
+      def with_sub_issues(*nodes, ledger: "- [ ] **L1 One.**\n")
+        record_response(ledger: ledger) { |issue| issue['subIssues'] = connection(nodes) }
+      end
+
+      # The open pull requests query for +branch+, answered with +nodes+,
+      # which open_pull_request_node builds, or +response+ a whole answer.
+      def expect_open_pull_requests(nodes = [], response: nil, branch: BRANCH)
+        response ||= { 'data' => { 'repository' => { 'pullRequests' => connection(nodes) } } }
+        request = JSON.generate('query' => Do::OpenPullRequests::QUERY,
+                                'variables' => Do::OpenPullRequests.variables(recorded_repository, branch))
+        fake_runner.expect_call(graphql_command, stdin: request, stdout: JSON.generate(response))
+      end
+
+      # The recorded node of #50 as an open pull request, its number and
+      # base, author, head repository (+head+ nil for one GitHub no longer
+      # names) and closing list (+closes+, [nameWithOwner, number] pairs)
+      # changed where given.
+      def open_pull_request_node(number = 50, base: 'master', by: nil, head: :recorded, closes: nil)
+        node = recorded_pull_request_node.merge('number' => number, 'baseRefName' => base, **by.to_h)
+        node['headRepository'] = head && head_node(head) unless head == :recorded
+        node['closingIssuesReferences'] = closing_list(closes) if closes
+        node
+      end
+
+      def pull_request_path(number = 50)
+        "repos/#{recorded_repository}/pulls/#{number}"
+      end
+
+      private
+
+      def recorded_pull_request_node
+        JSON.parse(fixture('graphql/open-pull-requests-50.json')).dig('data', 'repository', 'pullRequests', 'nodes', 0)
+      end
+
+      def head_node(name_with_owner)
+        { 'nameWithOwner' => name_with_owner, 'owner' => { 'login' => name_with_owner.split('/').first } }
+      end
+
+      def closing_list(pairs)
+        connection(pairs.map do |repository, number|
+          { 'number' => number, 'repository' => { 'nameWithOwner' => repository } }
+        end)
+      end
+    end
+  end
+end

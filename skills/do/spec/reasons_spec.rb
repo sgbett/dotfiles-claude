@@ -14,7 +14,8 @@ RSpec.describe Do::Reasons do
     expect(described_class::RECORD)
       .to eq(%i[not_an_issue host_not_logged_in no_ledger box_missing body_changed untrusted_issue_author
                 not_a_sub_issue untrusted_sub_issue no_such_finding gate_advisory gate_answered gate_line_missing
-                ambiguous_checkbox no_origin gate_unanswered scripts_unreviewed])
+                ambiguous_checkbox untrusted_pull_request several_pull_requests pull_request_base_differs no_origin
+                gate_unanswered scripts_unreviewed])
     expect([described_class::PREFLIGHT_STOPS & described_class::PREFLIGHT_ASKS,
             described_class::RECORD_STOPS & described_class::RECORD_ASKS]).to eq([[], []])
     expect(described_class::ALL).to match_array(described_class::PREFLIGHT | described_class::RECORD)

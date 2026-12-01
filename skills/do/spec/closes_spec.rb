@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative 'support/record_calls'
+require_relative 'support/closes_calls'
 
 RSpec.describe Do::Closes do
-  include Do::Testing::RecordCalls
+  include Do::Testing::ClosesCalls
 
   let(:upstream) { 'example-owner/upstream' }
   let(:body) { "## Acceptance criteria\n\n- [ ] One\n  - [ ] a detail\n- [ ] Two\n```\n- [ ] Quoted\n```\n" }
@@ -35,15 +35,6 @@ RSpec.describe Do::Closes do
     expect_review_signals(base)
     record('closes', 'sgbett/dotfiles-claude#24', '--base', base, '--verified-boxes', '1,2,3',
            '--boxes-digest', boxes_digest(body))
-  end
-
-  def expect_review_signals(base, copilot = {}, ci_signal = {})
-    expect_copilot_signal(branch: base, ref: base, **copilot)
-    expect_ci_signal(base: base, **ci_signal)
-  end
-
-  def with_sub_issues(*nodes, ledger: "- [ ] **L1 One.**\n")
-    record_response(ledger: ledger) { |issue| issue['subIssues'] = connection(nodes) }
   end
 
   # closes with every acceptance box verified, then with the criteria in
