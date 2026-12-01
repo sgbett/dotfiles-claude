@@ -10,6 +10,10 @@ query ClosesPullRequests($owner: String!, $name: String!, $branch: String!) {
           pageInfo { hasNextPage hasPreviousPage }
           nodes { number repository { nameWithOwner } }
         }
+        userLinked: closingIssuesReferences(first: 100, userLinkedOnly: true) {
+          pageInfo { hasNextPage hasPreviousPage }
+          nodes { number repository { nameWithOwner } }
+        }
       }
     }
   }

@@ -20,6 +20,20 @@ RSpec.describe Do::ClosingLines do
       expect(lines(body).numbers).to eq([])
     end
 
+    it 'leaves alone a line an inline code span covers, across the line breaks of its paragraph' do
+      ["Example: `\nCloses #24\n`\n", "``a ` b\nCloses #24\nc``\n", "`one\nCloses #24`\n"].each do |body|
+        expect(lines(body).numbers).to eq([]), body
+      end
+    end
+
+    it 'takes a line that no span covers: spans closed before it, an unmatched run, an escaped backtick, or one ' \
+       'a blank line parts from it' do
+      ["A `x` and ``y``\nCloses #24\n", "a ``` b\nCloses #24\n`\n", "\\`x\nCloses #24\n`\n",
+       "`a\n\nCloses #24\n`\n"].each do |body|
+        expect(lines(body).numbers).to eq([24]), body
+      end
+    end
+
     it 'leaves alone a line GitHub shows inside a code fence or an HTML block, rather than acting on it' do
       body = "```\nCloses #24\n```\n\n<details>\nCloses #31\n</details>\n\n<!--\nCloses #24\n-->\n"
 

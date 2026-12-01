@@ -17,6 +17,7 @@ module Do
       ORIGIN_URL = 'https://github.com/sgbett/dotfiles-claude.git'
       FORK_URL = 'https://github.com/example-fork-owner/dotfiles-claude.git'
       REPO_VIEW = %w[--json nameWithOwner,parent,viewerPermission].freeze
+      CLOSING_LISTS = { closes: 'closingIssuesReferences', linked: 'userLinked' }.freeze
 
       def expect_review_signals(base, copilot = {}, ci_signal = {})
         expect_copilot_signal(branch: base, ref: base, **copilot)
@@ -50,12 +51,13 @@ module Do
 
       # The recorded node of #50 as an open pull request, its number and
       # base, author, head repository (+head+ nil for one GitHub no longer
-      # names) and closing list (+closes+, [nameWithOwner, number] pairs)
+      # names) and +lists+, its closing list (closes:) and the part of it
+      # linked by hand (linked:), each [nameWithOwner, number] pairs,
       # changed where given.
-      def open_pull_request_node(number = 50, base: 'master', by: nil, head: :recorded, closes: nil)
+      def open_pull_request_node(number = 50, base: 'master', by: nil, head: :recorded, **lists)
         node = recorded_pull_request_node.merge('number' => number, 'baseRefName' => base, **by.to_h)
         node['headRepository'] = head && head_node(head) unless head == :recorded
-        node['closingIssuesReferences'] = closing_list(closes) if closes
+        lists.each { |list, pairs| node[CLOSING_LISTS.fetch(list)] = closing_list(pairs) }
         node
       end
 

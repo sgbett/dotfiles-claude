@@ -55,11 +55,18 @@ RSpec.describe Do::Closes, '--branch' do
       expect(written(output)).to eq([[open_held, { 'reference' => '#31', 'reasons' => ['waiting_blocked'] }], [], true])
     end
 
-    it 'leaves alone Closes #99, Fixes #24, a fenced Closes #24 and every other byte' do
+    it 'leaves alone Closes #99, Fixes #24, a fenced Closes #24 and every other byte, naming #24 as still closing' do
       before = "Closes #99\r\nFixes #24\r\n```\r\nCloses #24\r\n```\r\nCloses #24\r\nCloses #31\r\nTrailer"
       after = "Closes #99\r\nFixes #24\r\n```\r\nCloses #24\r\n```\r\nTrailer"
+      output = sync(waiting, before: before, after: after)
 
-      expect(written(sync(waiting, before: before, after: after)).first.length).to eq(2)
+      expect([written(output).first.length, output['still_closing']]).to eq([2, [open_held]])
+    end
+
+    it 'leaves alone a Closes #24 GitHub shows inside a code span across lines, writing nothing' do
+      output = sync(waiting, before: "Example: `\nCloses #24\n`\n")
+
+      expect([written(output), gh_writes]).to eq([[[], [], false], []])
     end
 
     context 'with a box the owner added after the line was written' do
@@ -80,6 +87,13 @@ RSpec.describe Do::Closes, '--branch' do
       output = sync(ready, before: before, after: before.sub('Closes #24', "Closes #31\r\nCloses #24"))
 
       expect([output['closes_lines'], written(output)]).to eq([['Closes #31', 'Closes #24'], [[], ['#31'], true]])
+    end
+
+    it "appends a real line for one whose only line is inside a code span, which GitHub doesn't act on" do
+      before = "Example: `\nCloses #24\n`\n"
+      output = sync(ready, before: before, after: "#{before}\nCloses #31\nCloses #24\n")
+
+      expect(written(output)).to eq([[], ['#31', '#24'], true])
     end
 
     it 'appends them after a blank line to a body that has none' do
@@ -123,12 +137,30 @@ RSpec.describe Do::Closes, '--branch' do
       expect(written(output)).to eq([[], [], false])
     end
 
-    it 'never names one held for a same number in another repository, nor one whose line it takes out' do
+    it "never names one held for a same number in another repository, nor one whose line it takes out that only \
+        GitHub's list, read before the edit, still has" do
       output = sync(response, before: "Closes #24\n", after: '',
                               pull_requests: closing([recorded_repository, 24], [upstream, 31]))
 
       expect(output['still_closing']).to eq([])
       expect(written(output).first.map { |held| held['reference'] }).to eq(['#24'])
+    end
+
+    it 'names one whose line it takes out that a closing keyword in the body as written still references' do
+      held = { 'reference' => '#24', 'reasons' => %w[sub_issue_open open_elsewhere] }
+      ["Fixes #24\nCloses #24\n", "fixed: sgbett/dotfiles-claude#24\nCloses #24\n",
+       "Resolves https://github.com/sgbett/dotfiles-claude/issues/24\nCloses #24\n"].each do |before|
+        output = sync(response, before: before, after: before.sub("Closes #24\n", ''))
+
+        expect(output['still_closing']).to eq([held]), before
+      end
+    end
+
+    it 'names one whose line it takes out that is linked by hand, as from the sidebar' do
+      output = sync(response, before: "Closes #24\n", after: '',
+                              pull_requests: [open_pull_request_node(linked: [[recorded_repository, 24]])])
+
+      expect(output['still_closing']).to eq([{ 'reference' => '#24', 'reasons' => %w[sub_issue_open open_elsewhere] }])
     end
 
     it 'names one that may not be named only under session_only' do

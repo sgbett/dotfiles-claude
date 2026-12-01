@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'block_reader'
+require_relative 'code_spans'
 require_relative 'ledger_edits'
 
 module Do
   # The closing lines record manages in a pull request's body: whole lines
   # reading exactly "Closes #N", their line ending aside, for an N it is
-  # given, outside the code and HTML blocks where GitHub shows a line rather
-  # than acting on it. Any other line, such as "Fixes #N", "closes #N" or
+  # given, outside the code and HTML blocks and inline code spans
+  # (CodeSpans) where GitHub shows a line rather than acting on it. Any other line, such as "Fixes #N", "closes #N" or
   # "Closes #N.", is the author's own and never changes.
   class ClosingLines
     def self.line(number)
@@ -20,9 +21,10 @@ module Do
       @numbers = numbers
       @blocks = BlockReader.read(body)
       wanted = numbers.to_h { |number| [self.class.line(number), number] }
+      shown = shown_as_code
       @managed = body.lines.each_with_index.filter_map do |line, index|
         number = wanted[line.sub(LedgerEdits::LINE_ENDING, '')]
-        [index, number] if number && @blocks[index].hidden.nil?
+        [index, number] if number && !shown.include?(index)
       end
     end
 
@@ -61,6 +63,10 @@ module Do
     end
 
     private
+
+    def shown_as_code
+      @blocks.reject { |line| line.hidden.nil? }.map(&:index) | CodeSpans.covered(@blocks)
+    end
 
     def appended(additions)
       return @body if additions.empty?

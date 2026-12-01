@@ -8,15 +8,17 @@ module Do
   # The pull requests open into this repository from a branch of a given
   # name that `record closes --branch` may bring into line: those
   # BranchPullRequests takes as on the branch, as `preflight check` does,
-  # each with its author's trust. Each also comes with its base and GitHub's
-  # closing list, read before any write, since GitHub updates that list some
-  # time after an edit.
+  # each with its author's trust. Each also comes with its base, GitHub's
+  # closing list and the part of it linked by hand rather than through the
+  # body, read before any write, since GitHub updates them some time after
+  # an edit.
   class OpenPullRequests
     QUERY = File.read(File.join(__dir__, 'open_pull_requests.graphql'))
 
     # +closing_references+ are the issues GitHub closes when it merges,
-    # however they were linked.
-    Entry = Struct.new(:number, :base, :closing_references, keyword_init: true)
+    # however they were linked, and +linked_references+ those linked by
+    # hand, such as from the sidebar, which no edit of the body unlinks.
+    Entry = Struct.new(:number, :base, :closing_references, :linked_references, keyword_init: true)
 
     # An issue on GitHub's closing list, +repository+ its nameWithOwner.
     ClosingReference = Struct.new(:repository, :number, keyword_init: true) do
@@ -34,8 +36,8 @@ module Do
 
     # Those open on +branch+ for the issue +view+ (IssueView) reads, through
     # +github+; +push_repositories+ are those the push remote's URLs
-    # resolved to (PushRemote). Raises IncompleteResults when they, or the
-    # closing list of one on the branch, overflow a page.
+    # resolved to (PushRemote). Raises IncompleteResults when they, or
+    # either closing list of one on the branch, overflow a page.
     def self.read(github, view, branch, push_repositories:)
       data = github.graphql(QUERY, variables(view.query.repository.name_with_owner, branch))
       nodes = SkillSupport::Pagination.ensure_complete!(data, 'repository', 'pullRequests').fetch('nodes')
@@ -79,7 +81,8 @@ module Do
     # call.
     def entry(number)
       node = @nodes.fetch(number)
-      Entry.new(number: number, base: base(node), closing_references: closing_references(node))
+      Entry.new(number: number, base: base(node), closing_references: references(node, 'closingIssuesReferences'),
+                linked_references: references(node, 'userLinked'))
     end
 
     def base(node)
@@ -89,8 +92,8 @@ module Do
       base
     end
 
-    def closing_references(node)
-      SkillSupport::Pagination.ensure_complete!(node, 'closingIssuesReferences').fetch('nodes').map do |issue|
+    def references(node, list)
+      SkillSupport::Pagination.ensure_complete!(node, list).fetch('nodes').map do |issue|
         repository = SkillSupport::Identifiers.repository!(issue.dig('repository', 'nameWithOwner'))
         ClosingReference.new(repository: repository, number: SkillSupport::Identifiers.issue_number!(issue['number']))
       end

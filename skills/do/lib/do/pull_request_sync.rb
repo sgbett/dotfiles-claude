@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'body_edit'
+require_relative 'closing_keywords'
 require_relative 'closing_lines'
 
 module Do
@@ -37,15 +38,16 @@ module Do
   # was written, and a PR that closed the issue on merge would break the
   # closing rule. A run cut short before its ticks loses a line, and says
   # so, for the user to tick what QA verified and run again; an early close
-  # can't be undone. Into a
-  # base other than the default branch, where GitHub ignores closing lines,
-  # it changes nothing.
+  # can't be undone. Into a base other than the default branch, where GitHub
+  # ignores closing lines, it changes nothing.
   class PullRequestSync
     # +removed+ are the Closing::Held whose lines came out, +added+ the
-    # numbers given a line. +still_closing+ are the Closing::Held that
-    # GitHub's closing list, as read before the write, has the pull request
-    # close through something record doesn't write: a sidebar link, "Fixes
-    # #N" and the like.
+    # numbers given a line. +still_closing+ are the Closing::Held the pull
+    # request still closes through something record doesn't write: a
+    # sidebar link, "Fixes #N" and the like. For one whose line comes out,
+    # that is a link by hand, or a closing keyword in the body as written
+    # (ClosingKeywords), since GitHub's full list, read before the write,
+    # still counts the line; for any other, GitHub's full list.
     Result = Struct.new(:number, :removed, :added, :written, :still_closing, keyword_init: true)
 
     # +issue+ is the RecordIssue and +closing+ its Closing.
@@ -64,7 +66,10 @@ module Do
       body = BodyEdit.pull_request(@issue.github, @issue.repository, pull_request.number)
       before = body.read
       lines = readable_lines(pull_request, before)
-      plan(pull_request, lines).tap { |result| write(body, before, lines, result) }
+      result = plan(pull_request, lines)
+      after = edited(lines, result)
+      result.still_closing = still_closing(pull_request, lines.numbers, after)
+      result.tap { write(body, before, after, result) }
     end
 
     private
@@ -76,12 +81,18 @@ module Do
       lines
     end
 
-    # Marks +result+ written once it has written its changes; a dry run
-    # checks them just the same.
-    def write(body, before, lines, result)
+    # The body with +result+'s changes made, checked on a dry run just the
+    # same.
+    def edited(lines, result)
       change = { add: result.added, remove: result.removed.map { |held| held.record.number } }
       after = lines.edit(**change)
       raise ClosingLinesHidden, result.number unless lines.edited?(after, **change)
+
+      after
+    end
+
+    # Marks +result+ written once it has written +after+.
+    def write(body, before, after, result)
       return if @dry_run || after == before
 
       body.write(before, after)
@@ -96,7 +107,7 @@ module Do
     def plan(pull_request, lines)
       numbers = lines.numbers
       Result.new(number: pull_request.number, removed: held_with_lines(numbers), added: @closing.closing - numbers,
-                 written: false, still_closing: still_closing(pull_request, numbers))
+                 written: false)
     end
 
     def managed_numbers
@@ -107,11 +118,22 @@ module Do
       @closing.held.select { |held| line?(held, numbers) }
     end
 
-    # Those with a line are named as removed instead.
-    def still_closing(pull_request, numbers)
+    def still_closing(pull_request, numbers, after)
       @closing.held.select do |held|
-        !line?(held, numbers) && pull_request.closing_references.any? { |reference| reference.names?(held.record) }
+        if line?(held, numbers)
+          listed?(pull_request.linked_references, held) || keyword?(after, held)
+        else
+          listed?(pull_request.closing_references, held)
+        end
       end
+    end
+
+    def listed?(references, held)
+      references.any? { |reference| reference.names?(held.record) }
+    end
+
+    def keyword?(body, held)
+      ClosingKeywords.reference?(body, held.record, home: @issue.view.query.repository, host: @issue.github.host)
     end
 
     def line?(held, numbers)
