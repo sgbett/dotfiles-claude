@@ -15,6 +15,9 @@ module Do
   # a line inside a real span uncovered. Covering too much is the safe side.
   module CodeSpans
     BACKTICK = '`'
+    # CommonMark's blank line holds only spaces and tabs; a form feed or a
+    # vertical tab, which String#strip also takes, leaves a paragraph going.
+    BLANK = /\A[ \t]*\z/
 
     module_function
 
@@ -28,7 +31,7 @@ module Do
     end
 
     def gap?(line)
-      !line.hidden.nil? || line.text.strip.empty?
+      !line.hidden.nil? || BLANK.match?(line.text)
     end
 
     def covered_in(run)

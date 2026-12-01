@@ -33,7 +33,8 @@ RSpec.describe Do::ClosingLines do
     end
 
     it 'leaves alone a line between backticks in one paragraph, though CommonMark would pair none across it' do
-      ["a ``` b\nCloses #24\n`\n", "\\`x\nCloses #24\n`\n", "# Heading `\n`code\nCloses #24\n`\n"].each do |body|
+      ["a ``` b\nCloses #24\n`\n", "\\`x\nCloses #24\n`\n", "# Heading `\n`code\nCloses #24\n`\n",
+       "Example: `\n\f\nCloses #24\n`\n", "Example: `\n\v\nCloses #24\n`\n"].each do |body|
         expect(lines(body).numbers).to eq([]), body
       end
     end
