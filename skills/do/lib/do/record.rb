@@ -18,6 +18,18 @@ module Do
     COMMANDS = { 'closes' => Closes, 'tick' => Tick, 'gate add' => GateRecord::Add, 'gate answer' => GateRecord::Answer,
                  'gate publish' => GateRecord::Publish, 'gate mark' => GateRecord::Mark,
                  'sub-issue' => SubIssueRecord }.freeze
+    # Each error a subcommand raises on a body it can't edit as it should,
+    # with the stop it ends the call with.
+    STOPS = {
+      BodyChanged => ->(_error) { Reasons.stop(Reasons::BODY_CHANGED) },
+      AmbiguousCheckbox => lambda do |error|
+        Reasons.stop(Reasons::AMBIGUOUS_CHECKBOX, target: error.target, lines: error.lines)
+      end,
+      BareCarriageReturn => lambda do |error|
+        Reasons.stop(Reasons::BARE_CARRIAGE_RETURN, pull_request: error.pull_request, lines: error.lines)
+      end,
+      ClosingLinesHidden => ->(error) { Reasons.stop(Reasons::CLOSING_LINES_HIDDEN, pull_request: error.pull_request) }
+    }.freeze
 
     module_function
 
@@ -28,20 +40,8 @@ module Do
       return unreviewed(scripts) if scripts.ask
 
       COMMANDS.fetch(options.command).new(options, runner: runner).call
-    rescue BodyChanged, AmbiguousCheckbox, BareCarriageReturn, ClosingLinesHidden => e
-      stopped(e)
-    end
-
-    # The stop for a body a subcommand found it can't edit as it should.
-    def stopped(error)
-      case error
-      when BodyChanged then Reasons.stop(Reasons::BODY_CHANGED)
-      when AmbiguousCheckbox then Reasons.stop(Reasons::AMBIGUOUS_CHECKBOX, target: error.target, lines: error.lines)
-      when BareCarriageReturn
-        Reasons.stop(Reasons::BARE_CARRIAGE_RETURN, pull_request: error.pull_request, lines: error.lines)
-      when ClosingLinesHidden then Reasons.stop(Reasons::CLOSING_LINES_HIDDEN, pull_request: error.pull_request)
-      else raise error
-      end
+    rescue *STOPS.keys => e
+      STOPS.fetch(e.class).call(e)
     end
 
     # The ask for scripts that may not be the reviewed ones, naming their
@@ -51,6 +51,6 @@ module Do
                                                                scripts_changes: scripts.changes.map(&:to_s) })
     end
 
-    private_class_method :stopped, :unreviewed
+    private_class_method :unreviewed
   end
 end
