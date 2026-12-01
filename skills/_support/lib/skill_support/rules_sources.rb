@@ -10,7 +10,8 @@ module SkillSupport
   # failure raises.
   class RulesSources
     # A symlink to a file reads as that file; RepositoryFiles refuses any other.
-    FILE_TYPES = %w[file symlink].freeze
+    SYMLINK = 'symlink'
+    FILE_TYPES = ['file', SYMLINK].freeze
     CONTROL_CHARACTER = /[[:cntrl:]]/
 
     Document = Struct.new(:path, :text)
@@ -61,12 +62,15 @@ module SkillSupport
       end
     end
 
+    # A symlink is read whatever its name, as Claude Code follows one to a
+    # directory of rules, which the contents API can't read as a file.
     def listed(repository, path, type, ref)
       return rules(repository, path, ref) if type == 'dir'
       raise UnexpectedResponse, "#{path} is a #{type}, not a file or directory" unless FILE_TYPES.include?(type)
-      return [] unless InstructionFiles.rule?(path)
+      return [] unless InstructionFiles.rule?(path) || type == SYMLINK
 
-      present(repository, [path], ref)
+      text = file(repository, path, ref)
+      InstructionFiles.rule?(path) && text ? [Document.new(path, text)] : []
     end
 
     # A path the listing gives must be an entry of the directory listed.

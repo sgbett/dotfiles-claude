@@ -103,6 +103,16 @@ RSpec.describe SkillSupport::RulesSources do
     expect { read }.to raise_error(SkillSupport::UnexpectedResponse, %r{\.claude/rules is a file})
   end
 
+  it "fails as a tool on a symlink it can't read as a file, whatever its name, as one to a directory of rules is" do
+    expect_contents('CLAUDE.md', contents_file('CLAUDE.md', 'text'))
+    expect_absent('.claude/CLAUDE.md')
+    expect_contents('.claude/rules', listing(['.claude/rules/shared', 'symlink']))
+    expect_contents('.claude/rules/shared', { 'name' => 'shared', 'path' => '.claude/rules/shared', 'type' => 'symlink',
+                                              'target' => '../../shared-rules' })
+
+    expect { read }.to raise_error(SkillSupport::UnexpectedResponse, /not a file/)
+  end
+
   it 'fails as a tool on a submodule, or a listing entry outside its directory or unreadable' do
     [listing(['.claude/rules/vendor', 'submodule']), listing(['.claude/other.md', 'file']),
      [{ 'path' => ".claude/rules/a\nb.md", 'type' => 'file' }], ['.claude/rules/a.md']].each do |entries|
