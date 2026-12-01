@@ -4,7 +4,6 @@ require_relative 'shipped_skills'
 require_relative 'skill_paths'
 require_relative 'skill_scan'
 require_relative 'tier'
-require_relative 'tree_entry'
 
 module RepoConsistency
   # Reads what the skill-name check compares, for a protected repository
@@ -44,9 +43,6 @@ module RepoConsistency
       end
     end
 
-    # A git object id, SHA-1 or SHA-256. A tree's id comes from GitHub and
-    # goes into an API path.
-    OBJECT_ID = /\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
     # Each instruction file not already read, and each shipping link, costs
     # a contents GET from the rate limit the whole estate's audit shares, so
     # a repository needing more goes unchecked rather than spending it.
@@ -93,32 +89,28 @@ module RepoConsistency
     end
 
     def claude_directories(root)
-      root.select { |entry| TreeEntry.directory?(entry) && SkillPaths.claude_directory?(entry['path']) }
-          .sort_by { |entry| entry['path'] }
+      directories = root.select do |entry|
+        SkillSupport::TreeEntry.directory?(entry) && SkillPaths.claude_directory?(entry['path'])
+      end
+      directories.sort_by { |entry| entry['path'] }
     end
 
     # The entries of the tree +reference+ names, or nil when the listing is
     # truncated.
     def listing(reference, recursive: false)
-      fields = recursive ? { 'recursive' => '1' } : {}
-      answer = @github.api("repos/#{@repository}/git/trees/#{reference}", fields: fields)
-      entries = answer['tree'] if answer.is_a?(Hash)
-      unless entries.is_a?(Array) && entries.all? { |entry| TreeEntry.valid?(entry) }
-        raise SkillSupport::UnexpectedResponse, "a tree of #{@repository} is not a list of entries"
-      end
-
-      entries unless answer['truncated'] == true
+      SkillSupport::GitTree.new(@github, @repository).entries(reference, recursive: recursive)
     end
 
     def tree_id!(sha)
-      return sha if sha.is_a?(String) && OBJECT_ID.match?(sha)
+      return sha if sha.is_a?(String) && SkillSupport::GitTree::OBJECT_ID.match?(sha)
 
       raise SkillSupport::UnexpectedResponse, "a tree of #{@repository} lists a directory without a valid object id"
     end
 
     def hides?(entry)
-      submodule = TreeEntry.submodule?(entry)
-      (submodule || TreeEntry.link?(entry)) && SkillPaths.hides_from_tree?(entry['path'], submodule: submodule)
+      submodule = SkillSupport::TreeEntry.submodule?(entry)
+      (submodule || SkillSupport::TreeEntry.link?(entry)) &&
+        SkillPaths.hides_from_tree?(entry['path'], submodule: submodule)
     end
 
     # +entries+ maps each path of the tree to its entry.
@@ -135,7 +127,10 @@ module RepoConsistency
     end
 
     def instruction_paths(entries)
-      entries.keys.select { |path| TreeEntry.file?(entries[path]) && SkillPaths.instruction_file?(path) }.sort
+      paths = entries.keys.select do |path|
+        SkillSupport::TreeEntry.file?(entries[path]) && SkillPaths.instruction_file?(path)
+      end
+      paths.sort
     end
 
     def reads(paths, links)

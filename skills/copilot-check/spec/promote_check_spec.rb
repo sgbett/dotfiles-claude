@@ -46,13 +46,18 @@ RSpec.describe 'skills/copilot-check/bin/promote-check' do
   end
 
   # The calls of a check that passes every condition on +head+, Copilot's
-  # latest review of it included, with the pull request's +fields+ changed.
+  # latest review of it included, with the pull request's +fields+ changed,
+  # and the base's tree, in which nothing imports anything.
   def passing_entries(head, **fields)
     [repo_view,
      { args: graphql, stdin: recorded_request('pull-request-18'),
        stdout: JSON.generate(pull_request_response('headRefOid' => head, **fields)) },
      { args: graphql, stdin: recorded_request('threads-18'), stdout: JSON.generate(threads_reviewing(head)) },
-     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }]
+     files, { args: checks_args, stdout: JSON.generate([check_entry('test', 'pass')]) }, plain_base]
+  end
+
+  def plain_base
+    { args: tree_call.drop(1), stdout: JSON.generate(base_tree(blob('README.md', "# x\n"))) }
   end
 
   # #18's recorded thread fetch, with Copilot's latest review of +head+.

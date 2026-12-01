@@ -6,6 +6,7 @@ require_relative 'checkout_repository'
 require_relative 'checks'
 require_relative 'documented_failures'
 require_relative 'gate_report'
+require_relative 'import_walk'
 require_relative 'promotion_rules'
 require_relative 'protected_paths'
 require_relative 'pull_request_query'
@@ -41,13 +42,40 @@ module CopilotCheck
       @repository = CheckoutRepository.resolve(@runner)
       start.check_repository!(@repository)
       @github = SkillSupport::Gh.new(host: @repository.host, runner: @runner)
-      report(Verdict.new(facts(rules, start)))
+      report(verdict(rules, start))
     rescue Stop => e
       Reasons.stop(e.reason, repository: GateReport.repository_fields(@repository),
                              pull_request: { number: @options.pr })
     end
 
     private
+
+    # Following the base's imports costs a read for each file, so only a
+    # verdict that would promote without them waits on them.
+    def verdict(rules, start)
+      facts = facts(rules, start)
+      verdict = Verdict.new(facts)
+      return verdict unless verdict.verdict == Verdict::PROMOTE
+
+      Verdict.new(with_imports(facts, start.checkout))
+    end
+
+    def with_imports(facts, checkout)
+      root = facts.protection.user_directory_root?
+      result = ImportWalk.new(@github, name, targets: import_targets(checkout, root), user_directory_root: root)
+                         .walk(facts.pull_request.base)
+      facts.dup.tap do |walked|
+        walked.protection = facts.protection.with_imports(result.imported)
+        walked.unfollowed_imports = result.gaps
+      end
+    end
+
+    def import_targets(checkout, user_directory_root)
+      user_directory = UserDirectory.path(@environment) if user_directory_root
+      home = @environment[UserDirectory::HOME]
+      ImportTargets.new(LocalRoots.new(@runner, checkout: checkout, user_directory: user_directory),
+                        home: (home unless home.to_s.empty?))
+    end
 
     def report(verdict)
       SkillSupport::Outcome.proceed(**GateReport.new(repository: @repository, number: @options.pr,

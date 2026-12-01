@@ -72,6 +72,7 @@ RSpec.describe CopilotCheck::Verdict do
     from_fork: -> { { pull_request: pull_request(cross_repository: true, head_owner: 'example-stranger') } },
     files_unlisted: -> { { files: files(complete: false) } },
     protected_paths_changed: -> { { files: files(paths: %w[skills/do/SKILL.md CLAUDE.md]) } },
+    import_graph_incomplete: -> { { unfollowed_imports: [{ case: 'submodule', path: 'vendor/tool' }] } },
     no_checks: -> { { checks: [] } },
     checks_pending: -> { { checks: [check('pass'), check('pending')] } },
     checks_cancelled: -> { { checks: [check('cancel')] } },
@@ -103,6 +104,7 @@ RSpec.describe CopilotCheck::Verdict do
       local_head: other, threads: threads(commit: other, todo_threads: [todo_thread], todo_reviews: [7, 8]),
       reviews_without_findings: [8],
       files: files(paths: %w[.github/workflows/ci.yml], complete: false), mergeable: 'CONFLICTING',
+      unfollowed_imports: [{ case: 'tree_truncated' }],
       checks: [check('pending'), check('cancel'), check('fail', documented: false)]
     }
 

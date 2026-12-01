@@ -22,10 +22,11 @@ module CopilotCheck
     # found no finding in, and those in +reviews_read+ (ids) have a body
     # file the run read that is still their body; +files+ a
     # ChangedFiles::Result, whose paths +protection+, a ProtectedPaths,
-    # judges; +checks+ the Checks::Checks on the head.
+    # judges; +unfollowed_imports+ ImportWalk::Result#gaps, nil before the
+    # walk; +checks+ the Checks::Checks on the head.
     Facts = Struct.new(:rules, :started_as_draft, :chained, :outcome, :pull_request, :mergeable, :local_head,
-                       :threads, :reviews_without_findings, :reviews_read, :files, :protection, :checks,
-                       keyword_init: true)
+                       :threads, :reviews_without_findings, :reviews_read, :files, :protection, :unfollowed_imports,
+                       :checks, keyword_init: true)
 
     attr_reader :facts
 
@@ -96,7 +97,8 @@ module CopilotCheck
 
     def files_reasons
       [(:files_unlisted unless @facts.files.complete),
-       (:protected_paths_changed unless protected_paths.empty?)].compact
+       (:protected_paths_changed unless protected_paths.empty?),
+       (:import_graph_incomplete unless @facts.unfollowed_imports.to_a.empty?)].compact
     end
 
     def checks_reasons

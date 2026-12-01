@@ -48,4 +48,13 @@ RSpec.describe CopilotCheck::Worktrees do
     expect([worktrees.checked_out('master').path, worktrees.checked_out('feat/x').path])
       .to eq([sandbox.work_directory, sandbox.path('linked')])
   end
+
+  it "lists every worktree's path but a bare repository's, read in the directory it is given" do
+    fake_runner.expect_call(%w[git -C /work/a worktree list --porcelain -z],
+                            stdout: listing(['worktree /work/repo.git', 'bare'],
+                                            ['worktree /work/a', "HEAD #{head}", 'branch refs/heads/master'],
+                                            ['worktree /work/b c', "HEAD #{other}", 'detached']))
+
+    expect(described_class.new(fake_runner, directory: '/work/a').paths).to eq(['/work/a', '/work/b c'])
+  end
 end

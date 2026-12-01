@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../lib/copilot_check/promote_check'
+require_relative 'base_tree'
 require_relative 'job_answers'
 require_relative 'lead_files'
 
@@ -9,10 +10,12 @@ module CopilotCheck
     # The calls `promote-check check` makes, in order, and their answers.
     # The defaults pass every condition, on sgbett/dotfiles-claude#18 as
     # recorded where it can (Copilot's reviews and the files), as a draft
-    # otherwise; a spec overrides only what its case changes:
+    # otherwise, with no user directory and a base in which nothing imports
+    # anything; a spec overrides only what its case changes:
     #
     #   expect_gate(checks: { entries: [check_entry('lint', 'pending')] })
     module GateCalls
+      include BaseTree
       include JobAnswers
       include LeadFiles
 
@@ -20,6 +23,8 @@ module CopilotCheck
       NUMBER = 18
       # #18's head, the commit Copilot's latest recorded review is of.
       HEAD = '0203427ffa8add0c145fa78cdc2415511ffbdaa1'
+      # #18's base commit, as recorded.
+      BASE = '294974fcb842bbbcedc2319ac7eb7a7dc17601cb'
       OTHER_COMMIT = '56b92d3c76c8d5f09feb05ca05af160e8838d8cf'
       # The two recorded Copilot reviews of #18, which no comment marks
       # answered and in which the run found no finding.
@@ -29,7 +34,8 @@ module CopilotCheck
       REPO_VIEW = %w[gh repo view --json nameWithOwner,url].freeze
       CHECKS = ['gh', 'pr', 'checks', NUMBER.to_s, '-R', "github.com/#{HERE}", '--json', 'name,bucket,link'].freeze
       JOB_LINK = "https://github.com/#{HERE}/actions/runs/7/job/%<job>d".freeze
-      STEPS = %i[repository pull_request threads local_head files checks mergeable].freeze
+      STEPS = %i[repository pull_request threads local_head files checks mergeable user_directory
+                 imports].freeze
 
       def graphql_request(query, variables)
         JSON.generate('query' => query, 'variables' => variables)
@@ -43,8 +49,9 @@ module CopilotCheck
       # +fields+ changed.
       def pull_request_response(viewer: 'sgbett', **fields)
         node = { 'state' => 'OPEN', 'isDraft' => true, 'isCrossRepository' => false, 'headRefOid' => HEAD,
-                 'mergeable' => 'MERGEABLE', 'changedFiles' => 2, 'headRepositoryOwner' => { 'login' => 'sgbett' },
-                 'author' => { 'login' => 'sgbett' }, 'autoMergeRequest' => nil }.merge(fields)
+                 'baseRefOid' => BASE, 'mergeable' => 'MERGEABLE', 'changedFiles' => 2,
+                 'headRepositoryOwner' => { 'login' => 'sgbett' }, 'author' => { 'login' => 'sgbett' },
+                 'autoMergeRequest' => nil }.merge(fields)
         { 'data' => { 'viewer' => { 'login' => viewer }, 'repository' => { 'pullRequest' => node } } }
       end
 
@@ -73,7 +80,7 @@ module CopilotCheck
 
       # Expects every step's calls up to and including +through+; +steps+
       # holds each step's overrides by name.
-      def expect_gate(through: :mergeable, **steps)
+      def expect_gate(through: :imports, **steps)
         STEPS.take(STEPS.index(through) + 1).each { |step| send(:"expect_#{step}_step", **steps.fetch(step, {})) }
       end
 
@@ -132,6 +139,13 @@ module CopilotCheck
         expect_pull_request_step(response: reread) if reread
       end
 
+      # +calls+ are git's answers on the user directory, each its arguments
+      # and result, for an example that makes one; none is asked of a user
+      # directory that doesn't exist, as the default's doesn't.
+      def expect_user_directory_step(calls: [])
+        calls.each { |argv, result| fake_runner.expect_call(argv, **result) }
+      end
+
       def annotation(message, level: 'failure')
         { 'path' => '.github', 'start_line' => 1, 'end_line' => 1, 'annotation_level' => level, 'title' => '',
           'message' => message, 'raw_details' => '' }
@@ -153,7 +167,7 @@ module CopilotCheck
       # Runs `promote-check` on +arguments+ in process, returning the exit
       # code and the output as parsed JSON.
       def run_promote_check(arguments, environment: gate_environment)
-        outcome = CopilotCheck::PromoteCheck.call(arguments, runner: fake_runner, environment: environment)
+        outcome = CopilotCheck::PromoteCheck.call(arguments, runner: gate_runner, environment: environment)
         [outcome.exit_code, JSON.parse(outcome.to_json)]
       end
     end

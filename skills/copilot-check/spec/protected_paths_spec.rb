@@ -126,4 +126,13 @@ RSpec.describe CopilotCheck::ProtectedPaths do
     expect(%w[plans/x.md Plans/2026/x.md].map { |path| user_directory.protected?(path) }).to eq([false, false])
     expect(%w[plans plans/../settings.json].map { |path| user_directory.protected?(path) }).to eq([true, true])
   end
+
+  it 'holds an imported path and every directory above it, compared as a file system may open them, and no other' do
+    imported = described_class.new.with_imports(%w[docs/notes/a.md .claude/plans/kept.md])
+
+    expect(%w[docs/notes/a.md DOCS/Notes/A.md docs docs/notes .claude/plans/kept.md docs/notes/a.md.]
+             .map { |path| imported.protected?(path) }).to all(be(true))
+    expect(%w[docs/notes/b.md docs/notes/a.md/x .claude/plans/other.md notes/a.md]
+             .map { |path| imported.protected?(path) }).to all(be(false))
+  end
 end
