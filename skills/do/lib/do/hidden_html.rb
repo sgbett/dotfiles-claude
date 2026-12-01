@@ -16,7 +16,11 @@ module Do
   # passed over, as GitHub escapes its text.
   module HiddenHtml
     RAW_TEXT = %w[script style textarea title xmp plaintext noscript iframe noembed noframes].freeze
-    OPENER = %r{<!--|<(#{RAW_TEXT.join('|')})(?=[\s>/]|\z)}i
+    # HTML ends a tag name at a tab, line feed, form feed, carriage return,
+    # space, "/" or ">" (not a vertical tab, which \s takes); a line break
+    # ends a line here.
+    NAME_END = '(?=[\t\n\f\r />]|\z)'
+    OPENER = /<!--|<(#{RAW_TEXT.join('|')})#{NAME_END}/i
     COMMENT_CLOSER = '-->'
     # HTML gives plaintext no end tag: once open, it runs to the end.
     ENDLESS = 'plaintext'
@@ -55,8 +59,13 @@ module Do
 
     # The next opener on +line+ at or after +position+: its closer, where
     # scanning goes on and true, else nil, nil and false.
+    # A comment opener counts only in an HTML block: in a paragraph it is
+    # inline HTML, whole within that paragraph or else literal text, and a
+    # managed line has a paragraph of its own. A raw-text element opened
+    # inline runs on regardless, so its opener counts anywhere.
     def opening(line, position)
       match = OPENER.match(line.text, position)
+      match = OPENER.match(line.text, match.end(0)) while match && match[1].nil? && !html_block?(line)
       match ? [closer(match), match.end(0), true] : [nil, nil, false]
     end
 
@@ -73,7 +82,7 @@ module Do
       return COMMENT_CLOSER if name.nil?
       return /(?!)/ if name == ENDLESS
 
-      %r{</#{name}}i
+      %r{</#{name}#{NAME_END}}i
     end
 
     private_class_method :scan, :close, :opening, :html_block?, :closer

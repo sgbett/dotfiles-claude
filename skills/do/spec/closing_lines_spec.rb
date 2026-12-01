@@ -34,7 +34,7 @@ RSpec.describe Do::ClosingLines do
     end
 
     it 'leaves alone every line a comment or raw-text element runs across, closed or not, as GitHub shows none' do
-      ["<div><!--\n\nCloses #24\n\n-->\n", "Notes <!--\n\nCloses #24\n", "<script>\n\nCloses #24\n",
+      ["<div><!--\n\nCloses #24\n\n-->\n", "<script>\n\nCloses #24\n",
        "x <TEXTAREA\n\nCloses #24\n\n</textarea>\n", "<plaintext>\n\nCloses #24\n\n</plaintext>\n"].each do |body|
         expect(lines(body).numbers).to eq([]), body.inspect
       end
@@ -42,13 +42,17 @@ RSpec.describe Do::ClosingLines do
 
     it 'leaves alone a line after a closer Markdown escapes, outside an HTML block, as closing nothing' do
       ["x <script>a</script>\n\nCloses #24\n", "<div><!--\n\nfoo -->\n\nCloses #24\n",
-       "<div><!--\n\n`-->`\n\nCloses #24\n", "<div><textarea>\n\n`</textarea>`\n\nCloses #24\n"].each do |body|
+       "<div><!--\n\n`-->`\n\nCloses #24\n", "<div><textarea>\n\n`</textarea>`\n\nCloses #24\n",
+       "<div><textarea>\n\n</textareax>\n\nCloses #24\n", "<div><style>\n\n</styles>\n\nCloses #24\n",
+       "<div><textarea>\n</textarea\v>\n\nCloses #24\n"].each do |body|
         expect(lines(body).numbers).to eq([]), body.inspect
       end
     end
 
     it 'takes a line after a comment or element closed in an HTML block before it, or one quoted in a code fence' do
       ["<!-- note -->\n\nCloses #24\n", "<div><script>a</script></div>\n\nCloses #24\n", "x <scripts\n\nCloses #24\n",
+       "<div><textarea>\n</textarea >\n\nCloses #24\n", "Summary: handles `<!-- x` lines.\n\nCloses #24\n",
+       "Notes <!--\n\nCloses #24\n",
        "```\n<!--\n```\n\nCloses #24\n", "Closes #24\n\n<!--\n"].each do |body|
         expect(lines(body).numbers).to eq([24]), body.inspect
       end
