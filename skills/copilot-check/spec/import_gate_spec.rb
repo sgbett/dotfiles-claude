@@ -161,6 +161,28 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     expect(held(output)).to eq([%w[protected_paths_changed], %w[shared-skills/x/SKILL.md]])
   end
 
+  it 'protects a directory a plans link and another link both lead to as the other stands for, in either order' do
+    files = { 'shared/x/SKILL.md' => "# X\n" }
+    [[link('.claude/plans', '../shared'), link('.claude/skills', '../shared'), '../shared'],
+     [link('.claude/agents', '../shared'), link('.claude/plans', '../shared'), '../shared'],
+     [link('.claude/plans/l', '../../shared'), link('.claude/skills', '../shared'), '../../shared', '../shared']]
+      .each do |first, second, *targets|
+        output = gate(%w[shared/x/SKILL.md README.md], files, reads: targets.map { |target| blob_read(target) },
+                                                              extra: [first, second])
+
+        expect(held(output)).to eq([%w[protected_paths_changed], %w[shared/x/SKILL.md]]), first['path']
+      end
+  end
+
+  it 'holds a file whose runs give more candidates than it takes, as a line of @ does' do
+    files = { 'CLAUDE.md' => "#{'@' * 4096}\n" }
+
+    output = gate(%w[docs/x.md README.md], files)
+
+    expect(output['files']['github_text']['unfollowed_imports'])
+      .to eq([{ 'case' => 'too_many_candidates', 'path' => 'CLAUDE.md' }])
+  end
+
   it 'goes through each directory once where links lead back into it, reading each file once' do
     files = { '.claude/rules/x.md' => "X\n" }
     links = [link('.claude/rules/a', '.'), link('.claude/rules/b', '.')]

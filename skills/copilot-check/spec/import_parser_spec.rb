@@ -52,6 +52,17 @@ RSpec.describe CopilotCheck::ImportParser do
     expect([paths.map(&:bytesize).max, paths.length, paths.first]).to eq([4096, 4096, run.byteslice(0, 4096)])
   end
 
+  it 'takes 4,096 bytes of a run that is mostly escaped spaces, each counting as the one space it stands for' do
+    path = imports("@a#{'\\ ' * 6000}b.md\n").first
+
+    expect([path.bytesize, path.count(' ')]).to eq([4096, 4095])
+  end
+
+  it 'gives up on a file whose runs give more than 10,000 candidates, as a line of @ does' do
+    expect { imports("#{'@' * 4096}\n") }.to raise_error(described_class::TooManyCandidates)
+    expect(imports("#{'@a.md ' * 1000}\n")).to eq(%w[a.md a a.])
+  end
+
   it 'counts imports in fenced code blocks, code spans and HTML comments, which it never skips' do
     expect(imports("```\n@fenced.md\n```\nRun `cat @spanned.md -n`. <!-- @commented.md -->\n"))
       .to include('fenced.md', 'spanned.md', 'commented.md')

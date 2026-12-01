@@ -30,21 +30,40 @@ module CopilotCheck
     # Where a run may stop being a path though no punctuation says so.
     URL_STARTS = %w[http:// https:// ftp:// www.].freeze
     ALPHANUMERIC = /[[:alnum:]]/
+    # A file whose runs give more candidates than this, counted before
+    # duplicates go, as a line of @ does, would take too long to follow.
+    MAX_CANDIDATES = 10_000
+
+    # Raised once a file's runs have given MAX_CANDIDATES candidates and
+    # give another.
+    class TooManyCandidates < StandardError; end
 
     module_function
 
-    # Each path +text+ may import, once, in the order first found.
+    # Each path +text+ may import, once, in the order first found. Raises
+    # TooManyCandidates.
     def imports(text)
-      [text, text.gsub(COMMENT, '')].uniq.flat_map { |each| runs(each) }.flat_map { |run| candidates(run) }.uniq
+      found = []
+      [text, text.gsub(COMMENT, '')].uniq.each do |each|
+        each_run(each) do |run|
+          candidates(run) do |candidate|
+            raise TooManyCandidates if found.length >= MAX_CANDIDATES
+
+            found << candidate
+          end
+        end
+      end
+      found.uniq
     end
 
-    # Every run, one from each "@", runs inside one another included, with
-    # "\ " made a space and cut at the first "#".
-    def runs(text)
-      text.to_enum(:scan, /@/).filter_map do
-        run = RUN.match(text, Regexp.last_match.begin(0))
-        run[1].gsub(ESCAPED_SPACE, ' ').split(FRAGMENT, 2).first.byteslice(0, MAX_RUN_BYTES).scrub('') if run
-      end.reject(&:empty?)
+    # Yields every run, one from each "@", runs inside one another
+    # included, with "\ " made a space and cut at the first "#".
+    def each_run(text)
+      text.to_enum(:scan, /@/).map { Regexp.last_match.begin(0) }.each do |start|
+        run = RUN.match(text, start)
+        run &&= run[1].gsub(ESCAPED_SPACE, ' ').split(FRAGMENT, 2).first.byteslice(0, MAX_RUN_BYTES).scrub('')
+        yield run unless run.nil? || run.empty?
+      end
     end
 
     # +run+ whole and each start of it that ends before or at a character
@@ -52,15 +71,20 @@ module CopilotCheck
     # Claude Code's path just past it (@a.md;user@host.com imports a.md;),
     # or before a URL inside it.
     def candidates(run)
+      yield run
+      ends(run).each { |index| yield run[0...index] }
+    end
+
+    # Where +run+'s shorter candidates end.
+    def ends(run)
       cuts = run.each_char.with_index.filter_map { |character, index| index unless ALPHANUMERIC.match?(character) }
-      ends = [*cuts, *cuts.map(&:succ), *url_starts(run)].select(&:positive?).uniq.sort
-      [run, *ends.map { |index| run[0...index] }].uniq
+      [*cuts, *cuts.map(&:succ), *url_starts(run)].select { |index| index.positive? && index < run.length }.uniq.sort
     end
 
     def url_starts(run)
       URL_STARTS.flat_map { |start| run.to_enum(:scan, start).map { Regexp.last_match.begin(0) } }
     end
 
-    private_class_method :runs, :candidates, :url_starts
+    private_class_method :each_run, :candidates, :ends, :url_starts
   end
 end

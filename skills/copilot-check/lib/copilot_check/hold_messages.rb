@@ -47,7 +47,8 @@ module CopilotCheck
                                "on an import's path or where Claude Code looks for instruction files; a linked " \
                                ".claude or rules directory that doesn't lead into the repository; a file that is " \
                                'not UTF-8; an import from the home directory with HOME unset; a tree GitHub cut ' \
-                               'off; or more files than it reads), so a change to a file Claude Code loads may not ' \
+                               'off; more files than it reads; or a file with more @ paths than it takes from one, ' \
+                               'as a line of @ has), so a change to a file Claude Code loads may not ' \
                                'be held. Name each case to the owner, who checks by hand whether the pull request ' \
                                'changes what those imports reach before marking it ready.',
       no_checks: 'No check has run on the head.',

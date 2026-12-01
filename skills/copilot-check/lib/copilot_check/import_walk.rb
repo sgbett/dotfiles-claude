@@ -29,7 +29,8 @@ module CopilotCheck
     # instruction files; a linked .claude or rules directory it can't
     # follow into the repository; a file that isn't UTF-8; an import from
     # the home directory when the environment names none; a tree GitHub
-    # cut off; and a base needing more than MAX_FILE_READS reads.
+    # cut off; a base needing more than MAX_FILE_READS reads; and a file
+    # giving more than ImportParser::MAX_CANDIDATES candidates.
     TOO_DEEP = 'past_four_hops'
     SUBMODULE = ImportTree::SUBMODULE
     LINK_UNRESOLVED = ImportSources::LINK_UNRESOLVED
@@ -37,6 +38,7 @@ module CopilotCheck
     NO_HOME = 'no_home_directory'
     TRUNCATED = 'tree_truncated'
     TOO_MANY_READS = 'too_many_reads'
+    TOO_MANY_CANDIDATES = 'too_many_candidates'
 
     # +imported+ are the repository paths imported, each link on the way
     # and its target among them, whether or not the base has them;
@@ -105,9 +107,15 @@ module CopilotCheck
     end
 
     def targets(tree, file, paths)
-      found = ImportParser.imports(tree.text(file) || '')
+      found = candidates(tree, file)
       tree.gap(NO_HOME, file['path']) if !@targets.home? && found.any? { |raw| raw.start_with?(HOME_PREFIX) }
       found.flat_map { |raw| paths.flat_map { |path| @targets.import(path, raw) } }.uniq
+    end
+
+    def candidates(tree, file)
+      ImportParser.imports(tree.text(file) || '')
+    rescue ImportParser::TooManyCandidates
+      tree.gap(TOO_MANY_CANDIDATES, file['path'])
     end
   end
 end

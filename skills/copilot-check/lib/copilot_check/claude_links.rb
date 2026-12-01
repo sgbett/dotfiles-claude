@@ -10,11 +10,14 @@ module CopilotCheck
   # rest through the link, so whatever lies behind it is protected as the
   # path under .claude it stands for, a plan under plans/ still exempt.
   # Links on the way, and a link to a file, are protected as ImportTree
-  # protects every path it reaches. Each directory is gone through once,
-  # so links that lead back into it end.
+  # protects every path it reaches. A directory two links lead to stands
+  # for the path outside plans/ where one does, so that the exemption
+  # never decides for it; each is gone through at most twice, once for
+  # each, so links that lead back into it end.
   class ClaudeLinks
     SEPARATOR = '/'
     CLAUDE_DIRECTORY = ProtectedPaths.key(ProtectedPaths::CLAUDE_DIRECTORY).first
+    PLANS = [CLAUDE_DIRECTORY, ProtectedPaths::PLANS_DIRECTORY].freeze
 
     # Each directory reached so far, by its path, with the path under a
     # .claude directory it stands for.
@@ -43,12 +46,20 @@ module CopilotCheck
     def visit(path, claude_path, links)
       return if links >= ImportTree::MAX_LINKS
 
+      plan = plan?(claude_path)
       @tree.directories(path).each do |directory|
-        next unless @visited.add?(ProtectedPaths.key(directory['path']))
+        next unless first_visit?(directory['path'], plan)
 
         @directories[directory['path']] = claude_path
         links_below(directory['path'], claude_path).each { |link, below| visit(link, below, links + 1) }
       end
+    end
+
+    # Whether +directory+ is yet to be gone through as standing for a path
+    # under plans/, or not, as +plan+ says; one already standing for a
+    # path outside plans/ keeps it.
+    def first_visit?(directory, plan)
+      @visited.add?([ProtectedPaths.key(directory), plan]) && !(plan && @directories.key?(directory))
     end
 
     # Each link below +directory+, by its path and the path under .claude
@@ -58,6 +69,10 @@ module CopilotCheck
       @tree.below(directory).select { |below| SkillSupport::TreeEntry.link?(below) }.map do |link|
         [link['path'], [claude_path, *link['path'].split(SEPARATOR).drop(depth)].join(SEPARATOR)]
       end
+    end
+
+    def plan?(claude_path)
+      ProtectedPaths.key(claude_path).each_cons(PLANS.length).include?(PLANS)
     end
 
     # +path+ as Claude Code may load it, as it is or from the user
