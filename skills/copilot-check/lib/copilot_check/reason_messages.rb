@@ -56,10 +56,9 @@ module CopilotCheck
                             "request's head: its HEAD is local_head, the head pull_request.head, so the run's " \
                             "fixes wouldn't build on what Copilot reviews. Tell the user to push or pull first, so " \
                             'the two match, then run /copilot-check again.',
-      rules_source_unsafe: 'A rules source on the base branch has a path holding a character other than a letter, ' \
-                           'a digit, a space or one of . _ / + @ -, and Phase 6 reads each by its path on a ' \
-                           'command line. Tell the user to rename it on the base branch, then run /copilot-check ' \
-                           'again.',
+      rules_source_unsafe: 'A rules source on the base branch has a path holding a single quote, and Phase 6 reads ' \
+                           'each by its path inside single quotes on a command line. Tell the user to rename it on ' \
+                           'the base branch, then run /copilot-check again.',
       fork_pull_request: "The pull request comes from a fork someone else owns: they aren't trusted, yet control " \
                          'the code the verifiers read and the fixes would build on, and a yes means Phase 4 runs ' \
                          "the fork's specs and linter as the owner. Ask the user whether to go on, saying so; on a " \

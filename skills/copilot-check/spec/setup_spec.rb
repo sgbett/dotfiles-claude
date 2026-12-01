@@ -108,7 +108,31 @@ RSpec.describe CopilotCheck::Setup do
       .to eq([0, sources, sources])
   end
 
-  it "stops on a rules source whose path isn't safe on Phase 6's command line, having written nothing" do
+  it 'records rules sources whose paths hold anything but a single quote, which a quoted argument takes' do
+    names = { 'a,b.md' => 'a%2Cb.md', "caf\u00E9.md" => 'caf%C3%A9.md', 'naming (old).md' => 'naming%20%28old%29.md' }
+    expect_resolution
+    expect_scripts_step
+    expect_checkout_step
+    fake_runner.expect_call(CopilotCheck::Testing::ScriptCalls::BRANCH_CHECK, stdout: "master\n")
+    expect_rubric
+    expect_contents('CLAUDE.md', "# Project\n")
+    expect_contents('.claude/CLAUDE.md', nil)
+    listing = names.keys.map { |name| { 'path' => ".claude/rules/#{name}", 'type' => 'file' } }
+    fake_runner.expect_call(contents_call('.claude/rules'), stdout: as_json(listing))
+    names.each do |name, encoded|
+      fake_runner.expect_call(contents_call(".claude/rules/#{encoded}"),
+                              stdout: as_json(rubric_response("# Rule\n", path: ".claude/rules/#{name}")))
+    end
+    expect_latest_review(fixture('graphql/latest-review-18.json'))
+
+    exit_code, output = run_setup(*arguments)
+
+    expect([exit_code, output['rules_sources']])
+      .to eq([0, ['CLAUDE.md', *names.keys.map { |name| ".claude/rules/#{name}" }]])
+  end
+
+  it "stops on a rules source whose path holds a single quote, which would end Phase 6's quoted argument, " \
+     'having written nothing' do
     expect_resolution
     expect_scripts_step
     expect_checkout_step

@@ -32,8 +32,9 @@ module CopilotCheck
   # machine-local, so only session_only names it.
   class Setup
     ACCEPT_FORK = '--accept-fork'
-    # What Phase 6 can put in a single-quoted API path on its command line.
-    SAFE_RULES_PATH = %r{\A[A-Za-z0-9._/ +@-]+\z}
+    # What would end the single-quoted API path Phase 6 reads a rules source
+    # by on its command line.
+    UNSAFE_RULES_PATH = /['[:cntrl:]]/
     SKILL_DIRECTORY = File.expand_path('../..', __dir__)
 
     # +skill_directory+ is where the running scripts live.
@@ -74,7 +75,7 @@ module CopilotCheck
 
     def start(base)
       files = BaseFiles.read(github, @repository.name_with_owner, base)
-      return stop_on(Reasons::RULES_SOURCE_UNSAFE) unless files.rules_sources.all? { SAFE_RULES_PATH.match?(_1) }
+      return stop_on(Reasons::RULES_SOURCE_UNSAFE) if files.rules_sources.any? { UNSAFE_RULES_PATH.match?(_1) }
 
       mark = LatestReview.new(github).submitted_at(@repository.name_with_owner, @pull_request.number)
       write(files)
