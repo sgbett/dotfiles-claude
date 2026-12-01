@@ -22,9 +22,11 @@ module SkillSupport
 
     module_function
 
-    # Whether Claude Code loads +path+, a file under RULES_DIRECTORY.
+    # Whether Claude Code loads +path+, a file under RULES_DIRECTORY,
+    # whatever the case of its extension, as a file system that ignores
+    # case opens a.MD as a.md.
     def rule?(path)
-      path.end_with?(RULE_EXTENSION)
+      path.downcase.end_with?(RULE_EXTENSION)
     end
   end
 end

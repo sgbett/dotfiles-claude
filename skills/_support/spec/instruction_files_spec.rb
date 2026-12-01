@@ -13,8 +13,8 @@ RSpec.describe SkillSupport::InstructionFiles do
       .to eq([%w[CLAUDE.md CLAUDE.local.md AGENTS.md], '.claude/rules'])
   end
 
-  it 'takes only Markdown files under the rules directory as rules' do
+  it 'takes only Markdown files under the rules directory as rules, whatever the case of the extension' do
     expect(%w[.claude/rules/a.md .claude/rules/area/b.md .claude/rules/notes.txt .claude/rules/a.MD .claude/rules/md]
-             .map { |path| described_class.rule?(path) }).to eq([true, true, false, false, false])
+             .map { |path| described_class.rule?(path) }).to eq([true, true, false, true, false])
   end
 end

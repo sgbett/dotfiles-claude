@@ -45,7 +45,8 @@ module SkillSupport
     # CLAUDE.local.md is read only to see that it's there: it is a person's
     # own, normally ignored, so it is no source of a repository's rules.
     def agents_fallback?(repository, memory, ref)
-      memory.empty? && file(repository, InstructionFiles::CLAUDE_LOCAL_MD, ref).nil?
+      unread = InstructionFiles::AGENTS_FALLBACK_UNLESS - InstructionFiles::PROJECT_MEMORY
+      memory.empty? && unread.none? { |path| file(repository, path, ref) }
     end
 
     def file(repository, path, ref)

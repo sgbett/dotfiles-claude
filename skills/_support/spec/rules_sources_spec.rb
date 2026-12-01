@@ -79,6 +79,15 @@ RSpec.describe SkillSupport::RulesSources do
                                      '.claude/rules/area/web.md', '.claude/rules/z.md'])
   end
 
+  it 'reads a rules file whatever the case of its .md' do
+    expect_contents('CLAUDE.md', contents_file('CLAUDE.md', "# Root\n"))
+    expect_absent('.claude/CLAUDE.md')
+    expect_contents('.claude/rules', listing(['.claude/rules/UPPER.MD', 'file']))
+    expect_contents('.claude/rules/UPPER.MD', contents_file('.claude/rules/UPPER.MD', "# Upper\n"))
+
+    expect(read.map(&:first)).to eq(['CLAUDE.md', '.claude/rules/UPPER.MD'])
+  end
+
   it 'reads nothing when none of them is there' do
     expect_absent('CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', '.claude/AGENTS.md',
                   '.claude/rules')
