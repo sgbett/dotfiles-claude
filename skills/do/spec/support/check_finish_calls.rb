@@ -27,6 +27,9 @@ module Do
           .map { |name| "#{directory}#{name}" }
       end.freeze
       STATUS = %w[-c core.fsmonitor=false --no-optional-locks status --porcelain=v1 -z --untracked-files=all].freeze
+      # The rules sources read after a CLAUDE.md that isn't there, when none
+      # of the others is either.
+      NO_MEMORY = %w[.claude/CLAUDE.md CLAUDE.local.md AGENTS.md .claude/AGENTS.md].freeze
 
       # +top+ nil means the scripts aren't in a git checkout. Otherwise
       # +checkout+ can give the porcelain +status+ for the skill's
@@ -40,14 +43,23 @@ module Do
         expect_scripts_checkout(top, SCRIPTS_DEFAULTS.merge(checkout)) if top
       end
 
-      # +claude_md+ is CLAUDE.md's text, nil for none; +rules+ maps each
-      # file under .claude/rules/ to its text, nil for no such directory.
+      # The rules sources' reads. +claude_md+ is CLAUDE.md's text, nil for
+      # none, and then no .claude/CLAUDE.md, CLAUDE.local.md or AGENTS.md
+      # either; +rules+ maps each file under .claude/rules/ to its text, nil
+      # for no such directory.
       def expect_focus_step(claude_md: "# Example\n\n## Code Style\n\nPlain.\n", rules: nil, ref: BASE_SHA,
                             repository: HERE)
-        expect_contents('CLAUDE.md', ref, claude_md && contents_file('CLAUDE.md', claude_md), repository: repository)
+        expect_memory(claude_md, ref, repository)
         expect_contents('.claude/rules', ref, rules && rules.keys.map { |path| { 'path' => path, 'type' => 'file' } },
                         repository: repository)
         rules&.each { |path, text| expect_contents(path, ref, contents_file(path, text), repository: repository) }
+      end
+
+      def expect_memory(claude_md, ref, repository)
+        expect_contents('CLAUDE.md', ref, claude_md && contents_file('CLAUDE.md', claude_md), repository: repository)
+        (claude_md ? ['.claude/CLAUDE.md'] : NO_MEMORY).each do |path|
+          expect_contents(path, ref, nil, repository: repository)
+        end
       end
 
       # A contents API call answered with +body+, or with the recorded 404

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'base_files'
 require_relative 'checkout_repository'
 require_relative 'latest_review'
 require_relative 'output_file'
@@ -20,18 +21,16 @@ module CopilotCheck
   # when it can't (PullRequestCheckout); then, asking first when the pull
   # request comes from a fork someone else owns (Viewer) or when the
   # checkout these scripts run from may not hold the reviewed ones
-  # (SkillSupport::ScriptsCheckout), what stands on the base branch, which
-  # the pull request can't change: the rubric,
-  # .github/copilot-instructions.md, where only a 404 means there is none,
-  # and the repository's security focus (SkillSupport::SecurityFocus), which
-  # the security gate reviews Copilot's fixes against; and the high-water
-  # mark, the submittedAt of Copilot's latest review, or the epoch before its
-  # first. Then it writes the start file, which promote-check
-  # reads, with the checkout and whether /do chained the run, and the rubric
-  # and focus files, each empty when there is none, never printing either.
-  # A checkout's path is machine-local, so only session_only names it.
+  # (SkillSupport::ScriptsCheckout), what stands on the base branch
+  # (BaseFiles), whose rules sources Phase 6 reads the promotion rules from,
+  # and the high-water mark, the submittedAt of Copilot's latest review, or
+  # the epoch before its first. Then it writes the start file, which
+  # promote-check reads, with the checkout, whether /do chained the run and
+  # the rules sources' paths, so Phase 6 still has them after the
+  # conversation is compacted, and the rubric and focus files, each empty
+  # when there is none, never printing either. A checkout's path is
+  # machine-local, so only session_only names it.
   class Setup
-    RUBRIC = '.github/copilot-instructions.md'
     ACCEPT_FORK = '--accept-fork'
     SKILL_DIRECTORY = File.expand_path('../..', __dir__)
 
@@ -72,20 +71,19 @@ module CopilotCheck
     end
 
     def start(base)
-      rubric = rubric(github, base)
-      focus = SkillSupport::SecurityFocus.new(SkillSupport::RepositoryFiles.new(github))
-                                         .read(@repository.name_with_owner, base)
+      files = BaseFiles.read(github, @repository.name_with_owner, base)
       mark = LatestReview.new(github).submitted_at(@repository.name_with_owner, @pull_request.number)
-      write(rubric, focus)
-      started(base, rubric, focus, mark)
+      write(files)
+      started(base, files, mark)
     end
 
-    # +focus+ is the SkillSupport::SecurityFocus::Result, whose text only
-    # the focus file holds.
-    def started(base, rubric, focus, mark)
+    # +files+ is the BaseFiles, whose rubric and focus text only their files
+    # hold.
+    def started(base, files, mark)
+      focus = files.focus
       SkillSupport::Outcome.proceed(repository: @repository.to_h, pull_request: pull_request_fields(base),
                                     push_remote: @checkout.push_remote, chained: @chained,
-                                    rubric_found: !rubric.nil?,
+                                    rubric_found: !files.rubric.nil?, rules_sources: files.rules_sources,
                                     security_focus: { found: focus.found?, sources: focus.sources },
                                     high_water_mark: mark || Timestamp::EPOCH,
                                     session_only: { checkout: @checkout.top_level })
@@ -151,18 +149,12 @@ module CopilotCheck
       SkillSupport::Outcome.ask(asks, **fields)
     end
 
-    def rubric(github, base)
-      rubric = SkillSupport::RepositoryFiles.new(github).read(@repository.name_with_owner, RUBRIC, ref: base)
-      raise SkillSupport::UnexpectedResponse, "#{RUBRIC} is a directory, not a file" if rubric.is_a?(Array)
-
-      rubric
-    end
-
-    def write(rubric, focus)
-      state = @pull_request.start_state(@repository, checkout: @checkout.top_level, chained: @chained)
+    def write(files)
+      state = @pull_request.start_state(@repository, checkout: @checkout.top_level, chained: @chained,
+                                                     rules_sources: files.rules_sources)
       OutputFile.write(@options.start_file, "#{JSON.generate(state)}\n")
-      OutputFile.write(@options.rubric_file, rubric.to_s)
-      OutputFile.write(@options.focus_file, focus.text)
+      OutputFile.write(@options.rubric_file, files.rubric.to_s)
+      OutputFile.write(@options.focus_file, files.focus.text)
     end
 
     def pull_request_fields(base)

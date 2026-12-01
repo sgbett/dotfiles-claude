@@ -3,18 +3,27 @@
 module CopilotCheck
   module Testing
     # What setup reads from the base branch through the contents API, the
-    # rubric and the security focus, as a unit spec's fake runner answers
+    # rubric and the rules sources, as a unit spec's fake runner answers
     # it. ScriptCalls includes it.
     module ContentsCalls
+      # Every rules source setup looks for on a base that has none, in the
+      # order it reads them.
+      NO_RULES_SOURCES = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', '.claude/AGENTS.md',
+                          '.claude/rules'].freeze
+
       # The rubric read: +text+ the file's, or nil for GitHub's recorded 404.
       def expect_rubric(text = nil)
         expect_contents('.github/copilot-instructions.md', text)
       end
 
-      # The security focus's reads on the base branch: CLAUDE.md, holding
-      # +claude_md+ or absent for nil, and no .claude/rules/.
+      # The rules sources' reads on the base branch: CLAUDE.md, holding
+      # +claude_md+, then no .claude/CLAUDE.md or .claude/rules/; or, for
+      # nil, none of NO_RULES_SOURCES.
       def expect_focus(claude_md = nil)
+        return NO_RULES_SOURCES.each { |path| expect_contents(path, nil) } unless claude_md
+
         expect_contents('CLAUDE.md', claude_md)
+        expect_contents('.claude/CLAUDE.md', nil)
         expect_contents('.claude/rules', nil)
       end
 

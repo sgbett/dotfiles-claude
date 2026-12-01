@@ -28,6 +28,8 @@ gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/LICENS
   > $F/contents/license.json
 gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/profiles -f ref=master \
   > $F/contents/profiles.json
+gh api --hostname github.com -X GET repos/twbs/bootstrap/contents/AGENTS.md \
+  -f ref=ace67b724759f376250f6ac0a64c7b386a27f86f > $F/contents/bootstrap-agents-md.json
 gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/no-such-file.md -f ref=master \
   > $F/contents/not-found.json 2> $F/contents/not-found.stderr
 gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/LICENSE -f 'ref=feat/#24+no-such-branch' \
