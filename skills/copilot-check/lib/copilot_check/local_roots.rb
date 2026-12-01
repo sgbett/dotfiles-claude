@@ -59,6 +59,18 @@ module CopilotCheck
       [written, resolved(written)].compact.uniq.flat_map { |path| roots.filter_map { |root| below(root, path) } }.uniq
     end
 
+    # Each way +absolute+, an absolute path as a link gives it, goes into
+    # a root: the segments after a start of it that names one, as written
+    # or with symlinks on this machine resolved, its .. segments not yet
+    # resolved, as a link inside the repository may come before one.
+    def within(absolute)
+      parts = absolute.split(SEPARATOR).reject(&:empty?)
+      (0..parts.length).filter_map do |length|
+        start = self.class.lexical("#{SEPARATOR}#{parts.first(length).join(SEPARATOR)}")
+        parts.drop(length) if [start, resolved(start)].compact.any? { |path| root?(path) }
+      end.uniq
+    end
+
     # The repository paths +relative+, a path from the repository's root
     # that leaves it through "..", names from each root.
     def outside(relative)
@@ -75,6 +87,10 @@ module CopilotCheck
       Worktrees.new(@runner, directory: @checkout).paths
     rescue SkillSupport::GitError
       raise Unreadable
+    end
+
+    def root?(path)
+      roots.any? { |root| key(segments(root)) == key(segments(path)) }
     end
 
     # +path+ at or below +root+, or nil.

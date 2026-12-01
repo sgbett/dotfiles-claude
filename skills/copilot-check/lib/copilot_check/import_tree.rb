@@ -33,7 +33,7 @@ module CopilotCheck
       @budget = WalkBudget.new
       @blobs = BlobTexts.new(github, repository, @budget)
       @index = TreeIndex.new(entries)
-      @physical = PhysicalTargets.new(self, @index)
+      @physical = PhysicalTargets.new(self, @index, targets.roots)
       @targets = targets
       @protected = {}
       @gaps = []

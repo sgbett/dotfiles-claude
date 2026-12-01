@@ -16,6 +16,8 @@ module CopilotCheck
 
     # +roots+ is the LocalRoots; +home+ the home directory, nil when the
     # environment gives none.
+    attr_reader :roots
+
     def initialize(roots, home:)
       @roots = roots
       @home = home

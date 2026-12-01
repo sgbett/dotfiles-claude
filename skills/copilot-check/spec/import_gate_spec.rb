@@ -259,9 +259,34 @@ RSpec.describe CopilotCheck::PromotionGate, 'following the base\'s imports' do
     links = [link('alias', 'dir/sub'), link('.claude/rules/r.md', '../../alias/../hidden.md')]
     reads = [blob_read('../../alias/../hidden.md'), blob_read('dir/sub'), blob_read(files['dir/hidden.md'])]
 
-    output = gate(%w[dir/hidden.md hidden.md README.md], files, reads: reads, extra: links)
+    output = gate(%w[dir/hidden.md hidden.md dir/sub README.md], files, reads: reads, extra: links)
 
-    expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md hidden.md]])
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md hidden.md dir/sub]])
+  end
+
+  it 'follows an absolute link into a worktree segment by segment, a .. after it included' do
+    target = "#{sandbox.work_directory}/dir/sub"
+    files = { 'dir/hidden.md' => "H\n", 'dir/sub/keep.md' => "K\n" }
+    links = [link('alias', target), link('.claude/rules/r.md', '../../alias/../hidden.md')]
+    reads = [blob_read('../../alias/../hidden.md'), blob_read(target), worktree_listing(sandbox.work_directory),
+             blob_read(files['dir/hidden.md'])]
+
+    output = gate(%w[dir/hidden.md README.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[dir/hidden.md]])
+  end
+
+  it 'follows every link a segment may name, as Alias and alias on a base that tells them apart' do
+    files = { 'dir/hidden.md' => "D\n", 'dir/sub/k.md' => "K\n", 'first/hidden.md' => "F\n",
+              'first/sub/k.md' => "K\n" }
+    links = [link('Alias', 'first/sub'), link('alias', 'dir/sub'),
+             link('.claude/rules/r.md', '../../alias/../hidden.md')]
+    reads = [blob_read('../../alias/../hidden.md'), blob_read('first/sub'), blob_read('dir/sub'),
+             blob_read(files['first/hidden.md']), blob_read(files['dir/hidden.md'])]
+
+    output = gate(%w[first/hidden.md dir/hidden.md README.md], files, reads: reads, extra: links)
+
+    expect(held(output)).to eq([%w[protected_paths_changed], %w[first/hidden.md dir/hidden.md]])
   end
 
   it 'ends links that lead back into their own directory at the visit cap, holding, reading each link once' do

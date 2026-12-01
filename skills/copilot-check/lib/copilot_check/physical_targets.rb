@@ -1,63 +1,87 @@
 # frozen_string_literal: true
 
+require_relative 'local_roots'
 require_relative 'tree_index'
 require_relative 'walk_budget'
 
 module CopilotCheck
   # Where a symlink's target leads as a file system resolves it: each
-  # segment in turn from the link's directory, a link among them followed
-  # before a .. after it, so that alias/../x, alias a link to dir/sub, is
-  # dir/x, where ImportTargets, reading the .. as written, makes it x.
+  # segment in turn from the link's directory, or from the worktree root
+  # an absolute target names, a link among them followed before a .. after
+  # it, so that alias/../x, alias a link to dir/sub, is dir/x, where
+  # ImportTargets, reading the .. as written, makes it x. Every entry a
+  # segment may name is carried on, case variants and all, and every
+  # directory and link passed through is protected, as one put in its
+  # place would move what loads. Each link passed through is a visit on
+  # the WalkBudget, which bounds the fan-out.
   class PhysicalTargets
     SEPARATOR = '/'
     CURRENT = '.'
     PARENT = '..'
 
     # +tree+ is the ImportTree, which reads each link's target and
-    # protects it; +index+ its TreeIndex.
-    def initialize(tree, index)
+    # protects it; +index+ its TreeIndex; +roots+ the LocalRoots.
+    def initialize(tree, index, roots)
       @tree = tree
       @index = index
+      @roots = roots
     end
 
-    # +target+, +link+'s target, from the link's directory a segment at a
-    # time, a link among them followed before a .. after it; none where it
-    # leaves the repository, is absolute, or a link on the way can't be
-    # read.
+    # The repository paths +target+, +link+'s target, leads to; none for
+    # an absolute one outside every worktree root. Where it climbs out of
+    # the repository, the rest is read as written through the roots, as
+    # nothing outside the repository is in the tree.
     def resolve(link, target, links)
-      return [] if target.start_with?(SEPARATOR)
-
-      start = link['path'].split(SEPARATOR)[0...-1]
-      segments = target.split(SEPARATOR).inject(start) do |reached, part|
-        break unless reached
-
-        step(reached, part, links)
-      end
-      segments ? [segments.join(SEPARATOR)] : []
+      parts = target.split(SEPARATOR)
+      starts = if target.start_with?(SEPARATOR)
+                 @roots.within(target).map { |rest| [[], rest] }
+               else
+                 [[link['path'].split(SEPARATOR)[0...-1], parts]]
+               end
+      starts.flat_map { |segments, rest| walk(segments, rest, links) }.uniq
     end
 
     private
 
-    # +segments+ moved on by +part+; nil where that leaves the repository
-    # or can't be read.
-    def step(segments, part, links)
+    # The paths reached from +segments+, a path in the repository, by
+    # +parts+.
+    def walk(segments, parts, links)
+      return [segments.join(SEPARATOR)] if parts.empty?
+
+      part, *rest = parts
       case part
-      when '', CURRENT then segments
-      when PARENT then segments[0...-1] unless segments.empty?
-      else followed([*segments, part], links)
+      when '', CURRENT then walk(segments, rest, links)
+      when PARENT then segments.empty? ? leaving(rest) : walk(segments[0...-1], rest, links)
+      else through([*segments, part], links).flat_map { |reached| walk(reached, rest, links) }
       end
     end
 
-    # +segments+, or where the link they name leads, as resolve resolves
-    # it; nil where that can't be read.
-    def followed(segments, links)
-      link = @index.at(segments).find { |entry| SkillSupport::TreeEntry.link?(entry) }
-      return segments unless link
-      return if links >= ImportTree::MAX_LINKS
+    # Where +parts+, after a .. from the root, lead back into the
+    # repository, read as written.
+    def leaving(parts)
+      @roots.outside([PARENT, *parts].join(SEPARATOR))
+    end
 
-      @tree.protect(link['path'])
+    # Where +segments+ lead: themselves where the tree has nothing there,
+    # each entry's own path, and where each link among them leads.
+    def through(segments, links)
+      @tree.protect(segments.join(SEPARATOR))
+      entries = @index.at(segments)
+      return [segments] if entries.empty?
+
+      entries.flat_map do |entry|
+        SkillSupport::TreeEntry.link?(entry) ? linked(entry, links) : [entry['path'].split(SEPARATOR)]
+      end.uniq
+    end
+
+    def linked(link, links)
+      return @tree.gap(ImportTree::TOO_MANY_LINKS, link['path']) if links >= ImportTree::MAX_LINKS
+
+      @tree.visit!
       target = @tree.text(link, budget: WalkBudget::LINK_READS)
-      resolve(link, target, links + 1).first&.split(SEPARATOR) if target
+      return [] unless target
+
+      resolve(link, target, links + 1).map { |path| path.split(SEPARATOR) }
     end
   end
 end
