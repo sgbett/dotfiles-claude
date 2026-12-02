@@ -199,7 +199,7 @@ fi
 
 The copy is written to a temporary file and moved into place, so a failed copy leaves any working filter as it was; `refs/heads/master` names the branch even where a tag is also called `master`. If it prints that it couldn't copy, stop and tell the user.
 
-**3. Install the hook dispatcher** with the command in `<source>/SETUP.md`, under "Keeping marked documents in step". If `~/.claude/.git/hooks/pre-commit` already exists and differs from what that command writes, show it to the user and ask Replace/Skip rather than overwrite it. Never set `core.hooksPath`. The dispatcher does nothing until `scripts/hooks/pre-commit` is in the tree, and that hook runs on the Skills component's `skills/_support` and `skills/repo-consistency`.
+**3. Install the hook dispatcher** with the command in `<source>/SETUP.md`, under "Keeping marked documents in step". If `~/.claude/.git/hooks/pre-commit` already exists and differs from what that command writes, show it to the user and ask Replace/Skip; the command leaves an existing hook alone, so on Replace remove it first. Never set `core.hooksPath`. The dispatcher does nothing until `scripts/hooks/pre-commit` is in the tree, and that hook runs on the Skills component's `skills/_support` and `skills/repo-consistency`.
 
 **4. Check both are in place.** It prints nothing when they are:
 

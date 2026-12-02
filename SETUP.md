@@ -98,6 +98,9 @@ Some facts are stated in more than one file on purpose, such as a procedure an a
 
 ```bash
 hook="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/pre-commit"
+if [ -e "$hook" ] || [ -L "$hook" ]; then
+  echo "$hook already exists: merge the dispatcher into it by hand" >&2
+else
 cat > "$hook" <<'EOF'
 #!/bin/sh
 check="$(git rev-parse --show-toplevel)/scripts/hooks/pre-commit" || exit 1
@@ -107,6 +110,7 @@ echo "pre-commit: $check is not executable" >&2
 exit 1
 EOF
 chmod 755 "$hook"
+fi
 ```
 
 The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy. When that file is absent the commit goes ahead unchecked; when it is present but not executable the commit stops. Hooks and the settings filter run from copies in the git directory, except this in-step check, which is the committing worktree's own: every other hook stays in `.git/hooks` and keeps running, and the filter runs from the copy [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) installs. That keeps a checkout from running a branch's hook or filter, but doesn't make an untrusted branch safe to check out in `~/.claude`, whose checked-out tree is the live configuration Claude Code loads, and committing on a branch runs that branch's check. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
