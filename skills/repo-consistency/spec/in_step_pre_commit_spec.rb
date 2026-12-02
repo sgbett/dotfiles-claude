@@ -166,10 +166,30 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       expect(commit.last).to include('not changed: "lib/b.rb" lines 2-5')
     end
 
+    it 'judges a marked file that becomes a symlink as its blocks leaving the group, not as a fault' do
+      File.delete('a.md')
+      File.symlink('notes.md', 'a.md')
+      git('add', 'a.md')
+
+      expect(commit.last).to include("\"pair\" marks one block only:\n  \"lib/b.rb\" lines 2-5\n")
+    end
+
     context 'with a third block in the group' do
       before do
         write('c.md', ['<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->'])
         git('add', 'c.md')
+        expect(commit).to eq([true, ''])
+      end
+
+      it 'passes a marked file that becomes a symlink, and a symlink that becomes a marked file' do
+        File.delete('a.md')
+        File.symlink('notes.md', 'a.md')
+        git('add', 'a.md')
+        expect(commit).to eq([true, ''])
+
+        File.delete('a.md')
+        write('a.md', pair_md)
+        git('add', 'a.md')
         expect(commit).to eq([true, ''])
       end
 

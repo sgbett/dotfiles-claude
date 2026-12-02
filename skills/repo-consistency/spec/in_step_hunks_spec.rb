@@ -32,8 +32,16 @@ RSpec.describe RepoConsistency::InStep::Hunks do
     expect(lines('')).to eq(old: [], new: [], deleted_after: [])
   end
 
+  it 'reads a type change, printed as the old entry deleted and the new one added under one path, as both' do
+    diff = "diff --git a/a.md b/a.md\ndeleted file mode 100644\n--- a/a.md\n+++ /dev/null\n@@ -1,5 +0,0 @@\n" \
+           "-a\n-b\n-c\n-d\n-e\ndiff --git a/a.md b/a.md\nnew file mode 120000\n--- /dev/null\n+++ b/a.md\n" \
+           "@@ -0,0 +1 @@\n+target.md\n\\ No newline at end of file\n"
+
+    expect(lines(diff)).to eq(old: [1..5], new: [1..1], deleted_after: [0])
+  end
+
   it 'refuses output covering more than one file, or a hunk header it cannot read' do
-    expect { described_class.parse("#{header}#{header}") }
+    expect { described_class.parse("#{header}#{header.gsub('a.md', 'b.md')}") }
       .to raise_error(RepoConsistency::InStep::UnexpectedOutput, /more than one file/)
     expect { described_class.parse("#{header}@@ -x +1 @@\n") }
       .to raise_error(RepoConsistency::InStep::UnexpectedOutput, /hunk header/)

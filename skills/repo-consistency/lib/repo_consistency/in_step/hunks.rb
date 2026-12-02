@@ -19,9 +19,11 @@ module RepoConsistency
 
       module_function
 
-      # The Lines of +diff+, which must cover one file at most: every line of a
-      # patch's content starts with a sign, a space or a backslash, so only a
-      # header can start with either prefix.
+      # The Lines of +diff+, which must cover one path at most: every line of
+      # a patch's content starts with a sign, a space or a backslash, so only
+      # a header can start with either prefix. A path whose type changes, such
+      # as a file becoming a symlink, prints two headers alike, the old entry
+      # deleted and the new one added, and reads as both.
       def parse(diff)
         lines = diff.to_s.each_line(chomp: true).to_a
         one_path(lines)
@@ -32,7 +34,7 @@ module RepoConsistency
 
       def one_path(lines)
         headers = lines.select { |line| line.start_with?(FILE_HEADER) }
-        raise UnexpectedOutput, 'git diff printed more than one file' if headers.size > 1
+        raise UnexpectedOutput, 'git diff printed more than one file' if headers.uniq.size > 1
       end
 
       def hunk(line)
