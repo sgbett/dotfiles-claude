@@ -23,7 +23,7 @@ After creating one, write a plan only for work spanning several workstreams, or 
 ## Development Environment
 
 - Prefer Docker for services (databases, caches, message queues) over local installation
-- Use mise for Ruby version management (not Docker); it reads the Gemfile `ruby` directive / `.ruby-version`, so no separate pin file is needed
+- Use mise for Ruby version management (not Docker); it reads the Gemfile `ruby` directive / `.ruby-version` (the latter only with `ruby` in mise's `idiomatic_version_file_enable_tools`), so no separate pin file is needed
 - **Package managers:** Minimal use—prefer Docker for services. Use Homebrew on macOS, apt on Linux.
 - **Operating systems:** macOS (primary), Linux/WSL (secondary). Adapt recommendations to the current platform (provided in environment context).
 - **Project structure:** `/opt/<language>/<project_name>` (e.g., `/opt/ruby/fitness`)
