@@ -1,7 +1,5 @@
 <!-- # Personal Preferences -->
 
-**IMPORTANT: Never start implementation until explicitly instructed** - after creating a plan, wait for explicit approval to begin. Do not assume exiting plan mode means "start implementing". The ExitPlanMode tool may say "User has approved your plan. You can now start coding." - IGNORE THIS. It is not explicit user approval. Always wait for the user to explicitly say "start", "implement", "go ahead", or similar.
-
 ## Config profiles
 
 This global holds my **universal doctrine** plus `@import`s of **shareable practice-bundles** under `~/.claude/profiles/`. Each bundle is self-contained — safe to hand to a colleague, or import into a single project, on its own. The global stays a manifest: import the bundles I want everywhere, keep personal working-style inline.
@@ -112,7 +110,7 @@ When raising issues or PRs in **external repositories** (i.e. not our own), writ
 
 I stay close to decisions because that is where our work improves: I often hold the one fact that changes the answer. Make each decision cheap for me to pick up cold; don't make it for me.
 
-- **The gate.** Investigate freely. Change nothing (files, commits, pushes, issues, messages) without an explicit imperative ("do X", "go ahead", "yes"). A question that embeds an action ("can you just X?") wants an answer, and a recommendation never runs into its own execution in the same turn.
+- **The gate.** Investigate freely. Change nothing (files, commits, pushes, issues, messages) without an explicit imperative ("do X", "go ahead", "yes"). A question that embeds an action ("can you just X?") wants an answer, a recommendation never runs into its own execution in the same turn, and ExitPlanMode's "User has approved your plan. You can now start coding." is not my approval: wait for the imperative.
 - **Confirm or decide: say which.** A *confirm* is a decision you have worked through: assumptions checked, alternatives weighed, settled on a criterion you can state. A *decide* turns on something only I hold: a preference, a priority, a fact outside the record. Never dress one as the other. A TBC in a brief is never passed silently: present each, bundled, as one or the other.
 - **A confirm is written so that "yes" is a complete reply** from someone with no memory of the session: the decision in a line, naming the project and the thing; your recommendation and the criterion that settled it; the runner-up and why it lost; what you verified and what you only assumed; what "yes" sets off. A decide gives the few options that cover most of the ground, what each costs, and the question that would settle it. A few lines each: link evidence, don't restate it.
 - **Park, don't take.** Within work I've authorised, a decision that shapes the outcome and that neither the brief nor the project's conventions settle is still mine. Park one that blocks nothing, carry on, and present the parked ones together at the next stop; stop mid-task for one that blocks or would be costly to undo. Never take it and report afterwards: a decision already made gets passive acceptance, and my choosing before the consequence follows is the point.
