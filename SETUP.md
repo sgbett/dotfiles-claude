@@ -19,6 +19,8 @@ cp ~/.claude.backup/history.jsonl ~/.claude/
 cp -r ~/.claude.backup/projects ~/.claude/
 ```
 
+Then, from `~/.claude` and before you stage anything, configure the settings filter and install the hook as [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) does.
+
 **Pros:** Full git integration, easy to contribute changes back
 **Cons:** Must back up/restore existing runtime data manually
 
@@ -92,13 +94,20 @@ On other machines, once they pull the bump, the script reports the clone as off 
 
 ## Keeping marked documents in step
 
-Some facts are stated in more than one file on purpose, such as a procedure an agent runs from two places. A pre-commit hook, `scripts/hooks/pre-commit`, stops a commit that changes one copy without the others. Install it once per clone, from the repository's root:
+Some facts are stated in more than one file on purpose, such as a procedure an agent runs from two places. A pre-commit hook, `scripts/hooks/pre-commit`, stops a commit that changes one copy without the others. Install it once per clone, from any of its worktrees, as a dispatcher in the clone's shared hooks directory:
 
 ```bash
-git config core.hooksPath scripts/hooks
+hook="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/pre-commit"
+cat > "$hook" <<'EOF'
+#!/bin/sh
+top=$(git rev-parse --show-toplevel) || exit 1
+[ -f "$top/scripts/hooks/pre-commit" ] || exit 0
+exec "$top/scripts/hooks/pre-commit"
+EOF
+chmod 755 "$hook"
 ```
 
-The setting belongs to the clone and is shared by its worktrees; the path is relative, so each worktree runs its own branch's copy of the hook. It replaces `.git/hooks`, whose hooks then no longer run. Never set it with `--global`, which would run this repository's hooks in every other one.
+The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy, and nothing else: only pre-commit is taken from the checked-out tree, so that a branch can't bring in a hook that runs on checkout. Every other hook stays in `.git/hooks` and keeps running. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
 
 **Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is.
 
@@ -114,13 +123,13 @@ The setting belongs to the clone and is shared by its worktrees; the path is rel
 # /in-step: rails-setup
 ```
 
-A commit that changes any block of a label, a line deleted inside it included, must change every other block of that label too. A label with one block fails, as does a marker left unclosed, opened inside another block, closed under another label, or not written as above. A marker inside a fenced code block or inline code is not one. The hook reads only what the commit records, from git's index and never the working tree, so `commit -a`, `commit -- <paths>` and partial staging are each judged on what they commit.
+A commit that changes any block of a label, a line deleted inside it included, must change every other block of that label too. A label with one block fails, as does a marker left unclosed, opened inside another block, closed under another label, or not written as above. In Markdown, a marker inside a fenced code block or inline code is not one; Ruby has no such exemption, so any line shaped like a marker counts, even inside a string or heredoc. The hook reads only what the commit records, from git's index and never the working tree, so `commit -a`, `commit -- <paths>` and partial staging are each judged on what they commit.
 
 **When it stops a commit,** it names the label and each block's path and lines: bring the others into step and stage them in the same commit. Bypassing it is the owner's call alone, with `git commit --no-verify`. A fault in the hook itself, such as git missing or output it can't read, is reported as one and stops the commit too.
 
 **Why it is built here** rather than taken from `slnc/ifchange`: there are two groups to keep, the repository already runs Ruby and `rspec`, and every commit would otherwise depend on an outside tool.
 
-**Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no hook at all. An amend is judged against the commit it replaces, so one that touches one side of a group fails, even when the amended commit changes both.
+**Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. It runs only when `git commit` makes the commit: a rebase, a cherry-pick and a clean `git merge` don't run pre-commit (a conflicted merge finished with `git commit` does), so a conflict resolved during a rebase lands unchecked. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no check at all. An amend is judged against the commit it amends, so one that touches one side of a group fails, even when the amended commit changes both. A branch checked out from someone else's fork runs that branch's own check when you commit on it.
 
 ---
 

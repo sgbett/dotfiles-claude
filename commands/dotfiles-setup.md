@@ -165,7 +165,44 @@ git branch -m master
 git branch --set-upstream-to=origin/master master
 ```
 
-### Step 9: Report Results
+### Step 9: Configure the Settings Filter and the Hook
+
+Only when `~/.claude` is a clone (Step 8 set up git tracking), and before anything in it is staged. The `strip-automode` filter keeps machine-local settings out of the repository; it and the hook dispatcher live in `.git/`, where neither a clone nor `git init` puts them. Run each block from `~/.claude`.
+
+**1. Restore what the filter needs.** Step 5 installs neither `.gitattributes` nor `scripts/automode-filter`, and once configured the filter is required, so every git command that reads `settings.json` fails while the script is missing. Restore both from the index Step 8's reset set (in a clone this changes nothing), then check that `jq`, which the script runs, is installed:
+
+```bash
+cd ~/.claude
+git restore -- .gitattributes scripts/automode-filter
+command -v jq
+```
+
+If `jq` is missing, stop and ask the user to install it (`brew install jq` on macOS, `apt install jq` on Linux); don't configure the filter without it.
+
+**2. Configure the filter,** as `.gitattributes`'s comment gives it:
+
+```bash
+git config filter.strip-automode.clean 'sh "$(git rev-parse --git-common-dir)/../scripts/automode-filter" clean'
+git config filter.strip-automode.smudge 'sh "$(git rev-parse --git-common-dir)/../scripts/automode-filter" smudge'
+git config filter.strip-automode.required true
+```
+
+**3. Install the hook dispatcher** with the command in `<source>/SETUP.md`, under "Keeping marked documents in step". If `~/.claude/.git/hooks/pre-commit` already exists, show it to the user and ask Replace/Skip rather than overwrite it. Never set `core.hooksPath`. The dispatcher does nothing until `scripts/hooks/pre-commit` is in the tree, and that hook runs on the Skills component's `skills/_support` and `skills/repo-consistency`.
+
+**4. Check both are in place.** It prints nothing when they are:
+
+```bash
+cd ~/.claude
+[ "$(git check-attr filter -- settings.json)" = "settings.json: filter: strip-automode" ] || echo "settings.json has no strip-automode attribute"
+{ [ "$(git config --get filter.strip-automode.required)" = true ] && git config --get filter.strip-automode.clean > /dev/null && git config --get filter.strip-automode.smudge > /dev/null; } || echo "the filter isn't configured"
+[ "$(printf '{}' | sh scripts/automode-filter clean)" = "{}" ] || echo "the filter script doesn't run"
+[ -z "$(git config --get core.hooksPath)" ] || echo "core.hooksPath is set, so .git/hooks isn't read"
+[ -x "$(git rev-parse --path-format=absolute --git-common-dir)/hooks/pre-commit" ] || echo "no hook dispatcher"
+```
+
+Otherwise list what it printed for the user and don't report them as in place. A `core.hooksPath` set with `--global` belongs to the user's other repositories too, so unsetting it is their call.
+
+### Step 10: Report Results
 
 ```
 ✓ Dotfiles setup complete
@@ -183,6 +220,7 @@ Installed components:
 Vendored skills: ai-software-architect at its pin
 Non-code conventions: /opt/claude/CLAUDE.md linked
 Git tracking: Enabled
+Settings filter and hook: in place
 
 Next steps:
   - Review ~/.claude/CLAUDE.md and customise for your preferences
@@ -190,7 +228,7 @@ Next steps:
   - Run /help to see available commands
 ```
 
-Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
+Report the filter and hook as in place only when Step 9's check printed nothing; otherwise name what it printed. Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
 
 ## Error Handling
 
@@ -203,6 +241,7 @@ Report "at its pin" only when all three Step 6 checks passed. Otherwise the line
 | Installed `vendor-setup.sh` differs from the source's | Don't run it; warn that it isn't the pinned script (Step 6) |
 | `vendor-setup.sh` exits 1 | Show its output; never change the vendor clone (Step 6) |
 | A vendored skill isn't the source's symlink | List it; don't report the pin (Step 6) |
+| `jq` missing, or Step 9's check prints anything | Don't report the filter and hook as in place; tell the user what's missing (Step 9) |
 
 ## Notes
 
