@@ -144,7 +144,7 @@ The owner's, on 1 December 2026:
 
 ## Recommendation
 
-The rules are now stated in [`profiles/work-organisation.md`](../profiles/work-organisation.md#documents-that-restate-each-other), which is the live statement; this section records the recommendation as made.
+The rules are now stated in [`profiles/work-organisation.md`](../profiles/work-organisation.md#documents-that-restate-each-other) and, for memories, in the global [`CLAUDE.md`](../CLAUDE.md) under "Weigh every account by its source": those two are the live statement; this section records the recommendation as made.
 
 1. **Rules.** Say which side wins: the live rule over a dated record, a source over its copy, a rules file over a memory. Supersede a dated record rather than rewrite it: mark it and link to what replaced it. When a rule changes, find and fix its restatements in the same change, since drift comes in bursts after rule changes. Correct a stale restatement rather than delete it, unless a link takes its place. Link rather than restate where a link serves the reader.
 2. **On-demand audit.** Test `/doctor prompt-audit` against the census findings, with the memory directory and the profiles passed by path, and record what it catches. Run it, or whatever replaces it, after a rule changes.

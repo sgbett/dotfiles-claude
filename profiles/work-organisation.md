@@ -18,8 +18,8 @@ When one document restates another and one side changes, the other goes stale.
 
 - **Which side wins.** The live rule wins over a dated record (a delivered plan, a review, an accepted ADR, a closed issue), and a source over its copy (a vendored file, an index line, an example). Open issues and live documents aren't records: they're still edited in place.
 - **Supersede a dated record, don't rewrite it.** A record that a later decision overtakes is marked "Superseded by" with a link to what replaced it, and otherwise left as written; a clarifying edit is fine.
-- **When a rule changes, fix its restatements in the same change.** Within the repository, each is corrected or replaced by a link; copies in other repositories follow.
-- **A conflict met mid-task is named, not settled silently.** Act on the side that wins, name both, and fix the other or record it as an out-of-scope fix. Where neither is clearly the source or the live one, ask rather than pick.
+- **When a rule changes, fix its restatements in the same change.** Within the repository, each live restatement is corrected or replaced by a link, and a dated record is superseded as above; copies in other repositories follow. Link rather than restate where a link serves the reader.
+- **A conflict met mid-task is named, not settled silently.** Act on the side that wins, name both, and fix the other, as an out-of-scope fix where it lies beyond the task. Where neither is clearly the source or the live one, ask rather than pick.
 
 ## HLR (High-Level Requirement) issues
 
