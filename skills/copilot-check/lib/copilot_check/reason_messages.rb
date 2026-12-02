@@ -61,7 +61,8 @@ module CopilotCheck
                            'the base branch, then run /copilot-check again.',
       fork_pull_request: "The pull request comes from a fork someone else owns: they aren't trusted, yet control " \
                          'the code the verifiers read and the fixes would build on, and a yes means Phase 4 runs ' \
-                         "the fork's specs and linter as the owner. Ask the user whether to go on, saying so; on a " \
+                         "the fork's specs and linter as the owner, and each commit on its branch runs the " \
+                         "branch's own scripts/hooks/pre-commit. Ask the user whether to go on, saying so; on a " \
                          'yes, run setup again with accept_with added, which holds while pull_request.head is the ' \
                          'head.',
       scripts_unreviewed: 'The checkout these scripts run from has changes under skills/copilot-check or ' \

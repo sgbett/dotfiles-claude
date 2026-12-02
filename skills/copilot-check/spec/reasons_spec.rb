@@ -59,9 +59,10 @@ RSpec.describe CopilotCheck::Reasons do
     end
   end
 
-  it "says in the fork's ask that a yes means Phase 4 runs the fork's specs and linter as the owner" do
+  it "says in the fork's ask that a yes means Phase 4 runs the fork's specs, linter and pre-commit as the owner" do
     expect(described_class::MESSAGES[:fork_pull_request])
       .to include("a yes means Phase 4 runs the fork's specs and linter as the owner")
+      .and include("each commit on its branch runs the branch's own scripts/hooks/pre-commit")
   end
 
   it "asks about the scripts under the reason the shared examination gives, naming this skill's directory" do
