@@ -44,7 +44,7 @@ The command will:
 2. Let you select which components to install (checkboxes)
 3. Handle collisions (replace/merge/skip)
 4. Clone the vendored architecture skills at their pin, when you install Skills (see [Vendor dependencies](#vendor-dependencies))
-5. Optionally set up git tracking
+5. Optionally set up git tracking, with the settings filter and the commit hook's dispatcher
 
 **Pros:** Selective installation, handles existing files gracefully, preserves runtime data
 **Cons:** Requires Claude Code to be running
@@ -100,14 +100,16 @@ Some facts are stated in more than one file on purpose, such as a procedure an a
 hook="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/pre-commit"
 cat > "$hook" <<'EOF'
 #!/bin/sh
-top=$(git rev-parse --show-toplevel) || exit 1
-[ -f "$top/scripts/hooks/pre-commit" ] || exit 0
-exec "$top/scripts/hooks/pre-commit"
+check="$(git rev-parse --show-toplevel)/scripts/hooks/pre-commit" || exit 1
+[ -x "$check" ] && exec "$check"
+[ -e "$check" ] || exit 0
+echo "pre-commit: $check is not executable" >&2
+exit 1
 EOF
 chmod 755 "$hook"
 ```
 
-The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy, and nothing else: only pre-commit is taken from the checked-out tree, so that a branch can't bring in a hook that runs on checkout. Every other hook stays in `.git/hooks` and keeps running. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
+The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy. When that file is absent the commit goes ahead unchecked; when it is present but not executable the commit stops. Hooks and the settings filter run from copies in the git directory, except this in-step check, which is the committing worktree's own: every other hook stays in `.git/hooks` and keeps running, and the filter runs from the copy [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) installs. That keeps a checkout from running a branch's hook or filter, but doesn't make an untrusted branch safe to check out in `~/.claude`, whose checked-out tree is the live configuration Claude Code loads, and committing on a branch runs that branch's check. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
 
 **Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is.
 
@@ -129,7 +131,7 @@ A commit that changes any block of a label, a line deleted inside it included, m
 
 **Why it is built here** rather than taken from `slnc/ifchange`: there are two groups to keep, the repository already runs Ruby and `rspec`, and every commit would otherwise depend on an outside tool.
 
-**Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. It runs only when `git commit` makes the commit: a rebase, a cherry-pick and a clean `git merge` don't run pre-commit (a conflicted merge finished with `git commit` does), so a conflict resolved during a rebase lands unchecked. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no check at all. An amend is judged against the commit it amends, so one that touches one side of a group fails, even when the amended commit changes both. A branch checked out from someone else's fork runs that branch's own check when you commit on it.
+**Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. It runs only when `git commit` makes the commit: a rebase, a cherry-pick and a clean `git merge` don't run pre-commit (a conflicted merge finished with `git commit` does), so a conflict resolved during a rebase lands unchecked. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no check at all. An amend is judged against the commit it amends, so one that touches one side of a group fails, even when the amended commit changes both. A branch checked out from someone else's fork runs that branch's own check when you commit on it. It judges one commit at a time, so a block can leave its group in one commit and rejoin it in a later one with other text, and neither commit fails.
 
 ---
 
