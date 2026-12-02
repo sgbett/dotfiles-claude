@@ -265,6 +265,33 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     end
   end
 
+  context 'with a block whose old copy the diff removes whole, its rewrite keeping a neighbouring line' do
+    let(:shared) { ['<!-- in-step: x -->', 'shared text', '<!-- /in-step: x -->'] }
+
+    before do
+      write('a.md', [*shared, 'Para one', 'Para two', 'Para three'])
+      write('b.md', shared)
+      write('c.md', ['existing line'])
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'fails the block moved down its file and rewritten, the other copy untouched' do
+      write('a.md', ['Para one', 'Para two', shared.first, 'DIVERGED TEXT', 'Para three', shared.last])
+      git('add', 'a.md')
+
+      expect(commit.last).to include("  not changed: \"b.md\" lines 1-3\n")
+    end
+
+    it 'fails the block moved to another file and rewritten, the other copy untouched' do
+      write('a.md', ['Para one', 'Para two', 'Para three'])
+      write('c.md', ['<!-- in-step: x -->', 'DIVERGED', 'existing line', '<!-- /in-step: x -->'])
+      git('add', 'a.md', 'c.md')
+
+      expect(commit.last).to include("  not changed: \"b.md\" lines 1-3\n")
+    end
+  end
+
   it 'counts a deletion against the block it was in, not the next, when an earlier block of its label leaves' do
     block = ->(*lines) { ['<!-- in-step: x -->', *lines, '<!-- /in-step: x -->'] }
     write('a.md', [*block.call('z'), *block.call('a1', 'gone'), *block.call('a2', 'more')])

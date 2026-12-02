@@ -99,19 +99,21 @@ module RepoConsistency
       Sides = Struct.new(:added, :removed, :labels, keyword_init: true)
 
       # The index's blocks a change touches, new ones included, and the labels
-      # a change to an existing block touches. A label that gains a block
-      # whole and loses one whole in the same commit counts as touched too,
-      # since a block moved and rewritten reads as just that.
+      # a change to an existing block touches. A label that loses a block
+      # whole and gains one in the same commit, whole or with new text,
+      # counts as touched too, since a block moved and rewritten reads as
+      # just that, whichever lines the diff happens to keep.
       def touched(index, base, edits)
         sides = edits.map { |change, lines| sides(index, base, change, lines) }
         added = sides.flat_map(&:added)
-        touched = Touched.new(blocks: Set.new(added), labels: moved(added, sides), left: [])
+        gained = added + sides.flat_map(&:labels).flat_map(&:changed)
+        touched = Touched.new(blocks: Set.new(added), labels: moved(gained, sides), left: [])
         sides.flat_map(&:labels).each { |label| touch(touched, label) }
         touched
       end
 
-      def moved(added, sides)
-        Set.new(added.map(&:label) & sides.flat_map(&:removed).map(&:label))
+      def moved(gained, sides)
+        Set.new(gained.map(&:label) & sides.flat_map(&:removed).map(&:label))
       end
 
       def sides(index, base, change, lines)
