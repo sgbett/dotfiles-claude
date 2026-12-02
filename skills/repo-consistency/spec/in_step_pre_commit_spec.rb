@@ -149,6 +149,18 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     expect(commit.last).to include("not changed: \"a.md\" lines 5-7\n  changed:     \"a.md\" lines 1-3\n")
   end
 
+  it 'reports a launcher that is there but not executable as missing or not executable' do
+    top = sandbox.path('copy')
+    FileUtils.mkdir_p([File.join(top, 'scripts', 'hooks'), File.join(top, 'skills', '_support', 'bin')])
+    FileUtils.cp(File.join(repository_root, 'scripts', 'hooks', 'pre-commit'), File.join(top, 'scripts', 'hooks'))
+    File.write(File.join(top, 'skills', '_support', 'bin', 'ruby-launch'), "#!/bin/sh\nexit 0\n")
+
+    _stdout, stderr, status = Open3.capture3(File.join(top, 'scripts', 'hooks', 'pre-commit'))
+
+    expect(status.exitstatus).to eq(1)
+    expect(stderr).to end_with("/skills/_support/bin/ruby-launch is missing or not executable\n")
+  end
+
   it 'passes commits without markers, the first one included' do
     write('README.md', ['# A project'])
     write('lib/a.rb', ['A = 1'])

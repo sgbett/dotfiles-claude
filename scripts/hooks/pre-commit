@@ -7,7 +7,7 @@ unset CDPATH # a CDPATH match makes cd print the directory it chose
 top=$(cd -P -- "$(dirname -- "$0")/../.." && pwd) || exit 1
 launch="$top/skills/_support/bin/ruby-launch"
 if [ ! -x "$launch" ]; then
-  echo "in-step: fault in the hook itself, not drift; the commit stops until it is fixed: $launch is missing" >&2
+  echo "in-step: fault in the hook itself, not drift; the commit stops until it is fixed: $launch is missing or not executable" >&2
   exit 1
 fi
 exec "$launch" "$top/skills/repo-consistency/lib/in-step.rb"
