@@ -33,13 +33,18 @@ module RepoConsistency
     # indented three spaces at most as a fence is, so one quoted in a fence,
     # in an indented code block or in inline code is not taken for a real one.
     class Markers
-      TOKEN = 'in-step:'
+      # An extended regular expression, for git grep with -i, that matches
+      # every candidate line of either style, so that no file holding one goes
+      # unread.
+      TOKEN = '(<!--|#)[[:space:]]*/?[[:space:]]*in[-_]?step[[:space:]]*:'
       Style = Struct.new(:marker, :candidate, keyword_init: true)
+      # A candidate takes the token's near misses, in any case, so that a typo
+      # fails as malformed rather than passing unread.
       STYLES = {
         '.md' => Style.new(marker: %r{\A {0,3}<!--\s*(?<close>/?)in-step:\s*(?<label>[a-z0-9-]+)\s*-->\s*\z},
-                           candidate: %r{\A {0,3}<!--\s*/?in-step:}),
+                           candidate: %r{\A {0,3}<!--\s*/?\s*in[-_]?step\s*:}i),
         '.rb' => Style.new(marker: %r{\A\s*#\s*(?<close>/?)in-step:\s*(?<label>[a-z0-9-]+)\s*\z},
-                           candidate: %r{\A\s*#\s*/?in-step:})
+                           candidate: %r{\A\s*#\s*/?\s*in[-_]?step\s*:}i)
       }.freeze
 
       Parse = Struct.new(:blocks, :faults, keyword_init: true)

@@ -72,6 +72,14 @@ RSpec.describe RepoConsistency::InStep::Markers do
     expect(fault('a.rb', '# in-step: two words')).to eq([:malformed, 1, nil, nil])
   end
 
+  it 'fails a near miss of the token as malformed rather than passing it unread' do
+    ['<!-- instep: x -->', '<!-- in-step : x -->', '<!-- In-Step: x -->', '<!-- in_step: x -->',
+     '<!-- / in-step: x -->'].each do |line|
+      expect(fault('a.md', line)).to eq([:malformed, 1, nil, nil]), line
+    end
+    expect(fault('a.rb', '# InStep: x')).to eq([:malformed, 1, nil, nil])
+  end
+
   it 'fails a Markdown fence left open over a line shaped like a marker, naming the line that opened it' do
     expect(fault('a.md', '<!-- in-step: a -->', 'x', '```', '<!-- /in-step: a -->'))
       .to eq([:unclosed_fence, 3, nil, 'a'])

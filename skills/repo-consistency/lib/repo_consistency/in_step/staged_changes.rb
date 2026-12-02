@@ -109,7 +109,7 @@ module RepoConsistency
 
       # git grep exits 1 for no match.
       def holders(cached: false, tree: nil)
-        arguments = ['grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-F',
+        arguments = ['grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-i', '-E',
                      '-e', Markers::TOKEN, *tree, '--']
         @git.run(*GIT, *arguments, allowed: [0, 1]).stdout.scrub.split("\0")
       end

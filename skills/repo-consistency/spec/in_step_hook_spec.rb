@@ -20,7 +20,8 @@ RSpec.describe RepoConsistency::InStep::Hook do
   end
 
   def grep(cached: false, tree: nil)
-    git('grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-F', '-e', 'in-step:', *tree, '--')
+    git('grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-i', '-E',
+        '-e', RepoConsistency::InStep::Markers::TOKEN, *tree, '--')
   end
 
   def run_hook(runner = fake_runner)
