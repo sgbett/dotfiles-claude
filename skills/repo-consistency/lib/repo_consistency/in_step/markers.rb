@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+module RepoConsistency
+  module InStep
+    # A labelled block, from its opening marker's line to its closing one's,
+    # both included, so that a change to a marker is a change to the block.
+    Block = Struct.new(:label, :path, :first_line, :last_line, keyword_init: true) do
+      def overlaps?(ranges)
+        ranges.any? { |range| range.first <= last_line && first_line <= range.last }
+      end
+    end
+
+    # A marker that leaves a file's blocks unreadable: +kind+ is :unclosed,
+    # :nested, :mismatched or :malformed, and +open_label+ the block open at
+    # +line+, if any.
+    Fault = Struct.new(:kind, :path, :line, :label, :open_label, keyword_init: true)
+
+    # The blocks a file marks, read from its text alone. The comment style
+    # follows the extension, and a file of any other kind marks nothing. In
+    # Markdown, a marker must be a line of its own outside a fenced code block,
+    # so one quoted in a fence or in inline code is not taken for a real one.
+    class Markers
+      TOKEN = 'in-step:'
+      Style = Struct.new(:marker, :candidate, keyword_init: true)
+      STYLES = {
+        '.md' => Style.new(marker: %r{\A\s*<!--\s*(?<close>/?)in-step:\s*(?<label>[a-z0-9-]+)\s*-->\s*\z},
+                           candidate: %r{\A\s*<!--\s*/?in-step:}),
+        '.rb' => Style.new(marker: %r{\A\s*#\s*(?<close>/?)in-step:\s*(?<label>[a-z0-9-]+)\s*\z},
+                           candidate: %r{\A\s*#\s*/?in-step:})
+      }.freeze
+
+      Parse = Struct.new(:blocks, :faults, keyword_init: true)
+
+      def self.marked?(path)
+        STYLES.key?(File.extname(path.to_s))
+      end
+
+      # The blocks of +text+, the content of +path+, and its first fault, if
+      # any. Reading stops at a fault, since every marker after it is in doubt.
+      def self.parse(path, text)
+        new(path).parse(text)
+      end
+
+      def initialize(path)
+        @path = path
+        @style = STYLES.fetch(File.extname(path))
+        @blocks = []
+        @open_label = nil
+        @open_line = nil
+      end
+
+      def parse(text)
+        candidates(text).each do |line, number|
+          fault = read_marker(line, number)
+          return Parse.new(blocks: @blocks, faults: [fault]) if fault
+        end
+        faults = @open_label ? [fault(:unclosed, @open_line, @open_label)] : []
+        Parse.new(blocks: @blocks, faults: faults)
+      end
+
+      private
+
+      # Each line that looks like a marker, with its number. A malformed one
+      # is still a candidate, so that a typo fails rather than passing unread.
+      def candidates(text)
+        lines(text).each_with_index.filter_map do |(line, fenced), index|
+          [line, index + 1] if !fenced && @style.candidate.match?(line)
+        end
+      end
+
+      def lines(text)
+        return SkillSupport::Markdown.lines_with_fences(text) if File.extname(@path) == '.md'
+
+        text.to_s.each_line(chomp: true).map { |line| [line, false] }
+      end
+
+      def read_marker(line, number)
+        match = @style.marker.match(line)
+        return fault(:malformed, number, nil) unless match
+
+        match[:close].empty? ? open_block(match[:label], number) : close_block(match[:label], number)
+      end
+
+      def open_block(label, number)
+        return fault(:nested, number, label) if @open_label
+
+        @open_label = label
+        @open_line = number
+        nil
+      end
+
+      def close_block(label, number)
+        return fault(:mismatched, number, label) unless label == @open_label
+
+        @blocks << Block.new(label: label, path: @path, first_line: @open_line, last_line: number)
+        @open_label = nil
+        nil
+      end
+
+      def fault(kind, line, label)
+        open_label = kind == :unclosed ? nil : @open_label
+        Fault.new(kind: kind, path: @path, line: line, label: label, open_label: open_label)
+      end
+    end
+  end
+end

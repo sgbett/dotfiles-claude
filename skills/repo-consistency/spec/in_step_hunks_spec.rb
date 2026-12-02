@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require_relative '../lib/repo_consistency/in_step/hunks'
+
+RSpec.describe RepoConsistency::InStep::Hunks do
+  let(:header) { "diff --git a/a.md b/a.md\nindex 1111111..2222222 100644\n--- a/a.md\n+++ b/a.md\n" }
+
+  def lines(diff)
+    described_class.parse(diff).to_h
+  end
+
+  it "reads each hunk's lines on both sides, a left-out count being one" do
+    diff = "#{header}@@ -3 +3 @@ heading\n-old\n+new\n@@ -10,2 +10,3 @@\n-a\n-b\n+c\n+d\n+e\n"
+
+    expect(lines(diff)).to eq(old: [3..3, 10..11], new: [3..3, 10..12])
+  end
+
+  it 'gives a pure deletion lines on the old side only, and a pure addition on the new side only' do
+    diff = "#{header}@@ -5,2 +4,0 @@\n-gone\n-gone\n@@ -9,0 +8,2 @@\n+added\n+added\n"
+
+    expect(lines(diff)).to eq(old: [5..6], new: [8..9])
+  end
+
+  it 'reads a content line that looks like a header as content' do
+    diff = "#{header}@@ -1 +1 @@\n-@@ -1 +1 @@\n+diff --git a/x b/x\n"
+
+    expect(lines(diff)).to eq(old: [1..1], new: [1..1])
+  end
+
+  it 'reads no output, a rename alone, as no line changed' do
+    expect(lines('')).to eq(old: [], new: [])
+  end
+
+  it 'refuses output covering more than one file, or a hunk header it cannot read' do
+    expect { described_class.parse("#{header}#{header}") }
+      .to raise_error(RepoConsistency::InStep::UnexpectedOutput, /more than one file/)
+    expect { described_class.parse("#{header}@@ -x +1 @@\n") }
+      .to raise_error(RepoConsistency::InStep::UnexpectedOutput, /hunk header/)
+  end
+end

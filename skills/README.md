@@ -38,6 +38,8 @@ exit SkillSupport::Cli.run('record', reasons: Do::Reasons::RECORD) { Do::Record.
 
 `launcher_spec.rb` fails if a stub differs from `bin_stub` or isn't executable, or an entry doesn't begin with the preamble.
 
+`repo-consistency/lib/in-step.rb` is the one entry with no `bin/` stub: a git hook, `scripts/hooks/pre-commit`, runs it through `ruby-launch`, and it prints only to stderr, outside [the contract](#the-contract) ([`SETUP.md`](../SETUP.md) says how to install it).
+
 ## Runtime
 
 - **This repository's Ruby.** Claude Code's `PATH` has the Ruby of the directory it started in, possibly 2.x, so `ruby-launch` runs `mise which ruby` in its own directory, where this repository's `.ruby-version` applies, falling back to `ruby`. It lets mise read no config or tool-versions file but `mise.toml`, `.mise.toml` and `.tool-versions`, and no environment's or platform's `mise.<name>.toml`, so the check that a skill's scripts are the reviewed ones (`ScriptsCheckout`) covers every file that can pick another Ruby: those, Ruby's own `.ruby-version` and `Gemfile`, and mise's early-init `.miserc.toml` and `.config/miserc.toml`.

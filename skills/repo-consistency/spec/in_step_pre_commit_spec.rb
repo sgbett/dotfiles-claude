@@ -1,0 +1,151 @@
+# frozen_string_literal: true
+
+# The real hook, scripts/hooks/pre-commit, run by git in the sandbox's
+# repository, whose own configuration alone names it. Marker lines are built
+# from quoted strings, never a heredoc, so that this file holds no line the
+# hook would read as a Ruby marker.
+RSpec.describe 'scripts/hooks/pre-commit' do
+  let(:pair_md) { ['intro', '<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', 'outro'] }
+  let(:pair_rb) { ['A = 1', '# in-step: pair', '# one', '# two', '# /in-step: pair'] }
+
+  def write(path, lines)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, lines.map { |line| "#{line}\n" }.join)
+  end
+
+  def git(*arguments)
+    output, status = Open3.capture2e('git', *arguments)
+    raise "git #{arguments.join(' ')} failed: #{output}" unless status.success?
+
+    output
+  end
+
+  # The hook's stderr and whether git made the commit.
+  def commit(*arguments)
+    before = commits
+    _stdout, stderr, status = Open3.capture3('git', 'commit', '--quiet', '-m', 'change', *arguments)
+    expect(status.success?).to eq(commits > before), "exit #{status.exitstatus} but #{commits - before} commits"
+    [status.success?, stderr]
+  end
+
+  def commits
+    output, _stderr, status = Open3.capture3('git', 'rev-list', '--count', 'HEAD')
+    status.success? ? output.to_i : 0
+  end
+
+  def replace(lines, from, to)
+    lines.map { |line| line == from ? to : line }
+  end
+
+  before do
+    git('config', 'core.hooksPath', File.join(repository_root, 'scripts', 'hooks'))
+  end
+
+  context 'with a pair committed' do
+    before do
+      write('a.md', pair_md)
+      write('lib/b.rb', pair_rb)
+      write('notes.md', ['no markers here'])
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'fails a commit that changes one block, naming the others and how to bring them into step' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      git('add', 'a.md')
+
+      expect(commit).to eq([false, 'in-step: bring the others into step and stage them in this commit; blocks marked ' \
+                                   "\"pair\":\n  not changed: lib/b.rb lines 2-5\n  changed:     a.md lines 2-5\n"])
+    end
+
+    it 'passes a commit that changes every block, one that renames a file, and one that touches no block' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+
+      git('mv', 'a.md', 'c.md')
+      expect(commit).to eq([true, ''])
+
+      write('c.md', [*replace(pair_md, 'two', 'TWO'), 'after the block'])
+      write('notes.md', ['changed'])
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'fails a deletion inside a block' do
+      write('a.md', pair_md - ['two'])
+      git('add', 'a.md')
+
+      expect(commit.last).to include('not changed: lib/b.rb lines 2-5', 'changed:     a.md lines 2-4')
+    end
+
+    it 'fails a label that marks one block only' do
+      write('c.md', ['<!-- in-step: alone -->', 'text', '<!-- /in-step: alone -->'])
+      git('add', 'c.md')
+
+      expect(commit.last).to eq('in-step: mark the block this one restates, or remove its markers; "alone" marks ' \
+                                "one block only:\n  c.md lines 1-3\n")
+    end
+
+    it 'fails an unclosed marker and a nested one' do
+      write('c.md', ['<!-- in-step: open -->', 'text'])
+      write('d.rb', ['# in-step: outer', '# in-step: inner', '# /in-step: inner', '# /in-step: outer'])
+      git('add', 'c.md', 'd.rb')
+
+      stderr = commit.last
+
+      expect(stderr).to include("unclosed marker \"open\":\n  c.md line 1\n")
+      expect(stderr).to include("nested marker \"inner\", inside \"outer\":\n  d.rb line 2\n")
+    end
+
+    it 'takes no marker from a fenced code block' do
+      write('c.md', ['```markdown', '<!-- in-step: shown -->', '<!-- /in-step: shown -->', '```'])
+      git('add', 'c.md')
+
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'judges only the paths `commit -- <path>` commits, whatever else is staged' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
+      git('add', 'a.md', 'lib/b.rb')
+
+      expect(commit('--', 'a.md').last).to include('not changed: lib/b.rb lines 2-5')
+
+      write('notes.md', ['changed'])
+      expect(commit('--', 'notes.md')).to eq([true, ''])
+    end
+
+    it 'judges what `commit -a` commits from the working tree' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      expect(commit('-a').last).to include('not changed: lib/b.rb lines 2-5')
+
+      write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
+      expect(commit('-a')).to eq([true, ''])
+    end
+
+    it 'judges the index, not a change left unstaged in the working tree' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
+      git('add', 'a.md')
+
+      expect(commit.last).to include('not changed: lib/b.rb lines 2-5')
+    end
+  end
+
+  it 'passes commits without markers, the first one included' do
+    write('README.md', ['# A project'])
+    write('lib/a.rb', ['A = 1'])
+    git('add', '.')
+    expect(commit).to eq([true, ''])
+
+    write('README.md', ['# A project', 'more'])
+    git('add', '.')
+    expect(commit).to eq([true, ''])
+  end
+
+  it 'is committed executable' do
+    expect(git('-C', repository_root, 'ls-files', '--stage', '--', 'scripts/hooks/pre-commit')).to start_with('100755 ')
+  end
+end

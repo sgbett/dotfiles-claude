@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops a commit that changes one block marked in-step without the others
+# (sgbett/dotfiles-claude#53). It runs this branch's own copy of the check,
+# beside it in the same checkout; SETUP.md says how to install it.
+
+unset CDPATH # a CDPATH match makes cd print the directory it chose
+top=$(cd -P -- "$(dirname -- "$0")/../.." && pwd) || exit 1
+launch="$top/skills/_support/bin/ruby-launch"
+if [ ! -x "$launch" ]; then
+  echo "in-step: fault in the hook itself, not drift; the commit stops until it is fixed: $launch is missing" >&2
+  exit 1
+fi
+exec "$launch" "$top/skills/repo-consistency/lib/in-step.rb"

@@ -90,6 +90,40 @@ On other machines, once they pull the bump, the script reports the clone as off 
 
 ---
 
+## Keeping marked documents in step
+
+Some facts are stated in more than one file on purpose, such as a procedure an agent runs from two places. A pre-commit hook, `scripts/hooks/pre-commit`, stops a commit that changes one copy without the others. Install it once per clone, from the repository's root:
+
+```bash
+git config core.hooksPath scripts/hooks
+```
+
+The setting belongs to the clone and is shared by its worktrees; the path is relative, so each worktree runs its own branch's copy of the hook. It replaces `.git/hooks`, whose hooks then no longer run. Never set it with `--global`, which would run this repository's hooks in every other one.
+
+**Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is.
+
+```markdown
+<!-- in-step: rails-setup -->
+...
+<!-- /in-step: rails-setup -->
+```
+
+```ruby
+# in-step: rails-setup
+...
+# /in-step: rails-setup
+```
+
+A commit that changes any block of a label, a line deleted inside it included, must change every other block of that label too. A label with one block fails, as does a marker left unclosed, opened inside another block, closed under another label, or not written as above. A marker inside a fenced code block or inline code is not one. The hook reads only what the commit records, from git's index and never the working tree, so `commit -a`, `commit -- <paths>` and partial staging are each judged on what they commit.
+
+**When it stops a commit,** it names the label and each block's path and lines: bring the others into step and stage them in the same commit. Bypassing it is the owner's call alone, with `git commit --no-verify`. A fault in the hook itself, such as git missing or output it can't read, is reported as one and stops the commit too.
+
+**Why it is built here** rather than taken from `slnc/ifchange`: there are two groups to keep, the repository already runs Ruby and `rspec`, and every commit would otherwise depend on an outside tool.
+
+**Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no hook at all. An amend is judged against the commit it replaces, so one that touches one side of a group fails, even when the amended commit changes both.
+
+---
+
 ## What gets installed
 
 | Item | Description |
