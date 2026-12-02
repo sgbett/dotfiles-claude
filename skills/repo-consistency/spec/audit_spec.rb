@@ -371,6 +371,34 @@ RSpec.describe RepoConsistency::Audit do
       expect(drift_of(repository)).to eq([["#{unshipped} copilot-check", "#{unshipped} do"]])
     end
 
+    it 'scans AGENTS.md and .claude/AGENTS.md, whatever their case, where the repository has no CLAUDE.md, ' \
+       '.claude/CLAUDE.md or CLAUDE.local.md' do
+      repository = answers
+      repository.files.delete('CLAUDE.md')
+      repository.files['AGENTS.md'] = "Run /do.\n"
+      repository.files['.claude/agents.md'] = "Finish with /copilot-check.\n"
+
+      expect(drift_of(repository)).to eq([["#{unshipped} copilot-check", "#{unshipped} do"]])
+    end
+
+    it 'scans neither AGENTS.md beside any of CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md, nor ' \
+       'CLAUDE.local.md itself' do
+      beside_root = answers('example-owner/beside-root')
+      beside_claude = answers('example-owner/beside-claude')
+      beside_claude.files.delete('CLAUDE.md')
+      beside_claude.files['.claude/CLAUDE.md'] = "# Project\n"
+      beside_local = answers('example-owner/beside-local')
+      beside_local.files.delete('CLAUDE.md')
+      beside_local.files['CLAUDE.local.md'] = "Run /transcript.\n"
+      repositories = [beside_root, beside_claude, beside_local]
+      repositories.each do |repository|
+        repository.files['AGENTS.md'] = "Run /do.\n"
+        repository.files['.claude/AGENTS.md'] = "Finish with /copilot-check.\n"
+      end
+
+      expect(drift_of(*repositories)).to eq([[], [], []])
+    end
+
     it 'reads a symlinked instruction file through the contents API, and counts a symlinked command file as shipped' do
       agents = answers('example-owner/agents')
       agents.files['CLAUDE.md'] += "Run /do.\n"

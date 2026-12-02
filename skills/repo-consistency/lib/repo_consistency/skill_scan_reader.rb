@@ -127,10 +127,8 @@ module RepoConsistency
     end
 
     def instruction_paths(entries)
-      paths = entries.keys.select do |path|
-        SkillSupport::TreeEntry.file?(entries[path]) && SkillPaths.instruction_file?(path)
-      end
-      paths.sort
+      files = entries.keys.select { |path| SkillSupport::TreeEntry.file?(entries[path]) }
+      SkillPaths.instruction_paths(files).sort
     end
 
     def reads(paths, links)

@@ -96,12 +96,20 @@ module RepoConsistency
       end
 
       def unread_instruction_files(paths)
-        instruction_files = paths.select do |path|
-          folded = path.downcase
-          %w[claude.md .claude/claude.md].include?(folded) ||
-            (folded.start_with?('.claude/rules/') && folded.end_with?('.md'))
-        end
-        (instruction_files - VendoredPaths::ALL).sort
+        (instruction_files(paths) - VendoredPaths::ALL).sort
+      end
+
+      # AGENTS.md and .claude/AGENTS.md only where none of CLAUDE.md,
+      # .claude/CLAUDE.md and CLAUDE.local.md is, the last never read.
+      def instruction_files(paths)
+        memory = named(paths, %w[claude.md .claude/claude.md])
+        fallback = memory.empty? && named(paths, %w[claude.local.md]).empty?
+        memory += named(paths, %w[agents.md .claude/agents.md]) if fallback
+        memory + paths.select { |path| path.downcase.start_with?('.claude/rules/') && path.downcase.end_with?('.md') }
+      end
+
+      def named(paths, names)
+        paths.select { |path| names.include?(path.downcase) }
       end
 
       def shipping_links(paths)
