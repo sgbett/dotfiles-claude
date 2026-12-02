@@ -7,6 +7,7 @@
 RSpec.describe 'scripts/hooks/pre-commit' do
   let(:pair_md) { ['intro', '<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', 'outro'] }
   let(:pair_rb) { ['A = 1', '# in-step: pair', '# one', '# two', '# /in-step: pair'] }
+  let(:owner_only) { "in-step: only the repository's owner may skip this check\n" }
 
   def write(path, lines)
     FileUtils.mkdir_p(File.dirname(path))
@@ -55,7 +56,8 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       git('add', 'a.md')
 
       expect(commit).to eq([false, 'in-step: bring the others into step and stage them in this commit; blocks marked ' \
-                                   "\"pair\":\n  not changed: lib/b.rb lines 2-5\n  changed:     a.md lines 2-5\n"])
+                                   "\"pair\":\n  not changed: \"lib/b.rb\" lines 2-5\n  " \
+                                   "changed:     \"a.md\" lines 2-5\n#{owner_only}"])
     end
 
     it 'passes a commit that changes every block, one that renames a file, and one that touches no block' do
@@ -77,7 +79,7 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       write('a.md', pair_md - ['two'])
       git('add', 'a.md')
 
-      expect(commit.last).to include('not changed: lib/b.rb lines 2-5', 'changed:     a.md lines 2-4')
+      expect(commit.last).to include('not changed: "lib/b.rb" lines 2-5', 'changed:     "a.md" lines 2-4')
     end
 
     it 'fails a label that marks one block only' do
@@ -85,7 +87,7 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       git('add', 'c.md')
 
       expect(commit.last).to eq('in-step: mark the block this one restates, or remove its markers; "alone" marks ' \
-                                "one block only:\n  c.md lines 1-3\n")
+                                "one block only:\n  \"c.md\" lines 1-3\n#{owner_only}")
     end
 
     it 'fails an unclosed marker and a nested one' do
@@ -95,8 +97,8 @@ RSpec.describe 'scripts/hooks/pre-commit' do
 
       stderr = commit.last
 
-      expect(stderr).to include("unclosed marker \"open\":\n  c.md line 1\n")
-      expect(stderr).to include("nested marker \"inner\", inside \"outer\":\n  d.rb line 2\n")
+      expect(stderr).to include("unclosed marker \"open\":\n  \"c.md\" line 1\n")
+      expect(stderr).to include("nested marker \"inner\", inside \"outer\":\n  \"d.rb\" line 2\n")
     end
 
     it 'takes no marker from a fenced code block' do
@@ -111,7 +113,7 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
       git('add', 'a.md', 'lib/b.rb')
 
-      expect(commit('--', 'a.md').last).to include('not changed: lib/b.rb lines 2-5')
+      expect(commit('--', 'a.md').last).to include('not changed: "lib/b.rb" lines 2-5')
 
       write('notes.md', ['changed'])
       expect(commit('--', 'notes.md')).to eq([true, ''])
@@ -119,7 +121,7 @@ RSpec.describe 'scripts/hooks/pre-commit' do
 
     it 'judges what `commit -a` commits from the working tree' do
       write('a.md', replace(pair_md, 'two', 'TWO'))
-      expect(commit('-a').last).to include('not changed: lib/b.rb lines 2-5')
+      expect(commit('-a').last).to include('not changed: "lib/b.rb" lines 2-5')
 
       write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
       expect(commit('-a')).to eq([true, ''])
@@ -130,7 +132,7 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))
       git('add', 'a.md')
 
-      expect(commit.last).to include('not changed: lib/b.rb lines 2-5')
+      expect(commit.last).to include('not changed: "lib/b.rb" lines 2-5')
     end
   end
 

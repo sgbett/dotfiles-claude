@@ -13,7 +13,8 @@ RSpec.describe RepoConsistency::InStep::Report do
 
     expect(described_class.render([problem])).to eq(
       "in-step: bring the others into step and stage them in this commit; blocks marked \"pair\":\n  " \
-      "not changed: b.rb lines 4-7\n  changed:     a.md lines 2-9\n"
+      "not changed: \"b.rb\" lines 4-7\n  changed:     \"a.md\" lines 2-9\n" \
+      "in-step: only the repository's owner may skip this check\n"
     )
   end
 
@@ -23,19 +24,27 @@ RSpec.describe RepoConsistency::InStep::Report do
 
     expect(described_class.render(problems)).to eq(
       "in-step: mark the block this one restates, or remove its markers; \"alone\" marks one block only:\n  " \
-      "c.md lines 1-3\n" \
+      "\"c.md\" lines 1-3\n" \
       'in-step: close the open block before opening another, as blocks do not nest; nested marker "b", ' \
-      "inside \"a\":\n  d.md line 5\n"
+      "inside \"a\":\n  \"d.md\" line 5\n" \
+      "in-step: only the repository's owner may skip this check\n"
     )
   end
 
-  it 'replaces control and formatting characters in a path, and offers no way round the check' do
-    problem = RepoConsistency::InStep::Check::Lone.new(block: block("e\e[2J\u202Ef.md\n", 1, 2))
+  it 'quotes a path, replacing control, formatting and separator characters and escaping quotes in it' do
+    problem = RepoConsistency::InStep::Check::Lone.new(block: block("e\e[2J\u202Ef\u2028g\u2029\"h\\.md\n", 1, 2))
 
-    output = described_class.render([problem])
+    expect(described_class.render([problem])).to include("  \"e?[2J?f?g?\\\"h\\\\.md?\" lines 1-2\n")
+  end
 
-    expect(output).to include("  e?[2J?f.md? lines 1-2\n")
-    expect(output).not_to match(/no-verify|bypass|skip/i)
+  it 'says only the owner may skip the check, once, and offers no way to' do
+    problems = [RepoConsistency::InStep::Check::Lone.new(block: block('c.md', 1, 3)),
+                RepoConsistency::InStep::Check::Lone.new(block: block('d.md', 1, 3, label: 'other'))]
+
+    output = described_class.render(problems)
+
+    expect(output.lines.grep(/skip/)).to eq(["in-step: only the repository's owner may skip this check\n"])
+    expect(output).not_to match(/no-verify|bypass|git commit|-n\b/i)
   end
 
   it 'reports a fault in the hook as one, on one line, cleaned' do

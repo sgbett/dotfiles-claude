@@ -6,9 +6,10 @@ require_relative 'markers'
 module RepoConsistency
   module InStep
     # What the hook prints on stderr, each problem leading with its fix. It
-    # names labels, paths and line numbers, never a file's text, and replaces
-    # any control or formatting character in a path, which could otherwise
-    # rewrite the terminal or reorder what it shows.
+    # names labels, paths and line numbers, never a file's text. A path is
+    # quoted, so it reads as data, and any control, formatting or separator
+    # character in it replaced, as one could rewrite the terminal, reorder
+    # what it shows or start a line that passes for the hook's own.
     module Report
       NAME = 'in-step'
       OUT_OF_STEP = 'bring the others into step and stage them in this commit'
@@ -18,12 +19,13 @@ module RepoConsistency
         mismatched: 'make the closing marker name the block it closes',
         malformed: 'write the marker as a label of a-z, 0-9 and -, on a line of its own'
       }.freeze
-      UNPRINTABLE = /[\p{Cc}\p{Cf}]/
+      OWNER_ONLY = "#{NAME}: only the repository's owner may skip this check\n".freeze
+      UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/
 
       module_function
 
       def render(problems)
-        problems.map { |problem| describe(problem) }.join
+        problems.map { |problem| describe(problem) }.join + OWNER_ONLY
       end
 
       # A fault in the hook itself, which stops the commit as drift would but
@@ -56,18 +58,24 @@ module RepoConsistency
         detail = fault.open_label ? ", inside \"#{fault.open_label}\"" : ''
         label = fault.label ? " \"#{fault.label}\"" : ''
         "#{NAME}: #{MARKER_FIXES.fetch(fault.kind)}; #{fault.kind} marker#{label}#{detail}:\n  " \
-          "#{clean(fault.path)} line #{fault.line}\n"
+          "#{quoted(fault.path)} line #{fault.line}\n"
       end
 
       def place(block)
-        "#{clean(block.path)} lines #{block.first_line}-#{block.last_line}"
+        "#{quoted(block.path)} lines #{block.first_line}-#{block.last_line}"
+      end
+
+      # A quote or backslash in the path is escaped, so the quotes around it
+      # are always its own.
+      def quoted(path)
+        "\"#{clean(path).gsub(/["\\]/) { |character| "\\#{character}" }}\""
       end
 
       def clean(text)
         text.to_s.scrub('?').gsub(UNPRINTABLE, '?')
       end
 
-      private_class_method :describe, :out_of_step, :lone, :marker_fault, :place, :clean
+      private_class_method :describe, :out_of_step, :lone, :marker_fault, :place, :quoted, :clean
     end
   end
 end
