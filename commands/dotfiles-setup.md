@@ -187,11 +187,17 @@ git restore -- .gitattributes
 
 ```bash
 cd ~/.claude
-git cat-file blob master:scripts/automode-filter > "$(git rev-parse --git-common-dir)/automode-filter"
-git config filter.strip-automode.clean 'sh "$(git rev-parse --git-common-dir)/automode-filter" clean'
-git config filter.strip-automode.smudge 'sh "$(git rev-parse --git-common-dir)/automode-filter" smudge'
-git config filter.strip-automode.required true
+gd=$(git rev-parse --git-common-dir)
+if t=$(mktemp "$gd/automode-filter.XXXXXX") && git cat-file blob refs/heads/master:scripts/automode-filter > "$t" && mv "$t" "$gd/automode-filter"; then
+  git config filter.strip-automode.clean 'sh "$(git rev-parse --git-common-dir)/automode-filter" clean'
+  git config filter.strip-automode.smudge 'sh "$(git rev-parse --git-common-dir)/automode-filter" smudge'
+  git config filter.strip-automode.required true
+else
+  rm -f "$t"; echo "couldn't copy master's scripts/automode-filter, so nothing was changed"
+fi
 ```
+
+The copy is written to a temporary file and moved into place, so a failed copy leaves any working filter as it was; `refs/heads/master` names the branch even where a tag is also called `master`. If it prints that it couldn't copy, stop and tell the user.
 
 **3. Install the hook dispatcher** with the command in `<source>/SETUP.md`, under "Keeping marked documents in step". If `~/.claude/.git/hooks/pre-commit` already exists and differs from what that command writes, show it to the user and ask Replace/Skip rather than overwrite it. Never set `core.hooksPath`. The dispatcher does nothing until `scripts/hooks/pre-commit` is in the tree, and that hook runs on the Skills component's `skills/_support` and `skills/repo-consistency`.
 
@@ -204,7 +210,7 @@ gd=$(git rev-parse --git-common-dir)
 { [ "$(git config --get filter.strip-automode.clean)" = 'sh "$(git rev-parse --git-common-dir)/automode-filter" clean' ] &&
   [ "$(git config --get filter.strip-automode.smudge)" = 'sh "$(git rev-parse --git-common-dir)/automode-filter" smudge' ] &&
   [ "$(git config --get filter.strip-automode.required)" = true ]; } || echo "the filter isn't configured as in 2"
-git cat-file blob master:scripts/automode-filter | cmp -s - "$gd/automode-filter" || echo "the filter's copy in $gd isn't master's scripts/automode-filter"
+git cat-file blob refs/heads/master:scripts/automode-filter | cmp -s - "$gd/automode-filter" || echo "the filter's copy in $gd isn't master's scripts/automode-filter"
 [ "$(printf '{}' | sh "$gd/automode-filter" clean)" = "{}" ] || echo "the filter script doesn't run"
 [ -z "$(git config --get core.hooksPath)" ] || echo "core.hooksPath is set, so .git/hooks isn't read"
 [ -x "$gd/hooks/pre-commit" ] || echo "no hook dispatcher"
