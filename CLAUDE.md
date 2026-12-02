@@ -27,7 +27,6 @@ After creating one, write a plan only for work spanning several workstreams, or 
 - **Package managers:** Minimal use—prefer Docker for services. Use Homebrew on macOS, apt on Linux.
 - **Operating systems:** macOS (primary), Linux/WSL (secondary). Adapt recommendations to the current platform (provided in environment context).
 - **Project structure:** `/opt/<language>/<project_name>` (e.g., `/opt/ruby/fitness`)
-- **Ruby version manager:** mise (migrated from rvm — see portfoliobuilder ADR-003)
 - **Database:** PostgreSQL (not SQLite)
 - **"Mystery" env vars:** a variable in the environment but named in no shell rc/dotfile may be sourced by `.zprofile`, which dynamically exports dev-env files via `export $(grep "^[^#;]" <file> | xargs)` — check that entry for the file(s) it loads.
 

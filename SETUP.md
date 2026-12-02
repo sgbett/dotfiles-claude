@@ -138,7 +138,7 @@ A commit that changes any block of a label, a line deleted inside it included, m
 | `mcp/` | Custom MCP servers |
 | `playbooks/` | Formalised procedures |
 | `docs/` | Reference documentation |
-| `.ruby-version` | Ruby version (rvm) |
+| `.ruby-version` | Ruby version, which mise reads |
 
 ## What gets preserved
 

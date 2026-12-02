@@ -20,7 +20,7 @@ Creates a new Rails project following personal conventions from `~/.claude/NEW-P
 | Setting | Value |
 |---------|-------|
 | Location | `/opt/ruby/<project-name>` |
-| Ruby manager | rvm |
+| Ruby manager | mise, pinned by `.ruby-version` |
 | Default branch | `master` (not main) |
 | Testing | RSpec (not Minitest) |
 | Database | PostgreSQL (not SQLite) |
@@ -46,7 +46,7 @@ Check latest stable versions:
 
 ```bash
 # Latest Ruby
-rvm list known | grep -E "^\[ruby-\]" | tail -5
+mise latest ruby
 
 # Latest Rails
 gem search ^rails$ --remote | head -1
@@ -62,17 +62,26 @@ gem search ^rails$ --remote | head -1
 # Create and enter directory
 mkdir -p /opt/ruby/<project-name>
 cd /opt/ruby/<project-name>
+```
 
-# Set Ruby version
-rvm install <ruby-version>  # if not already installed
-rvm use <ruby-version>
-echo "ruby-<version>" > .ruby-version
+<!-- in-step: rails-ruby-setup -->
+Pin the version in `.ruby-version`, which mise reads as it does the Gemfile's `ruby` directive, so the project needs no `mise.toml`. Write it as `ruby-<version>`, the form `rails new` writes, so the generator finds its own file identical rather than asking to overwrite it. mise reads `.ruby-version` only when its `idiomatic_version_file_enable_tools` setting includes `ruby`; if `mise settings get idiomatic_version_file_enable_tools` lacks it, run `mise settings add idiomatic_version_file_enable_tools ruby`.
 
+```bash
+echo "ruby-<ruby-version>" > .ruby-version
+mise install ruby
+mise exec -- ruby -v
+```
+
+mise switches Ruby when an activated shell next shows its prompt. A shell that never does, such as an agent's, runs each `gem`, `rails` and `bundle` command for the project through `mise exec --`, from the project's directory.
+<!-- /in-step: rails-ruby-setup -->
+
+```bash
 # Install Rails
-gem install rails -v <rails-version>
+mise exec -- gem install rails -v <rails-version>
 
 # Generate project
-rails new . --skip-test -d postgresql
+mise exec -- rails new . --skip-test -d postgresql
 ```
 
 ### Step 4: Configure Testing
@@ -214,7 +223,7 @@ kill %1
 | Error | Resolution |
 |-------|------------|
 | Directory exists | Warn and ask to proceed or choose different name |
-| Ruby version not found | Offer to install via rvm |
+| Ruby version not found | Offer to install it with `mise install ruby` |
 | Bundle install fails | Check for OpenSSL issues (see NEW-PROJECT-RAILS.md troubleshooting) |
 | Port 3000 in use | Note in output, suggest killing process |
 
