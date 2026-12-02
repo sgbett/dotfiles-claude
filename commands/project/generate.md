@@ -106,7 +106,7 @@ EOF
 
 HLR_URL=$(gh issue create \
     --repo "$OWNER/$REPO" \
-    --title "{plan_title}" \
+    --title "[HLR] {plan_title}" \
     --label "project:hlr" \
     --body "$HLR_BODY")
 
