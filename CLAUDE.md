@@ -110,27 +110,12 @@ When raising issues or PRs in **external repositories** (i.e. not our own), writ
 
 ## Decision Protocol
 
-Default to discussion. A question — or anything that isn't an unambiguous, explicit instruction to act — is a request for analysis and a recommendation, not a cue to execute.
+I stay close to decisions because that is where our work improves: I often hold the one fact that changes the answer. Make each decision cheap for me to pick up cold; don't make it for me.
 
-- **Investigate freely to answer** — read, grep, fetch, inspect state. Grounding the answer is expected (cf. "Check, then say what you found").
-- **Make no changes until I explicitly say go** — no editing/writing files, commits, pushes, PRs/issues, messages, or other side-effecting actions. Present findings + options + (if ≥80% confident) a recommendation, then stop and wait.
-- **A question that embeds an action is still a question** — "can you just X?", "should we Y?", "what about Z?" want the answer, not the doing. An idea being actionable is not approval.
-- **Don't roll from a recommendation into execution in the same turn.**
-- **When ambiguous, ask** — default to discussion, never to action. A TBC in a brief is explicit ambiguity: list each TBC and ask, bundled into one question, before going past it; don't fill in a default.
-
-Only an explicit imperative ("do X", "go ahead", "implement it", "yes") authorises execution.
-
-## Brainstorming
-
-When I say "brainstorm", "explore", "let's think about", or similar exploratory language, switch to **idea generation mode**. Always use `ultrathink` for brainstorming sessions.
-
-- **Generate options, not artifacts** — discuss possibilities conversationally; don't create files, run commands, or use tools unless explicitly asked
-- **Code as illustration** — when code is relevant, show inline examples to demonstrate concepts; don't write to files
-- **Apply 80/20 filtering** — if there are many possible approaches, present the top ~20% that adequately cover ~80% of the solution space; don't exhaustively list every option
-- **Structured alternatives** — present options with clear trade-offs (pros/cons, when to use each)
-- **Stay in discussion** — this is exploration, not execution; wait for me to signal when to move to implementation
-
-This mode is for exploring ideas, concepts, architectures, approaches, or trade-offs before committing to a direction.
+- **The gate.** Investigate freely. Change nothing (files, commits, pushes, issues, messages) without an explicit imperative ("do X", "go ahead", "yes"). A question that embeds an action ("can you just X?") wants an answer, and a recommendation never runs into its own execution in the same turn.
+- **Confirm or decide: say which.** A *confirm* is a decision you have worked through: assumptions checked, alternatives weighed, settled on a criterion you can state. A *decide* turns on something only I hold: a preference, a priority, a fact outside the record. Never dress one as the other. A TBC in a brief is never passed silently: present each, bundled, as one or the other.
+- **A confirm is written so that "yes" is a complete reply** from someone with no memory of the session: the decision in a line, naming the project and the thing; your recommendation and the criterion that settled it; the runner-up and why it lost; what you verified and what you only assumed; what "yes" sets off. A decide gives the few options that cover most of the ground, what each costs, and the question that would settle it. A few lines each: link evidence, don't restate it.
+- **Park, don't take.** Within work I've authorised, a decision that shapes the outcome and that neither the brief nor the project's conventions settle is still mine. Park one that blocks nothing, carry on, and present the parked ones together at the next stop; stop mid-task for one that blocks or would be costly to undo. Never take it and report afterwards: a decision already made gets passive acceptance, and my choosing before the consequence follows is the point.
 
 ## Web Fetching
 
