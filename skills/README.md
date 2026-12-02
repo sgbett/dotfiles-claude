@@ -66,11 +66,15 @@ What every script needs is in `_support/lib/`:
 | `Markdown.lines_with_fences` | Markdown's lines, each paired with whether a fenced code block holds it, so a heading quoted in one is never taken for a real one |
 | `FocusSections.extract` | A Markdown document's `## Security focus` sections, each to the next heading of level one or two, as GitHub renders it |
 | `GitTree#entries`, `TreeEntry` | A git tree at a branch or commit through GitHub's trees API, each level of it when recursive, as entries with their path, mode and object id; `nil` when GitHub cuts the listing off |
-| `InstructionFiles` | The files Claude Code loads as a project's instructions: `CLAUDE.md` and `.claude/CLAUDE.md`, else `AGENTS.md` and `.claude/AGENTS.md` where there's no `CLAUDE.local.md` either, and each `.md` file under `.claude/rules/` |
+| `InstructionFiles` | The files Claude Code loads as a project's instructions, listed below the table |
 | `RulesSources#read` | A repository's rules sources at a commit, the `InstructionFiles` it holds, read through GitHub so the change under review can't alter them |
 | `SecurityFocus#read`, `.of` | A repository's security focus at a commit: the `## Security focus` sections of its rules sources, read through `RulesSources` or given already read |
 | `Identifiers` | Checks for every identifier a script takes; none accepts a leading `-`, a branch name only `[A-Za-z0-9._/+#-]`, and a remote's only `[A-Za-z0-9._-]` |
 | `RemoteUrl.host`, `.redacted` | A git remote URL's host, and the URL with any credentials masked, as `GhError`'s message prints it |
+
+<!-- in-step: instruction-files -->
+`InstructionFiles` holds the files Claude Code loads as a project's instructions: `CLAUDE.md` and `.claude/CLAUDE.md`, else `AGENTS.md` and `.claude/AGENTS.md` where there's no `CLAUDE.local.md` either, and each `.md` file under `.claude/rules/`.
+<!-- /in-step: instruction-files -->
 
 Code that runs a command takes a `runner:`, so a spec can inject one. Raise a `SkillSupport::Error` for anything a script can't use.
 
