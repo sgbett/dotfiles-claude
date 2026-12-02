@@ -45,7 +45,14 @@ module RepoConsistency
       # with another's, so a block whose text survives would read as changed,
       # and a block can drop out of the parse, as one wrapped in a code fence
       # does, with none of its lines changed.
-      Label = Struct.new(:name, :lines, :before, :after, keyword_init: true) do
+      Label = Struct.new(:name, :lines, :before, :after, :faulted, keyword_init: true) do
+        # Whether the change touches the label: a block gone, or, where a
+        # fault stopped HEAD's side being read (+faulted+), a block whose text
+        # is new, as it may be one past the fault that the change edited.
+        def touched?
+          !gone.empty? || (faulted && !changed.empty?)
+        end
+
         # The blocks on HEAD's side whose text the index no longer holds here,
         # under this label: each changed or left the group, and either one
         # changes the label.
@@ -110,20 +117,25 @@ module RepoConsistency
       def sides(index, base, change, lines)
         added, after = blocks_at(index, change.new_path).partition { |block| block.within?(lines.new) }
         removed, before = blocks_at(base, change.old_path).partition { |block| block.within?(lines.old) }
-        Sides.new(added: added, removed: removed, labels: labels(lines, before, after))
+        Sides.new(added: added, removed: removed, labels: labels(lines, before, after, faulted?(base, change.old_path)))
       end
 
-      def labels(lines, before, after)
+      def faulted?(parses, path)
+        parses.fetch(path, nil)&.faults&.any? || false
+      end
+
+      def labels(lines, before, after, faulted)
         before_by = before.group_by(&:label)
         after_by = after.group_by(&:label)
         (before_by.keys | after_by.keys).map do |name|
-          Label.new(name: name, lines: lines, before: before_by.fetch(name, []), after: after_by.fetch(name, []))
+          Label.new(name: name, lines: lines, before: before_by.fetch(name, []), after: after_by.fetch(name, []),
+                    faulted: faulted)
         end
       end
 
       def touch(touched, label)
         touched.blocks.merge(label.changed)
-        touched.labels << label.name unless label.gone.empty?
+        touched.labels << label.name if label.touched?
         touched.left.concat(label.left)
       end
 
@@ -150,7 +162,7 @@ module RepoConsistency
         end
       end
 
-      private_class_method :touched, :moved, :sides, :labels, :touch, :blocks_at, :lones, :out_of_step
+      private_class_method :touched, :moved, :sides, :faulted?, :labels, :touch, :blocks_at, :lones, :out_of_step
     end
   end
 end
