@@ -12,6 +12,8 @@ This global holds my **universal doctrine** plus `@import`s of **shareable pract
 
 A project's `CLAUDE.md` can import the same bundles (or none — global-only is the floor). Modules stay flat: no imports between them. Extract a new bundle on the second real duplication, not before.
 
+**Instruction files earn their length.** An edit to `CLAUDE.md`, a profile or a skill adds words only if it changes what Claude does; where fewer words would be acted on the same way, use fewer. Judge by Claude's behaviour, not by how it reads to a person. A reason usually earns its place: a rule without its *why* is applied literally.
+
 ## HLR (High-Level Requirement) Issues
 
 What an HLR is and how to write one: `~/.claude/profiles/work-organisation.md` (imported above).
