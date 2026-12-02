@@ -136,6 +136,19 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     end
   end
 
+  it 'ignores GIT_DIFF_OPTS, whose context would count a block three lines from the changed one as changed' do
+    block = ->(text) { ['<!-- in-step: near -->', text, '<!-- /in-step: near -->'] }
+    write('a.md', [*block.call('one'), 'gap', *block.call('two')])
+    git('add', 'a.md')
+    expect(commit).to eq([true, ''])
+
+    ENV['GIT_DIFF_OPTS'] = '--unified=3'
+    write('a.md', [*block.call('ONE'), 'gap', *block.call('two')])
+    git('add', 'a.md')
+
+    expect(commit.last).to include("not changed: \"a.md\" lines 5-7\n  changed:     \"a.md\" lines 1-3\n")
+  end
+
   it 'passes commits without markers, the first one included' do
     write('README.md', ['# A project'])
     write('lib/a.rb', ['A = 1'])
