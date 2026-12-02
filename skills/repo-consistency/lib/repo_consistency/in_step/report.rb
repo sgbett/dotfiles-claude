@@ -17,8 +17,10 @@ module RepoConsistency
         unclosed: 'close the block, or remove its opening marker',
         nested: 'close the open block before opening another, as blocks do not nest',
         mismatched: 'make the closing marker name the block it closes',
-        malformed: 'write the marker as a label of a-z, 0-9 and -, on a line of its own'
+        malformed: 'write the marker as a label of a-z, 0-9 and -, on a line of its own',
+        unclosed_fence: 'close the code fence, as one left open hides every marker after it'
       }.freeze
+      FAULT_NAMES = { unclosed_fence: 'code fence left open over a marker' }.freeze
       OWNER_ONLY = "#{NAME}: only the repository's owner may skip this check\n".freeze
       UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/
 
@@ -57,7 +59,8 @@ module RepoConsistency
       def marker_fault(fault)
         detail = fault.open_label ? ", inside \"#{fault.open_label}\"" : ''
         label = fault.label ? " \"#{fault.label}\"" : ''
-        "#{NAME}: #{MARKER_FIXES.fetch(fault.kind)}; #{fault.kind} marker#{label}#{detail}:\n  " \
+        name = FAULT_NAMES.fetch(fault.kind) { "#{fault.kind} marker" }
+        "#{NAME}: #{MARKER_FIXES.fetch(fault.kind)}; #{name}#{label}#{detail}:\n  " \
           "#{quoted(fault.path)} line #{fault.line}\n"
       end
 

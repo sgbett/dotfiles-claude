@@ -11,8 +11,9 @@ module RepoConsistency
     end
 
     # A marker that leaves a file's blocks unreadable: +kind+ is :unclosed,
-    # :nested, :mismatched or :malformed, and +open_label+ the block open at
-    # +line+, if any.
+    # :nested, :mismatched or :malformed, or :unclosed_fence for a Markdown
+    # fence left open over a line shaped like a marker; +open_label+ is the
+    # block open at +line+, if any.
     Fault = Struct.new(:kind, :path, :line, :label, :open_label, keyword_init: true)
 
     # The blocks a file marks, read from its text alone. The comment style
@@ -54,11 +55,27 @@ module RepoConsistency
           fault = read_marker(line, number)
           return Parse.new(blocks: @blocks, faults: [fault]) if fault
         end
-        faults = @open_label ? [fault(:unclosed, @open_line, @open_label)] : []
-        Parse.new(blocks: @blocks, faults: faults)
+        fault = hidden_markers(text) || (fault(:unclosed, @open_line, @open_label) if @open_label)
+        Parse.new(blocks: @blocks, faults: [fault].compact)
       end
 
       private
+
+      def markdown?
+        File.extname(@path) == '.md'
+      end
+
+      # A fence left open runs to the end of the file, so a stray opening
+      # fence would hide every marker after it rather than fail.
+      def hidden_markers(text)
+        return unless markdown?
+
+        opened = SkillSupport::Markdown.unclosed_fence(text)
+        return unless opened
+
+        hidden = text.to_s.each_line(chomp: true).drop(opened).any? { |line| @style.candidate.match?(line) }
+        fault(:unclosed_fence, opened, nil) if hidden
+      end
 
       # Each line that looks like a marker, with its number. A malformed one
       # is still a candidate, so that a typo fails rather than passing unread.
@@ -69,7 +86,7 @@ module RepoConsistency
       end
 
       def lines(text)
-        return SkillSupport::Markdown.lines_with_fences(text) if File.extname(@path) == '.md'
+        return SkillSupport::Markdown.lines_with_fences(text) if markdown?
 
         text.to_s.each_line(chomp: true).map { |line| [line, false] }
       end

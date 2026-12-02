@@ -108,6 +108,13 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       expect(commit).to eq([true, ''])
     end
 
+    it 'fails a fence left open over a marker, which would otherwise hide it' do
+      write('a.md', ['```', *replace(pair_md, 'two', 'TWO')])
+      git('add', 'a.md')
+
+      expect(commit.last).to include("code fence left open over a marker:\n  \"a.md\" line 1\n")
+    end
+
     it 'judges only the paths `commit -- <path>` commits, whatever else is staged' do
       write('a.md', replace(pair_md, 'two', 'TWO'))
       write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))

@@ -66,6 +66,17 @@ RSpec.describe RepoConsistency::InStep::Markers do
     expect(fault('a.rb', '# in-step: two words')).to eq([:malformed, 1, nil, nil])
   end
 
+  it 'fails a Markdown fence left open over a line shaped like a marker, naming the line that opened it' do
+    expect(fault('a.md', '<!-- in-step: a -->', 'x', '```', '<!-- /in-step: a -->'))
+      .to eq([:unclosed_fence, 3, nil, 'a'])
+    expect(fault('a.md', 'x', '~~~', 'y', '<!-- in-step: Bad')).to eq([:unclosed_fence, 2, nil, nil])
+  end
+
+  it 'reads a fence left open over no marker, or a closed one over one, as no fault' do
+    expect(blocks('a.md', '<!-- in-step: a -->', '<!-- /in-step: a -->', '```', 'code')).to eq([['a', 'a.md', 1, 2]])
+    expect(blocks('a.md', '```', '<!-- in-step: shown -->', '```', '```ruby', '# in-step: x')).to eq([])
+  end
+
   it 'stops at the first fault, keeping the blocks before it' do
     parse = described_class.parse('a.md', text('<!-- in-step: a -->', '<!-- /in-step: a -->', '<!-- in-step: b -->',
                                                '<!-- in-step: c -->', '<!-- /in-step: d -->'))

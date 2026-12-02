@@ -24,6 +24,19 @@ module SkillSupport
       end
     end
 
+    # The number of the line that opens a fence +text+ leaves open at its
+    # end, or nil when every fence closes.
+    def unclosed_fence(text)
+      fence = nil
+      opened = nil
+      text.to_s.each_line(chomp: true).with_index(1) do |line, number|
+        after = fence_after(line, fence)
+        opened = number if fence.nil?
+        fence = after
+      end
+      opened if fence
+    end
+
     # The fence still open after +line+, given +fence+, the one open before
     # it. A closing fence repeats the opening character at least as many
     # times, with only spaces after it.

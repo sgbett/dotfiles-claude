@@ -20,13 +20,16 @@ RSpec.describe RepoConsistency::InStep::Report do
 
   it 'gives a lone block and each kind of marker fault its fix' do
     problems = [RepoConsistency::InStep::Check::Lone.new(block: block('c.md', 1, 3, label: 'alone')),
-                RepoConsistency::InStep::Fault.new(kind: :nested, path: 'd.md', line: 5, label: 'b', open_label: 'a')]
+                RepoConsistency::InStep::Fault.new(kind: :nested, path: 'd.md', line: 5, label: 'b', open_label: 'a'),
+                RepoConsistency::InStep::Fault.new(kind: :unclosed_fence, path: 'e.md', line: 7)]
 
     expect(described_class.render(problems)).to eq(
       "in-step: mark the block this one restates, or remove its markers; \"alone\" marks one block only:\n  " \
       "\"c.md\" lines 1-3\n" \
       'in-step: close the open block before opening another, as blocks do not nest; nested marker "b", ' \
       "inside \"a\":\n  \"d.md\" line 5\n" \
+      'in-step: close the code fence, as one left open hides every marker after it; code fence left open over ' \
+      "a marker:\n  \"e.md\" line 7\n" \
       "in-step: only the repository's owner may skip this check\n"
     )
   end
