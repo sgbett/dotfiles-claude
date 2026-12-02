@@ -115,6 +115,30 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       expect(commit.last).to include("code fence left open over a marker:\n  \"a.md\" line 1\n")
     end
 
+    it 'passes a block added whole to the group, and one removed whole, the others untouched' do
+      write('c.md', ['<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->'])
+      git('add', 'c.md')
+      expect(commit).to eq([true, ''])
+
+      write('a.md', %w[intro outro])
+      git('add', 'a.md')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'fails a change inside a block when a block also joins the group' do
+      write('a.md', replace(pair_md, 'two', 'TWO'))
+      write('c.md', ['<!-- in-step: pair -->', 'one', 'TWO', '<!-- /in-step: pair -->'])
+      git('add', 'a.md', 'c.md')
+
+      expect(commit.last).to include('not changed: "lib/b.rb" lines 2-5')
+    end
+
+    it 'fails a block removed whole that leaves its label with one' do
+      git('rm', '--quiet', 'lib/b.rb')
+
+      expect(commit.last).to include("\"pair\" marks one block only:\n  \"a.md\" lines 2-5\n")
+    end
+
     it 'judges only the paths `commit -- <path>` commits, whatever else is staged' do
       write('a.md', replace(pair_md, 'two', 'TWO'))
       write('lib/b.rb', replace(pair_rb, '# two', '# TWO'))

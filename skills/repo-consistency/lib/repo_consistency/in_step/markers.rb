@@ -8,6 +8,11 @@ module RepoConsistency
       def overlaps?(ranges)
         ranges.any? { |range| range.first <= last_line && first_line <= range.last }
       end
+
+      # Whether +ranges+ cover every line of the block, its markers included.
+      def within?(ranges)
+        (first_line..last_line).all? { |line| ranges.any? { |range| range.cover?(line) } }
+      end
     end
 
     # A marker that leaves a file's blocks unreadable: +kind+ is :unclosed,

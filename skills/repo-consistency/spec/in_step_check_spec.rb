@@ -70,13 +70,61 @@ RSpec.describe RepoConsistency::InStep::Check do
     expect(places(problems.first.changed)).to eq([['c.md', 2]])
   end
 
-  it 'fails a group that loses a block while the others stay as they were' do
+  it 'passes a block added whole to a group whose other blocks stay as they were' do
+    third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
+    index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third }
+
+    expect(judge(index, [edit('c.md', from: nil, new: [1..3])], base: {})).to eq([])
+    expect(judge(index.merge('a.md' => "#{pair_md}#{third}"), [edit('a.md', new: [7..9])])).to eq([])
+  end
+
+  it 'passes a group that loses a block whole while the others stay as they were' do
     third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
     index = { 'b.rb' => pair_rb, 'c.md' => third }
 
-    problems = judge(index, [edit(nil, from: 'a.md', old: [1..6])], base: { 'a.md' => pair_md })
+    expect(judge(index, [edit(nil, from: 'a.md', old: [1..6])], base: { 'a.md' => pair_md })).to eq([])
+    expect(judge(index.merge('a.md' => text('intro', 'outro')), [edit('a.md', old: [2..5])],
+                 base: { 'a.md' => pair_md })).to eq([])
+  end
 
-    expect(places(problems.first.unchanged)).to contain_exactly(['b.rb', 2], ['c.md', 1])
+  it 'fails a group left with one block when another is removed whole' do
+    problems = judge({ 'b.rb' => pair_rb }, [edit(nil, from: 'a.md', old: [1..6])], base: { 'a.md' => pair_md })
+
+    expect(problems.map(&:class)).to eq([described_class::Lone])
+    expect(places([problems.first.block])).to eq([['b.rb', 2]])
+  end
+
+  it 'still fails a change inside a block when the commit also adds a block to its group' do
+    third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
+    index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third }
+
+    problems = judge(index, [edit('a.md', old: [4..4], new: [4..4]), edit('c.md', from: nil, new: [1..3])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
+
+    expect(places(problems.first.changed)).to contain_exactly(['a.md', 2], ['c.md', 1])
+    expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
+  end
+
+  it 'fails a group that loses one block whole and gains another, as a block moved and rewritten would' do
+    moved = text('<!-- in-step: pair -->', 'rewritten', '<!-- /in-step: pair -->')
+    index = { 'b.rb' => pair_rb, 'c.md' => moved }
+
+    problems = judge(index, [edit(nil, from: 'a.md', old: [1..6]), edit('c.md', from: nil, new: [1..3])],
+                     base: { 'a.md' => pair_md })
+
+    expect(places(problems.first.changed)).to eq([['c.md', 1]])
+    expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
+  end
+
+  it 'pairs a deletion with its block among those not added whole, wherever a new one lands in the file' do
+    new_first = text('<!-- in-step: pair -->', 'new', '<!-- /in-step: pair -->')
+    after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
+    index = { 'a.md' => "#{new_first}#{after}", 'b.rb' => pair_rb }
+
+    problems = judge(index, [edit('a.md', old: [4..4], new: [1..3])], base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
+
+    expect(places(problems.first.changed)).to contain_exactly(['a.md', 1], ['a.md', 5])
+    expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
   end
 
   it 'fails a label that marks one block only, wherever it is in the index' do

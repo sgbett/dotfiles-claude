@@ -7,8 +7,10 @@ module RepoConsistency
   module InStep
     # Judges a commit from what it records: every block of a label changes
     # together, every label marks two blocks at least, and every marker reads.
-    # The whole index is held to the last two once any marked file changes,
-    # so a fault already there can't hide behind one that is.
+    # A block added or removed whole joins or leaves its label's group without
+    # changing the others. The whole index is held to the last two once any
+    # marked file changes, so a fault already there can't hide behind one
+    # that is.
     module Check
       # A label that marks one block only.
       Lone = Struct.new(:block, keyword_init: true)
@@ -27,38 +29,60 @@ module RepoConsistency
         index.values.flat_map(&:faults) + lones(blocks) + out_of_step(blocks, touched_blocks, touched_labels)
       end
 
-      # The index's blocks a change touches, and the labels of every block a
-      # change touches on either side. A line deleted from a block shows on
-      # HEAD's side alone, and counts against the block in the index that
-      # takes its place: the same label's same occurrence in the file.
-      def touched(index, base, edits)
-        blocks = Set.new
-        labels = Set.new
-        edits.each do |change, lines|
-          touch(blocks, labels, lines, before: blocks_at(base, change.old_path),
-                                       after: blocks_at(index, change.new_path))
+      # One change's blocks on each side, those it adds or removes whole set
+      # apart from the rest.
+      Sides = Struct.new(:lines, :added, :after, :removed, :before, keyword_init: true) do
+        # The blocks on HEAD's side a change inside them touches.
+        def edited_before
+          before.select { |block| block.overlaps?(lines.old) }
         end
-        [blocks, labels.merge(blocks.map(&:label))]
+
+        # The blocks in the index a change inside them touches.
+        def edited_after
+          after.select { |block| block.overlaps?(lines.new) }
+        end
+
+        # The block in the index that takes +block+'s place: the same label's
+        # same occurrence in the file, among the blocks neither side holds
+        # whole.
+        def counterpart(block)
+          occurrence = before.select { |other| other.label == block.label }.index(block)
+          after.select { |other| other.label == block.label }[occurrence]
+        end
       end
 
-      def touch(blocks, labels, lines, before:, after:)
-        blocks.merge(after.select { |block| block.overlaps?(lines.new) })
-        before.select { |block| block.overlaps?(lines.old) }.each do |block|
-          labels << block.label
-          counterpart = counterpart(block, before, after)
-          blocks << counterpart if counterpart
-        end
+      # The index's blocks a change touches, new ones included, and the labels
+      # a change inside an existing block touches on either side. A label that
+      # gains a block whole and loses one whole in the same commit counts as
+      # touched too, since a block moved and rewritten reads as just that.
+      def touched(index, base, edits)
+        sides = edits.map { |change, lines| sides(index, base, change, lines) }
+        added = sides.flat_map(&:added)
+        blocks = Set.new(added)
+        labels = Set.new(added.map(&:label) & sides.flat_map(&:removed).map(&:label))
+        sides.each { |side| touch(blocks, labels, side) }
+        [blocks, labels]
+      end
+
+      def sides(index, base, change, lines)
+        added, after = blocks_at(index, change.new_path).partition { |block| block.within?(lines.new) }
+        removed, before = blocks_at(base, change.old_path).partition { |block| block.within?(lines.old) }
+        Sides.new(lines: lines, added: added, after: after, removed: removed, before: before)
+      end
+
+      # A line deleted from a block shows on HEAD's side alone, and counts
+      # against the block in the index that takes its place.
+      def touch(blocks, labels, side)
+        before = side.edited_before
+        after = side.edited_after
+        blocks.merge(after + before.filter_map { |block| side.counterpart(block) })
+        labels.merge((before + after).map(&:label))
       end
 
       def blocks_at(parses, path)
         return [] if path.nil?
 
         parses.fetch(path, nil)&.blocks || []
-      end
-
-      def counterpart(block, before, after)
-        occurrence = before.select { |other| other.label == block.label }.index(block)
-        after.select { |other| other.label == block.label }[occurrence]
       end
 
       def lones(blocks)
@@ -76,7 +100,7 @@ module RepoConsistency
         end
       end
 
-      private_class_method :touched, :touch, :blocks_at, :counterpart, :lones, :out_of_step
+      private_class_method :touched, :sides, :touch, :blocks_at, :lones, :out_of_step
     end
   end
 end
