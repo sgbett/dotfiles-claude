@@ -102,17 +102,21 @@ module RepoConsistency
       # a change to an existing block touches. A label that loses a block
       # whole and gains one in the same commit, whole or with new text,
       # counts as touched too, since a block moved and rewritten reads as
-      # just that, whichever lines the diff happens to keep.
+      # just that, whichever lines the diff happens to keep. Where a fault
+      # stopped HEAD's side of a changed file being read, what it lost can't
+      # be seen, so every label that gains a block counts as touched.
       def touched(index, base, edits)
         sides = edits.map { |change, lines| sides(index, base, change, lines) }
         added = sides.flat_map(&:added)
         gained = added + sides.flat_map(&:labels).flat_map(&:changed)
-        touched = Touched.new(blocks: Set.new(added), labels: moved(gained, sides), left: [])
+        touched = Touched.new(blocks: Set.new(added), labels: lost_and_gained(gained, sides, base, edits), left: [])
         sides.flat_map(&:labels).each { |label| touch(touched, label) }
         touched
       end
 
-      def moved(gained, sides)
+      def lost_and_gained(gained, sides, base, edits)
+        return Set.new(gained.map(&:label)) if edits.any? { |change, _lines| faulted?(base, change.old_path) }
+
         Set.new(gained.map(&:label) & sides.flat_map(&:removed).map(&:label))
       end
 
@@ -164,7 +168,8 @@ module RepoConsistency
         end
       end
 
-      private_class_method :touched, :moved, :sides, :faulted?, :labels, :touch, :blocks_at, :lones, :out_of_step
+      private_class_method :touched, :lost_and_gained, :sides, :faulted?, :labels, :touch,
+                           :blocks_at, :lones, :out_of_step
     end
   end
 end

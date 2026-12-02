@@ -319,6 +319,18 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     expect(commit.last).to include('not changed: "b.md" lines 1-3', 'changed:     "a.md" lines 2-4')
   end
 
+  it 'counts a block rewritten with respaced markers as changed where a fault stopped HEAD being read' do
+    write('a.md', ['<!-- in-step: bad -->', 'text', '<!-- in-step: x -->', 'same', '<!-- /in-step: x -->'])
+    write('b.md', ['<!-- in-step: x -->', 'same', '<!-- /in-step: x -->'])
+    git('add', '.')
+    expect(commit('--no-verify')).to eq([true, ''])
+
+    write('a.md', ['text', '<!--  in-step: x -->', 'changed', '<!--  /in-step: x -->'])
+    git('add', 'a.md')
+
+    expect(commit.last).to include('not changed: "b.md" lines 1-3')
+  end
+
   it 'ignores GIT_DIFF_OPTS, whose context would count a block three lines from the changed one as changed' do
     block = ->(text) { ['<!-- in-step: near -->', text, '<!-- /in-step: near -->'] }
     write('a.md', [*block.call('one'), 'gap', *block.call('two')])
