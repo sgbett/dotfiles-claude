@@ -19,9 +19,9 @@ RSpec.describe RepoConsistency::InStep::Hook do
                                 head, '--'), stdout: stdout)
   end
 
-  def grep(cached: false, tree: nil)
-    git('grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-i', '-E',
-        '-e', RepoConsistency::InStep::Markers::TOKEN, *tree, '--')
+  def grep(cached: false, tree: nil, paths: [])
+    git('--literal-pathspecs', 'grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-i', '-E',
+        '-e', RepoConsistency::InStep::Markers::TOKEN, *tree, '--', *paths)
   end
 
   def run_hook(runner = fake_runner)
@@ -39,7 +39,7 @@ RSpec.describe RepoConsistency::InStep::Hook do
     expect_head
     expect_changes("M\0README.md\0D\0old.rb\0")
     fake_runner.expect_call(grep(cached: true), stdout: "other.md\0", exit_status: 0)
-    fake_runner.expect_call(grep(tree: head), exit_status: 1)
+    fake_runner.expect_call(grep(tree: head, paths: %w[README.md old.rb]), exit_status: 1)
 
     expect([run_hook, err.string]).to eq([0, ''])
   end

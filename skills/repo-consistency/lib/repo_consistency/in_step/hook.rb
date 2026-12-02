@@ -39,27 +39,31 @@ module RepoConsistency
       private
 
       def judge
-        edits = marker_changes
+        edits, base_holders = marker_changes
         return [] if edits.empty?
 
         index = parse_each(@staged.index_holders) { |path| @staged.index_text(path) }
-        base = parse_each(edits.filter_map(&:old_path) & @staged.base_holders) { |path| @staged.base_text(path) }
+        base = parse_each(edits.filter_map(&:old_path) & base_holders) { |path| @staged.base_text(path) }
         Check.call(index: index, base: base, edits: edits.map { |change| [change, @staged.hunks(change)] })
       end
 
-      # The changes to a marked file that holds a marker on either side; when
-      # there are none, nothing else is read.
+      # The changes to a marked file that holds a marker on either side, and
+      # the old paths among them that hold one in HEAD; when no marked file
+      # changes, nothing else is read.
       def marker_changes
-        changes = @staged.changes.select do |change|
-          Markers.marked?(change.old_path) || Markers.marked?(change.new_path)
-        end
-        return [] if changes.empty?
+        changes = @staged.changes.select { |change| marked?(change) }
+        return [[], []] if changes.empty?
 
         index_holders = @staged.index_holders
-        base_holders = @staged.base_holders
-        changes.select do |change|
+        base_holders = @staged.base_holders(changes.filter_map(&:old_path))
+        edits = changes.select do |change|
           index_holders.include?(change.new_path) || base_holders.include?(change.old_path)
         end
+        [edits, base_holders]
+      end
+
+      def marked?(change)
+        Markers.marked?(change.old_path) || Markers.marked?(change.new_path)
       end
 
       def parse_each(paths)

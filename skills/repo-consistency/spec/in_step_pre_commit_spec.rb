@@ -115,6 +115,16 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       expect(commit.last).to include("malformed marker:\n  \"c.md\" line 1\n")
     end
 
+    it 'reads HEAD for a changed file whose name a pathspec would take for magic' do
+      write(':x.md', pair_md)
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+
+      write(':x.md', replace(pair_md, 'two', 'TWO'))
+      git('add', '.')
+      expect(commit.last).to include('changed:     ":x.md" lines 2-5')
+    end
+
     it 'fails a fence left open over a marker, which would otherwise hide it' do
       write('a.md', ['```', *replace(pair_md, 'two', 'TWO')])
       git('add', 'a.md')

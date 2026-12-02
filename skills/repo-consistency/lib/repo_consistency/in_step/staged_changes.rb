@@ -48,10 +48,13 @@ module RepoConsistency
         @index_holders ||= holders(cached: true).select { |path| Markers.marked?(path) }
       end
 
-      # The marked files in HEAD that hold the token anywhere.
-      def base_holders
-        @base_holders ||= holders(tree: base).map { |entry| without_revision(entry) }
-                                             .select { |path| Markers.marked?(path) }
+      # The marked files among +paths+ that hold the token anywhere in HEAD.
+      # Only they are searched, as an empty pathspec would search all of HEAD.
+      def base_holders(paths)
+        marked = paths.select { |path| Markers.marked?(path) }
+        return [] if marked.empty?
+
+        holders(tree: base, paths: marked).map { |entry| without_revision(entry) }
       end
 
       def index_text(path)
@@ -108,10 +111,10 @@ module RepoConsistency
       end
 
       # git grep exits 1 for no match.
-      def holders(cached: false, tree: nil)
+      def holders(cached: false, tree: nil, paths: [])
         arguments = ['grep', *('--cached' if cached), '-l', '-z', '--full-name', '--no-color', '-i', '-E',
-                     '-e', Markers::TOKEN, *tree, '--']
-        @git.run(*GIT, *arguments, allowed: [0, 1]).stdout.scrub.split("\0")
+                     '-e', Markers::TOKEN, *tree, '--', *paths]
+        @git.run(*GIT, '--literal-pathspecs', *arguments, allowed: [0, 1]).stdout.scrub.split("\0")
       end
     end
   end
