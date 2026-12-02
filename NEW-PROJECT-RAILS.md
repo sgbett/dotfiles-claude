@@ -46,14 +46,14 @@ gem search ^rails$ --remote
 
 Install (e.g., Rails 8.1.1):
 ```bash
-gem install rails -v 8.1.1
+mise exec -- gem install rails -v 8.1.1
 ```
 
 ### 5. Generate Rails project
 
 Using `--skip-test` (RSpec) and `-d postgresql` (not SQLite):
 ```bash
-rails new . --skip-test -d postgresql
+mise exec -- rails new . --skip-test -d postgresql
 ```
 
 ### 6. Add RSpec
@@ -65,8 +65,8 @@ gem 'rspec-rails'
 
 Then:
 ```bash
-bundle install
-rails generate rspec:install
+mise exec -- bundle install
+mise exec -- rails generate rspec:install
 ```
 
 ### 7. Rename branch to master
@@ -108,7 +108,7 @@ For optional project setup (plans folder, rules), see `~/.claude/playbooks/`.
 ### 9. Update gems
 
 ```bash
-bundle update
+mise exec -- bundle update
 ```
 
 ### 10. Add Docker support
@@ -276,8 +276,8 @@ RAILS_MASTER_KEY=<value from config/master.key>
 
 **Local development:**
 ```bash
-bin/rspec              # should pass (no tests yet)
-bin/rails server       # should start on localhost:3000
+mise exec -- bin/rspec              # should pass (no tests yet)
+mise exec -- bin/rails server       # should start on localhost:3000
 ```
 
 **Docker:**
@@ -345,7 +345,7 @@ test:
 
 **Local:**
 ```bash
-bin/rails db:create
+mise exec -- bin/rails db:create
 ```
 
 **Docker:**
@@ -368,15 +368,15 @@ This happens when Homebrew has both `openssl@1.1` and `openssl@3` installed, and
 
 **Solution:**
 ```bash
-bundle config set build.puma --with-openssl-dir=$(brew --prefix openssl@3)
-bundle install
+mise exec -- bundle config set build.puma --with-openssl-dir=$(brew --prefix openssl@3)
+mise exec -- bundle install
 ```
 
 ### `bin/rspec` not found
 
 The RSpec binstub isn't generated automatically. Create it with:
 ```bash
-bundle binstubs rspec-core
+mise exec -- bundle binstubs rspec-core
 ```
 
 ### `.pgpass` not working
