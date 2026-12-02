@@ -197,6 +197,49 @@ RSpec.describe RepoConsistency::InStep::Check do
     expect(judge(base.merge('a.md' => joined), [edit('a.md', new: [2..4])], base: base)).to eq([])
   end
 
+  it 'passes a block removed whole directly above another of its label, though git keeps the marker they share' do
+    joined = text('<!-- in-step: pair -->', 'new', '<!-- /in-step: pair -->', *pair_md.lines(chomp: true).drop(1))
+    index = { 'a.md' => pair_md.lines.drop(1).join, 'b.rb' => pair_rb }
+
+    expect(judge(index, [edit('a.md', old: [2..4])], base: index.merge('a.md' => joined))).to eq([])
+  end
+
+  context 'with two blocks of a label back to back' do
+    let(:block) { ->(*lines) { ['<!-- in-step: x -->', *lines, '<!-- /in-step: x -->'] } }
+    let(:base) { { 'a.md' => text(*block.call('new'), *block.call('old')), 'b.md' => text(*block.call('old')) } }
+
+    it 'passes the first removed whole, though git deletes its content and closing marker and the next opening one' do
+      index = base.merge('a.md' => text(*block.call('old')))
+
+      expect(judge(index, [edit('a.md', old: [2..4])], base: base)).to eq([])
+    end
+
+    it 'names the first as having left when its markers go but its content stays, unmarked' do
+      index = base.merge('a.md' => text('new', *block.call('old')))
+
+      problems = judge(index, [edit('a.md', old: [1..1, 3..3])], base: base)
+
+      expect(problems.map(&:class)).to eq([described_class::OutOfStep])
+      expect(places(problems.first.left)).to eq([['a.md', 1]])
+      expect(places(problems.first.unchanged)).to contain_exactly(['a.md', 2], ['b.md', 1])
+    end
+
+    it "passes the first removed whole above an empty one, though git deletes the empty one's opening marker" do
+      before = { 'a.md' => text(*block.call('gone'), *block.call), 'b.md' => text(*block.call) }
+
+      expect(judge(before.merge('a.md' => text(*block.call)), [edit('a.md', old: [2..4])], base: before)).to eq([])
+    end
+
+    it 'counts a block emptied of its content as changed, its markers kept' do
+      index = base.merge('a.md' => text(*block.call, *block.call('old')))
+
+      problems = judge(index, [edit('a.md', old: [2..2])], base: base)
+
+      expect(places(problems.first.changed)).to eq([['a.md', 1]])
+      expect(places(problems.first.unchanged)).to contain_exactly(['a.md', 3], ['b.md', 1])
+    end
+  end
+
   it 'fails a label that marks one block only, wherever it is in the index' do
     alone = text('<!-- in-step: alone -->', '<!-- /in-step: alone -->')
     index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => alone }

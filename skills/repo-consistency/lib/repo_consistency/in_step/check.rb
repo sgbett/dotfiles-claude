@@ -122,7 +122,7 @@ module RepoConsistency
 
       def sides(index, base, change, lines)
         added, after = blocks_at(index, change.new_path).partition { |block| block.within?(lines.new) }
-        removed, before = blocks_at(base, change.old_path).partition { |block| block.within?(lines.old) }
+        removed, before = blocks_at(base, change.old_path).partition { |block| block.removed_by?(lines.old) }
         Sides.new(added: added, removed: removed, labels: labels(lines, before, after, faulted?(base, change.old_path)))
       end
 

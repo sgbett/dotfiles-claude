@@ -15,6 +15,18 @@ module RepoConsistency
         (first_line..last_line).all? { |line| ranges.any? { |range| range.cover?(line) } }
       end
 
+      # Whether +deleted+, the lines a change removes on HEAD's side, take the
+      # block out whole. Only its content must be among them: git may keep a
+      # marker of the block and delete the like one of a neighbour under its
+      # label instead. An empty block has no content to show which, so both
+      # its markers must be among them.
+      def removed_by?(deleted)
+        content = (first_line + 1)..(last_line - 1)
+        return within?(deleted) if content.none?
+
+        content.all? { |line| deleted.any? { |range| range.cover?(line) } }
+      end
+
       # Whether +ranges+ cover either of the block's markers.
       def marker_within?(ranges)
         ranges.any? { |range| range.cover?(first_line) || range.cover?(last_line) }

@@ -265,6 +265,32 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     end
   end
 
+  context 'with two blocks of a label back to back' do
+    let(:block) { ->(text) { ['<!-- in-step: x -->', text, '<!-- /in-step: x -->'] } }
+
+    before do
+      write('a.md', [*block.call('new'), *block.call('old')])
+      write('b.md', block.call('old'))
+      git('add', '.')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'passes the first removed whole, though git keeps the opening marker the two share' do
+      write('a.md', block.call('old'))
+      git('add', 'a.md')
+
+      expect(git('diff', '--cached', '-U0')).to include('@@ -2,3 +1,0 @@')
+      expect(commit).to eq([true, ''])
+    end
+
+    it 'names the first as having left when its content stays, unmarked' do
+      write('a.md', ['new', *block.call('old')])
+      git('add', 'a.md')
+
+      expect(commit.last).to include("  left group:  \"a.md\" lines 1-3 in HEAD\n")
+    end
+  end
+
   context 'with a block whose old copy the diff removes whole, its rewrite keeping a neighbouring line' do
     let(:shared) { ['<!-- in-step: x -->', 'shared text', '<!-- /in-step: x -->'] }
 
