@@ -45,9 +45,12 @@ module RepoConsistency
         end
       end
 
+      # A block that left the group is named by its lines in HEAD, as the
+      # index no longer marks it.
       def out_of_step(problem)
         lines = problem.unchanged.map { |block| "  not changed: #{place(block)}\n" } +
-                problem.changed.map { |block| "  changed:     #{place(block)}\n" }
+                problem.changed.map { |block| "  changed:     #{place(block)}\n" } +
+                problem.left.map { |block| "  left group:  #{place(block)} in HEAD\n" }
         "#{NAME}: #{OUT_OF_STEP}; blocks marked \"#{problem.label}\":\n#{lines.join}"
       end
 

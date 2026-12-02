@@ -14,8 +14,17 @@ module RepoConsistency
     module Check
       # A label that marks one block only.
       Lone = Struct.new(:block, keyword_init: true)
-      # A label some of whose blocks changed while others didn't.
-      OutOfStep = Struct.new(:label, :changed, :unchanged, keyword_init: true)
+      # A label some of whose blocks changed while others didn't. +left+ holds
+      # the blocks on HEAD's side that left the group without being removed
+      # whole, which the index no longer holds to name as changed.
+      OutOfStep = Struct.new(:label, :changed, :unchanged, :left, keyword_init: true)
+      # The index's blocks a change touches, the labels it touches on either
+      # side, and the blocks on HEAD's side that left their group.
+      Touched = Struct.new(:blocks, :labels, :left, keyword_init: true) do
+        def left_of(label)
+          left.select { |block| block.label == label }
+        end
+      end
 
       module_function
 
@@ -25,8 +34,7 @@ module RepoConsistency
       # +edits+ pairs each StagedChanges::Change with its Hunks::Lines.
       def call(index:, base:, edits:)
         blocks = index.values.flat_map(&:blocks)
-        touched_blocks, touched_labels = touched(index, base, edits)
-        index.values.flat_map(&:faults) + lones(blocks) + out_of_step(blocks, touched_blocks, touched_labels)
+        index.values.flat_map(&:faults) + lones(blocks) + out_of_step(blocks, touched(index, base, edits))
       end
 
       # One change's blocks on each side, those it adds or removes whole set
@@ -48,6 +56,14 @@ module RepoConsistency
             block.overlaps?(lines.new) || lines.deleted_after.any? { |line| block.encloses_gap_after?(line) }
           end
         end
+
+        # The blocks on HEAD's side that left their group: a marker removed or
+        # rewritten, and no line written into a block of their label in its
+        # place.
+        def left
+          written = after.select { |block| block.overlaps?(lines.new) }.map(&:label)
+          edited_before.select { |block| block.marker_within?(lines.old) && !written.include?(block.label) }
+        end
       end
 
       # The index's blocks a change touches, new ones included, and the labels
@@ -57,10 +73,10 @@ module RepoConsistency
       def touched(index, base, edits)
         sides = edits.map { |change, lines| sides(index, base, change, lines) }
         added = sides.flat_map(&:added)
-        blocks = Set.new(added)
         labels = Set.new(added.map(&:label) & sides.flat_map(&:removed).map(&:label))
-        sides.each { |side| touch(blocks, labels, side) }
-        [blocks, labels]
+        touched = Touched.new(blocks: Set.new(added), labels: labels, left: [])
+        sides.each { |side| touch(touched, side) }
+        touched
       end
 
       def sides(index, base, change, lines)
@@ -69,10 +85,11 @@ module RepoConsistency
         Sides.new(lines: lines, added: added, after: after, removed: removed, before: before)
       end
 
-      def touch(blocks, labels, side)
+      def touch(touched, side)
         after = side.edited_after
-        blocks.merge(after)
-        labels.merge((side.edited_before + after).map(&:label))
+        touched.blocks.merge(after)
+        touched.labels.merge((side.edited_before + after).map(&:label))
+        touched.left.concat(side.left)
       end
 
       def blocks_at(parses, path)
@@ -85,14 +102,16 @@ module RepoConsistency
         blocks.group_by(&:label).values.select { |group| group.length == 1 }.map { |(block)| Lone.new(block: block) }
       end
 
-      def out_of_step(blocks, touched_blocks, touched_labels)
+      def out_of_step(blocks, touched)
         groups = blocks.group_by(&:label)
-        touched_labels.sort.filter_map do |label|
+        touched.labels.sort.filter_map do |label|
           group = groups.fetch(label, [])
           next if group.length < 2
 
-          changed, unchanged = group.partition { |block| touched_blocks.include?(block) }
-          OutOfStep.new(label: label, changed: changed, unchanged: unchanged) unless unchanged.empty?
+          changed, unchanged = group.partition { |block| touched.blocks.include?(block) }
+          next if unchanged.empty?
+
+          OutOfStep.new(label: label, changed: changed, unchanged: unchanged, left: touched.left_of(label))
         end
       end
 

@@ -152,6 +152,28 @@ RSpec.describe RepoConsistency::InStep::Check do
                  base: { 'a.md' => before, 'b.rb' => pair_rb })).to eq([])
   end
 
+  it 'names a block whose markers the commit removed, its text kept, as having left the group' do
+    third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
+    index = { 'a.md' => text('intro', 'one', 'two', 'outro'), 'b.rb' => pair_rb, 'c.md' => third }
+
+    problems = judge(index, [edit('a.md', old: [2..2, 5..5], deleted_after: [1, 3])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third })
+
+    expect(problems.map(&:class)).to eq([described_class::OutOfStep])
+    expect(places(problems.first.left)).to eq([['a.md', 2]])
+    expect(places(problems.first.unchanged)).to contain_exactly(['b.rb', 2], ['c.md', 1])
+    expect(problems.first.changed).to eq([])
+  end
+
+  it 'names no block as having left when a rewritten marker keeps its label' do
+    rewritten = pair_md.sub('<!-- in-step: pair -->', '<!--  in-step: pair -->')
+    problems = judge({ 'a.md' => rewritten, 'b.rb' => pair_rb }, [edit('a.md', old: [2..2], new: [2..2])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
+
+    expect(places(problems.first.changed)).to eq([['a.md', 2]])
+    expect(problems.first.left).to eq([])
+  end
+
   it 'fails a label that marks one block only, wherever it is in the index' do
     alone = text('<!-- in-step: alone -->', '<!-- /in-step: alone -->')
     index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => alone }

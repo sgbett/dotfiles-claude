@@ -14,6 +14,11 @@ module RepoConsistency
         (first_line..last_line).all? { |line| ranges.any? { |range| range.cover?(line) } }
       end
 
+      # Whether +ranges+ cover either of the block's markers.
+      def marker_within?(ranges)
+        ranges.any? { |range| range.cover?(first_line) || range.cover?(last_line) }
+      end
+
       # Whether the gap after +line+, where a deletion's lines stood, falls
       # between the block's markers.
       def encloses_gap_after?(line)

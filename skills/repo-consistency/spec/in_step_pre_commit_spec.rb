@@ -165,6 +165,25 @@ RSpec.describe 'scripts/hooks/pre-commit' do
 
       expect(commit.last).to include('not changed: "lib/b.rb" lines 2-5')
     end
+
+    context 'with a third block in the group' do
+      before do
+        write('c.md', ['<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->'])
+        git('add', 'c.md')
+        expect(commit).to eq([true, ''])
+      end
+
+      it 'names a block whose markers are removed, its text kept, as having left the group' do
+        write('a.md', pair_md - ['<!-- in-step: pair -->', '<!-- /in-step: pair -->'])
+        git('add', 'a.md')
+
+        stderr = commit.last
+
+        expect(stderr).to include("  left group:  \"a.md\" lines 2-5 in HEAD\n")
+        expect(stderr).to include('not changed: "c.md" lines 1-4', 'not changed: "lib/b.rb" lines 2-5')
+        expect(stderr).not_to include('changed:     ')
+      end
+    end
   end
 
   it 'counts a deletion against the block it was in, not the next, when an earlier block of its label leaves' do
@@ -178,7 +197,8 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     write('b.md', block.call('b'))
     git('add', '.')
 
-    expect(commit.last).to include("  not changed: \"a.md\" lines 5-8\n")
+    expect(commit.last).to include("  not changed: \"a.md\" lines 5-8\n",
+                                   "  left group:  \"a.md\" lines 1-3 in HEAD\n")
   end
 
   it 'ignores GIT_DIFF_OPTS, whose context would count a block three lines from the changed one as changed' do

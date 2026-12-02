@@ -9,12 +9,23 @@ RSpec.describe RepoConsistency::InStep::Report do
 
   it 'leads with the fix, then names the label and each block by path and lines, the unchanged first' do
     problem = RepoConsistency::InStep::Check::OutOfStep.new(label: 'pair', changed: [block('a.md', 2, 9)],
-                                                            unchanged: [block('b.rb', 4, 7)])
+                                                            unchanged: [block('b.rb', 4, 7)], left: [])
 
     expect(described_class.render([problem])).to eq(
       "in-step: bring the others into step and stage them in this commit; blocks marked \"pair\":\n  " \
       "not changed: \"b.rb\" lines 4-7\n  changed:     \"a.md\" lines 2-9\n" \
       "in-step: only the repository's owner may skip this check\n"
+    )
+  end
+
+  it 'names a block that left the group by its lines in HEAD, as the index no longer marks it' do
+    problem = RepoConsistency::InStep::Check::OutOfStep.new(label: 'pair', changed: [],
+                                                            unchanged: [block('b.rb', 4, 7), block('c.md', 1, 3)],
+                                                            left: [block('a.md', 2, 9)])
+
+    expect(described_class.render([problem])).to include(
+      "  not changed: \"b.rb\" lines 4-7\n  not changed: \"c.md\" lines 1-3\n  " \
+      "left group:  \"a.md\" lines 2-9 in HEAD\n"
     )
   end
 
