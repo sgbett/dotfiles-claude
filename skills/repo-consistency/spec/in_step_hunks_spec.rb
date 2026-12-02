@@ -12,23 +12,24 @@ RSpec.describe RepoConsistency::InStep::Hunks do
   it "reads each hunk's lines on both sides, a left-out count being one" do
     diff = "#{header}@@ -3 +3 @@ heading\n-old\n+new\n@@ -10,2 +10,3 @@\n-a\n-b\n+c\n+d\n+e\n"
 
-    expect(lines(diff)).to eq(old: [3..3, 10..11], new: [3..3, 10..12])
+    expect(lines(diff)).to eq(old: [3..3, 10..11], new: [3..3, 10..12], deleted_after: [])
   end
 
-  it 'gives a pure deletion lines on the old side only, and a pure addition on the new side only' do
-    diff = "#{header}@@ -5,2 +4,0 @@\n-gone\n-gone\n@@ -9,0 +8,2 @@\n+added\n+added\n"
+  it 'gives a pure deletion lines on the old side only, with the new line it stood after, and a pure addition ' \
+     'lines on the new side only' do
+    diff = "#{header}@@ -5,2 +4,0 @@\n-gone\n-gone\n@@ -9,0 +8,2 @@\n+added\n+added\n@@ -1 +0,0 @@\n-top\n"
 
-    expect(lines(diff)).to eq(old: [5..6], new: [8..9])
+    expect(lines(diff)).to eq(old: [5..6, 1..1], new: [8..9], deleted_after: [4, 0])
   end
 
   it 'reads a content line that looks like a header as content' do
     diff = "#{header}@@ -1 +1 @@\n-@@ -1 +1 @@\n+diff --git a/x b/x\n"
 
-    expect(lines(diff)).to eq(old: [1..1], new: [1..1])
+    expect(lines(diff)).to eq(old: [1..1], new: [1..1], deleted_after: [])
   end
 
   it 'reads no output, a rename alone, as no line changed' do
-    expect(lines('')).to eq(old: [], new: [])
+    expect(lines('')).to eq(old: [], new: [], deleted_after: [])
   end
 
   it 'refuses output covering more than one file, or a hunk header it cannot read' do

@@ -13,6 +13,12 @@ module RepoConsistency
       def within?(ranges)
         (first_line..last_line).all? { |line| ranges.any? { |range| range.cover?(line) } }
       end
+
+      # Whether the gap after +line+, where a deletion's lines stood, falls
+      # between the block's markers.
+      def encloses_gap_after?(line)
+        first_line <= line && line < last_line
+      end
     end
 
     # A marker that leaves a file's blocks unreadable: +kind+ is :unclosed,

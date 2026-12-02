@@ -37,17 +37,16 @@ module RepoConsistency
           before.select { |block| block.overlaps?(lines.old) }
         end
 
-        # The blocks in the index a change inside them touches.
+        # The blocks in the index a change inside them touches: lines written
+        # within them, or a deletion whose gap falls between their markers. A
+        # deletion shows on HEAD's side alone, so it is matched to a block by
+        # where its gap lands rather than by which of its label's blocks it
+        # was in: a block that leaves the file would shift that count onto
+        # the next. A gap in no block credits none, so the check fails closed.
         def edited_after
-          after.select { |block| block.overlaps?(lines.new) }
-        end
-
-        # The block in the index that takes +block+'s place: the same label's
-        # same occurrence in the file, among the blocks neither side holds
-        # whole.
-        def counterpart(block)
-          occurrence = before.select { |other| other.label == block.label }.index(block)
-          after.select { |other| other.label == block.label }[occurrence]
+          after.select do |block|
+            block.overlaps?(lines.new) || lines.deleted_after.any? { |line| block.encloses_gap_after?(line) }
+          end
         end
       end
 
@@ -70,13 +69,10 @@ module RepoConsistency
         Sides.new(lines: lines, added: added, after: after, removed: removed, before: before)
       end
 
-      # A line deleted from a block shows on HEAD's side alone, and counts
-      # against the block in the index that takes its place.
       def touch(blocks, labels, side)
-        before = side.edited_before
         after = side.edited_after
-        blocks.merge(after + before.filter_map { |block| side.counterpart(block) })
-        labels.merge((before + after).map(&:label))
+        blocks.merge(after)
+        labels.merge((side.edited_before + after).map(&:label))
       end
 
       def blocks_at(parses, path)

@@ -167,6 +167,20 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     end
   end
 
+  it 'counts a deletion against the block it was in, not the next, when an earlier block of its label leaves' do
+    block = ->(*lines) { ['<!-- in-step: x -->', *lines, '<!-- /in-step: x -->'] }
+    write('a.md', [*block.call('z'), *block.call('a1', 'gone'), *block.call('a2', 'more')])
+    write('b.md', block.call('b', 'gone'))
+    git('add', '.')
+    expect(commit).to eq([true, ''])
+
+    write('a.md', ['z', *block.call('a1'), *block.call('a2', 'more')])
+    write('b.md', block.call('b'))
+    git('add', '.')
+
+    expect(commit.last).to include("  not changed: \"a.md\" lines 5-8\n")
+  end
+
   it 'ignores GIT_DIFF_OPTS, whose context would count a block three lines from the changed one as changed' do
     block = ->(text) { ['<!-- in-step: near -->', text, '<!-- /in-step: near -->'] }
     write('a.md', [*block.call('one'), 'gap', *block.call('two')])

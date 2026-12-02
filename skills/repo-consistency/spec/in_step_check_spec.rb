@@ -16,9 +16,9 @@ RSpec.describe RepoConsistency::InStep::Check do
     files.to_h { |path, content| [path, RepoConsistency::InStep::Markers.parse(path, content)] }
   end
 
-  def edit(path, old: [], new: [], from: path)
+  def edit(path, old: [], new: [], from: path, deleted_after: [])
     [RepoConsistency::InStep::StagedChanges::Change.new(old_path: from, new_path: path),
-     RepoConsistency::InStep::Hunks::Lines.new(old: old, new: new)]
+     RepoConsistency::InStep::Hunks::Lines.new(old: old, new: new, deleted_after: deleted_after)]
   end
 
   def judge(index, edits, base: index)
@@ -55,7 +55,8 @@ RSpec.describe RepoConsistency::InStep::Check do
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
     index = { 'a.md' => after, 'b.rb' => pair_rb }
 
-    problems = judge(index, [edit('a.md', old: [4..4])], base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
+    problems = judge(index, [edit('a.md', old: [4..4], deleted_after: [3])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(places(problems.first.changed)).to eq([['a.md', 2]])
     expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
@@ -64,8 +65,8 @@ RSpec.describe RepoConsistency::InStep::Check do
   it 'follows a renamed file, so a deletion in it counts against the block at its new path' do
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
 
-    problems = judge({ 'c.md' => after, 'b.rb' => pair_rb }, [edit('c.md', from: 'a.md', old: [4..4])],
-                     base: { 'a.md' => pair_md })
+    problems = judge({ 'c.md' => after, 'b.rb' => pair_rb },
+                     [edit('c.md', from: 'a.md', old: [4..4], deleted_after: [3])], base: { 'a.md' => pair_md })
 
     expect(places(problems.first.changed)).to eq([['c.md', 2]])
   end
@@ -82,8 +83,9 @@ RSpec.describe RepoConsistency::InStep::Check do
     third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
     index = { 'b.rb' => pair_rb, 'c.md' => third }
 
-    expect(judge(index, [edit(nil, from: 'a.md', old: [1..6])], base: { 'a.md' => pair_md })).to eq([])
-    expect(judge(index.merge('a.md' => text('intro', 'outro')), [edit('a.md', old: [2..5])],
+    expect(judge(index, [edit(nil, from: 'a.md', old: [1..6], deleted_after: [0])], base: { 'a.md' => pair_md }))
+      .to eq([])
+    expect(judge(index.merge('a.md' => text('intro', 'outro')), [edit('a.md', old: [2..5], deleted_after: [1])],
                  base: { 'a.md' => pair_md })).to eq([])
   end
 
@@ -116,15 +118,38 @@ RSpec.describe RepoConsistency::InStep::Check do
     expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
   end
 
-  it 'pairs a deletion with its block among those not added whole, wherever a new one lands in the file' do
+  it 'counts a deletion against the block its gap lands in, wherever a new one lands in the file' do
     new_first = text('<!-- in-step: pair -->', 'new', '<!-- /in-step: pair -->')
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
     index = { 'a.md' => "#{new_first}#{after}", 'b.rb' => pair_rb }
 
-    problems = judge(index, [edit('a.md', old: [4..4], new: [1..3])], base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
+    problems = judge(index, [edit('a.md', old: [4..4], new: [1..3], deleted_after: [6])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(places(problems.first.changed)).to contain_exactly(['a.md', 1], ['a.md', 5])
     expect(places(problems.first.unchanged)).to eq([['b.rb', 2]])
+  end
+
+  it 'counts a deletion against the block it was in, not the next, when an earlier block of its label leaves' do
+    block = ->(*lines) { ['<!-- in-step: x -->', *lines, '<!-- /in-step: x -->'] }
+    before = { 'a.md' => text(*block.call('z'), *block.call('a1', 'gone'), *block.call('a2', 'more')),
+               'b.md' => text(*block.call('b', 'gone')) }
+    index = { 'a.md' => text('z', *block.call('a1'), *block.call('a2', 'more')), 'b.md' => text(*block.call('b')) }
+
+    problems = judge(index, [edit('a.md', old: [1..1, 3..3, 6..6], deleted_after: [0, 1, 3]),
+                             edit('b.md', old: [3..3], deleted_after: [2])], base: before)
+
+    expect(problems.map(&:class)).to eq([described_class::OutOfStep])
+    expect(places(problems.first.unchanged)).to eq([['a.md', 5]])
+    expect(places(problems.first.changed)).to contain_exactly(['a.md', 2], ['b.md', 1])
+  end
+
+  it 'credits no block with a deletion whose gap falls outside every block' do
+    before = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'gone')
+    index = { 'a.md' => text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->'), 'b.rb' => pair_rb }
+
+    expect(judge(index, [edit('a.md', old: [4..4], deleted_after: [3])],
+                 base: { 'a.md' => before, 'b.rb' => pair_rb })).to eq([])
   end
 
   it 'fails a label that marks one block only, wherever it is in the index' do
