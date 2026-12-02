@@ -213,7 +213,7 @@ gd=$(git rev-parse --git-common-dir)
 git cat-file blob refs/heads/master:scripts/automode-filter | cmp -s - "$gd/automode-filter" || echo "the filter's copy in $gd isn't master's scripts/automode-filter"
 [ "$(printf '{}' | sh "$gd/automode-filter" clean)" = "{}" ] || echo "the filter script doesn't run"
 [ -z "$(git config --get core.hooksPath)" ] || echo "core.hooksPath is set, so .git/hooks isn't read"
-[ -x "$gd/hooks/pre-commit" ] || echo "no hook dispatcher"
+[ -x "$gd/hooks/pre-commit" ] && grep -q 'scripts/hooks/pre-commit' "$gd/hooks/pre-commit" || echo "no hook dispatcher (a pre-commit hook of the user's own, if kept at 3, doesn't run the in-step check)"
 [ ! -e scripts/hooks/pre-commit ] || [ -x scripts/hooks/pre-commit ] || echo "scripts/hooks/pre-commit isn't executable, so every commit stops"
 ```
 
