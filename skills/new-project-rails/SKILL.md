@@ -90,9 +90,9 @@ mise exec -- rails new . --skip-test -d postgresql
 # Add RSpec to Gemfile (in :development, :test group)
 # The gem line should be added after the group declaration
 
-bundle install
-rails generate rspec:install
-bundle binstubs rspec-core
+mise exec -- bundle install
+mise exec -- rails generate rspec:install
+mise exec -- bundle binstubs rspec-core
 ```
 
 Add to Gemfile in `:development, :test` group:
@@ -171,17 +171,17 @@ config.active_job.queue_adapter = :solid_queue
 ### Step 12: Update Gems
 
 ```bash
-bundle update
+mise exec -- bundle update
 ```
 
 ### Step 13: Verify Setup
 
 ```bash
 # Run specs (should pass - no tests yet)
-bin/rspec
+mise exec -- bin/rspec
 
 # Verify Rails starts
-bin/rails server &
+mise exec -- bin/rails server &
 sleep 3
 curl -s http://localhost:3000 > /dev/null && echo "Rails running OK"
 kill %1
