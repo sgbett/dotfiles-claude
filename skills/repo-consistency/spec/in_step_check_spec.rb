@@ -7,6 +7,7 @@ require_relative '../lib/repo_consistency/in_step/staged_changes'
 RSpec.describe RepoConsistency::InStep::Check do
   let(:pair_md) { text('intro', '<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', 'outro') }
   let(:pair_rb) { text('A = 1', '# in-step: pair', '# one', '# two', '# /in-step: pair') }
+  let(:pair_md_edited) { pair_md.sub('two', 'TWO') }
 
   def text(*lines)
     lines.map { |line| "#{line}\n" }.join
@@ -16,9 +17,9 @@ RSpec.describe RepoConsistency::InStep::Check do
     files.to_h { |path, content| [path, RepoConsistency::InStep::Markers.parse(path, content)] }
   end
 
-  def edit(path, old: [], new: [], from: path, deleted_after: [])
+  def edit(path, old: [], new: [], from: path)
     [RepoConsistency::InStep::StagedChanges::Change.new(old_path: from, new_path: path),
-     RepoConsistency::InStep::Hunks::Lines.new(old: old, new: new, deleted_after: deleted_after)]
+     RepoConsistency::InStep::Hunks::Lines.new(old: old, new: new)]
   end
 
   def judge(index, edits, base: index)
@@ -37,7 +38,8 @@ RSpec.describe RepoConsistency::InStep::Check do
   end
 
   it 'fails a commit that changes one block of a label, naming the others' do
-    problems = judge({ 'a.md' => pair_md, 'b.rb' => pair_rb }, [edit('a.md', old: [4..4], new: [4..4])])
+    problems = judge({ 'a.md' => pair_md_edited, 'b.rb' => pair_rb }, [edit('a.md', old: [4..4], new: [4..4])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(problems.map(&:class)).to eq([described_class::OutOfStep])
     expect(problems.first.label).to eq('pair')
@@ -46,7 +48,9 @@ RSpec.describe RepoConsistency::InStep::Check do
   end
 
   it 'counts a change to a marker line as a change to its block' do
-    problems = judge({ 'a.md' => pair_md, 'b.rb' => pair_rb }, [edit('b.rb', old: [5..5], new: [5..5])])
+    rewritten = pair_rb.sub('# /in-step: pair', '#  /in-step: pair')
+    problems = judge({ 'a.md' => pair_md, 'b.rb' => rewritten }, [edit('b.rb', old: [5..5], new: [5..5])],
+                     base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(places(problems.first.unchanged)).to eq([['a.md', 2]])
   end
@@ -55,7 +59,7 @@ RSpec.describe RepoConsistency::InStep::Check do
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
     index = { 'a.md' => after, 'b.rb' => pair_rb }
 
-    problems = judge(index, [edit('a.md', old: [4..4], deleted_after: [3])],
+    problems = judge(index, [edit('a.md', old: [4..4])],
                      base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(places(problems.first.changed)).to eq([['a.md', 2]])
@@ -66,7 +70,7 @@ RSpec.describe RepoConsistency::InStep::Check do
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
 
     problems = judge({ 'c.md' => after, 'b.rb' => pair_rb },
-                     [edit('c.md', from: 'a.md', old: [4..4], deleted_after: [3])], base: { 'a.md' => pair_md })
+                     [edit('c.md', from: 'a.md', old: [4..4])], base: { 'a.md' => pair_md })
 
     expect(places(problems.first.changed)).to eq([['c.md', 2]])
   end
@@ -76,16 +80,16 @@ RSpec.describe RepoConsistency::InStep::Check do
     index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third }
 
     expect(judge(index, [edit('c.md', from: nil, new: [1..3])], base: {})).to eq([])
-    expect(judge(index.merge('a.md' => "#{pair_md}#{third}"), [edit('a.md', new: [7..9])])).to eq([])
+    expect(judge(index.merge('a.md' => "#{pair_md}#{third}"), [edit('a.md', new: [7..9])], base: index)).to eq([])
   end
 
   it 'passes a group that loses a block whole while the others stay as they were' do
     third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
     index = { 'b.rb' => pair_rb, 'c.md' => third }
 
-    expect(judge(index, [edit(nil, from: 'a.md', old: [1..6], deleted_after: [0])], base: { 'a.md' => pair_md }))
+    expect(judge(index, [edit(nil, from: 'a.md', old: [1..6])], base: { 'a.md' => pair_md }))
       .to eq([])
-    expect(judge(index.merge('a.md' => text('intro', 'outro')), [edit('a.md', old: [2..5], deleted_after: [1])],
+    expect(judge(index.merge('a.md' => text('intro', 'outro')), [edit('a.md', old: [2..5])],
                  base: { 'a.md' => pair_md })).to eq([])
   end
 
@@ -98,7 +102,7 @@ RSpec.describe RepoConsistency::InStep::Check do
 
   it 'still fails a change inside a block when the commit also adds a block to its group' do
     third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
-    index = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third }
+    index = { 'a.md' => pair_md_edited, 'b.rb' => pair_rb, 'c.md' => third }
 
     problems = judge(index, [edit('a.md', old: [4..4], new: [4..4]), edit('c.md', from: nil, new: [1..3])],
                      base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
@@ -123,7 +127,7 @@ RSpec.describe RepoConsistency::InStep::Check do
     after = text('intro', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'outro')
     index = { 'a.md' => "#{new_first}#{after}", 'b.rb' => pair_rb }
 
-    problems = judge(index, [edit('a.md', old: [4..4], new: [1..3], deleted_after: [6])],
+    problems = judge(index, [edit('a.md', old: [4..4], new: [1..3])],
                      base: { 'a.md' => pair_md, 'b.rb' => pair_rb })
 
     expect(places(problems.first.changed)).to contain_exactly(['a.md', 1], ['a.md', 5])
@@ -136,8 +140,8 @@ RSpec.describe RepoConsistency::InStep::Check do
                'b.md' => text(*block.call('b', 'gone')) }
     index = { 'a.md' => text('z', *block.call('a1'), *block.call('a2', 'more')), 'b.md' => text(*block.call('b')) }
 
-    problems = judge(index, [edit('a.md', old: [1..1, 3..3, 6..6], deleted_after: [0, 1, 3]),
-                             edit('b.md', old: [3..3], deleted_after: [2])], base: before)
+    problems = judge(index, [edit('a.md', old: [1..1, 3..3, 6..6]),
+                             edit('b.md', old: [3..3])], base: before)
 
     expect(problems.map(&:class)).to eq([described_class::OutOfStep])
     expect(places(problems.first.unchanged)).to eq([['a.md', 5]])
@@ -148,7 +152,7 @@ RSpec.describe RepoConsistency::InStep::Check do
     before = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', 'gone')
     index = { 'a.md' => text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->'), 'b.rb' => pair_rb }
 
-    expect(judge(index, [edit('a.md', old: [4..4], deleted_after: [3])],
+    expect(judge(index, [edit('a.md', old: [4..4])],
                  base: { 'a.md' => before, 'b.rb' => pair_rb })).to eq([])
   end
 
@@ -156,7 +160,7 @@ RSpec.describe RepoConsistency::InStep::Check do
     third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
     index = { 'a.md' => text('intro', 'one', 'two', 'outro'), 'b.rb' => pair_rb, 'c.md' => third }
 
-    problems = judge(index, [edit('a.md', old: [2..2, 5..5], deleted_after: [1, 3])],
+    problems = judge(index, [edit('a.md', old: [2..2, 5..5])],
                      base: { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third })
 
     expect(problems.map(&:class)).to eq([described_class::OutOfStep])
@@ -172,6 +176,25 @@ RSpec.describe RepoConsistency::InStep::Check do
 
     expect(places(problems.first.changed)).to eq([['a.md', 2]])
     expect(problems.first.left).to eq([])
+  end
+
+  it 'names a block that drops out of the parse with none of its lines removed as having left the group' do
+    third = text('<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->')
+    fenced = text('```', '<!-- in-step: pair -->', 'one', '<!-- /in-step: pair -->', '```')
+    base = { 'a.md' => pair_md, 'b.rb' => pair_rb, 'c.md' => third }
+
+    problems = judge(base.merge('c.md' => fenced), [edit('c.md', new: [1..1, 5..5])], base: base)
+
+    expect(problems.map(&:class)).to eq([described_class::OutOfStep])
+    expect(places(problems.first.left)).to eq([['c.md', 1]])
+    expect(places(problems.first.unchanged)).to contain_exactly(['a.md', 2], ['b.rb', 2])
+  end
+
+  it 'passes a block whose text is new to its file while every block of its label there keeps its own' do
+    joined = text('<!-- in-step: pair -->', 'new', '<!-- /in-step: pair -->', *pair_md.lines(chomp: true).drop(1))
+    base = { 'a.md' => pair_md.lines.drop(1).join, 'b.rb' => pair_rb }
+
+    expect(judge(base.merge('a.md' => joined), [edit('a.md', new: [2..4])], base: base)).to eq([])
   end
 
   it 'fails a label that marks one block only, wherever it is in the index' do

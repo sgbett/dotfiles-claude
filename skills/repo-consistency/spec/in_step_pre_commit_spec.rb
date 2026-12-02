@@ -203,6 +203,48 @@ RSpec.describe 'scripts/hooks/pre-commit' do
         expect(stderr).to include('not changed: "c.md" lines 1-4', 'not changed: "lib/b.rb" lines 2-5')
         expect(stderr).not_to include('changed:     ')
       end
+
+      it 'names a block wrapped in a code fence, which hides it with none of its lines removed, as having left' do
+        write('c.md', ['```', '<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', '```'])
+        git('add', 'c.md')
+        expect(commit.last).to include("  left group:  \"c.md\" lines 1-4 in HEAD\n",
+                                       'not changed: "a.md" lines 2-5', 'not changed: "lib/b.rb" lines 2-5')
+
+        write('a.md', replace(pair_md, 'two', 'TWO'))
+        git('add', 'a.md')
+        expect(commit.last).to include("  left group:  \"c.md\" lines 1-4 in HEAD\n",
+                                       'changed:     "a.md" lines 2-5', 'not changed: "lib/b.rb" lines 2-5')
+      end
+
+      it 'passes the same block removed whole' do
+        write('c.md', ['```', '```'])
+        git('add', 'c.md')
+
+        expect(commit).to eq([true, ''])
+      end
+
+      it 'names a block hidden by an opening fence added above it, which a later fence closes' do
+        write('c.md', ['<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', '```', 'code', '```'])
+        git('add', 'c.md')
+        expect(commit).to eq([true, ''])
+
+        write('c.md', ['```', '<!-- in-step: pair -->', 'one', 'two', '<!-- /in-step: pair -->', '```', 'code', '```'])
+        git('add', 'c.md')
+        expect(commit.last).to include("  left group:  \"c.md\" lines 1-4 in HEAD\n")
+      end
+
+      it 'names a block whose file is renamed to a kind the check does not read as having left' do
+        git('mv', 'c.md', 'c.txt')
+
+        expect(commit.last).to include("  left group:  \"c.md\" lines 1-4 in HEAD\n")
+      end
+    end
+
+    it 'passes a block that joins the group directly above another of its label, though git runs the two together' do
+      write('a.md', ['intro', '<!-- in-step: pair -->', 'new', '<!-- /in-step: pair -->', *pair_md.drop(1)])
+      git('add', 'a.md')
+
+      expect(commit).to eq([true, ''])
     end
   end
 

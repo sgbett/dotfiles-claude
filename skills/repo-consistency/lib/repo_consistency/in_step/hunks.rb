@@ -8,14 +8,13 @@ module RepoConsistency
 
     # The lines one file's `git diff -U0` changes: on the old side, those
     # removed or replaced; on the new side, those added or replacing them. A
-    # pure deletion has lines on the old side only, and +deleted_after+ holds
-    # the new side's line each one's lines stood after, 0 for the file's top.
+    # pure deletion has lines on the old side only.
     module Hunks
       HEADER = /\A@@ -(?<old_start>\d+)(?:,(?<old_count>\d+))? \+(?<new_start>\d+)(?:,(?<new_count>\d+))? @@/
       FILE_HEADER = 'diff --git '
 
-      Lines = Struct.new(:old, :new, :deleted_after, keyword_init: true)
-      Hunk = Struct.new(:old, :new, :deleted_after)
+      Lines = Struct.new(:old, :new, keyword_init: true)
+      Hunk = Struct.new(:old, :new)
 
       module_function
 
@@ -28,8 +27,7 @@ module RepoConsistency
         lines = diff.to_s.each_line(chomp: true).to_a
         one_path(lines)
         hunks = lines.select { |line| line.start_with?('@@') }.map { |line| hunk(line) }
-        Lines.new(old: hunks.filter_map(&:old), new: hunks.filter_map(&:new),
-                  deleted_after: hunks.filter_map(&:deleted_after))
+        Lines.new(old: hunks.filter_map(&:old), new: hunks.filter_map(&:new))
       end
 
       def one_path(lines)
@@ -40,8 +38,7 @@ module RepoConsistency
       def hunk(line)
         match = HEADER.match(line) or raise UnexpectedOutput, 'git diff printed a hunk header this hook cannot read'
 
-        Hunk.new(range(match[:old_start], match[:old_count]), range(match[:new_start], match[:new_count]),
-                 deleted_after(match))
+        Hunk.new(range(match[:old_start], match[:old_count]), range(match[:new_start], match[:new_count]))
       end
 
       # A count git leaves out is one; a count of zero is no line at all.
@@ -53,17 +50,11 @@ module RepoConsistency
         first..(first + lines - 1)
       end
 
-      # With no line on the new side, git gives as its start the line before
-      # the gap the deletion left.
-      def deleted_after(match)
-        Integer(match[:new_start], 10) if line_count(match[:new_count]).zero?
-      end
-
       def line_count(count)
         count.nil? ? 1 : Integer(count, 10)
       end
 
-      private_class_method :one_path, :hunk, :range, :deleted_after, :line_count
+      private_class_method :one_path, :hunk, :range, :line_count
     end
   end
 end

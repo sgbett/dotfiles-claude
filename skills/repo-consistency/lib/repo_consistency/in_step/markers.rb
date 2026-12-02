@@ -4,7 +4,8 @@ module RepoConsistency
   module InStep
     # A labelled block, from its opening marker's line to its closing one's,
     # both included, so that a change to a marker is a change to the block.
-    Block = Struct.new(:label, :path, :first_line, :last_line, keyword_init: true) do
+    # +text+ is those lines as the file holds them, line endings included.
+    Block = Struct.new(:label, :path, :first_line, :last_line, :text, keyword_init: true) do
       def overlaps?(ranges)
         ranges.any? { |range| range.first <= last_line && first_line <= range.last }
       end
@@ -17,12 +18,6 @@ module RepoConsistency
       # Whether +ranges+ cover either of the block's markers.
       def marker_within?(ranges)
         ranges.any? { |range| range.cover?(first_line) || range.cover?(last_line) }
-      end
-
-      # Whether the gap after +line+, where a deletion's lines stood, falls
-      # between the block's markers.
-      def encloses_gap_after?(line)
-        first_line <= line && line < last_line
       end
     end
 
@@ -67,6 +62,7 @@ module RepoConsistency
       end
 
       def parse(text)
+        @text_lines = text.to_s.lines
         candidates(text).each do |line, number|
           fault = read_marker(line, number)
           return Parse.new(blocks: @blocks, faults: [fault]) if fault
@@ -125,7 +121,8 @@ module RepoConsistency
       def close_block(label, number)
         return fault(:mismatched, number, label) unless label == @open_label
 
-        @blocks << Block.new(label: label, path: @path, first_line: @open_line, last_line: number)
+        @blocks << Block.new(label: label, path: @path, first_line: @open_line, last_line: number,
+                             text: @text_lines[(@open_line - 1)...number].join)
         @open_label = nil
         nil
       end
