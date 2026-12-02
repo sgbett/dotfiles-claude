@@ -1,7 +1,5 @@
 <!-- # Personal Preferences -->
 
-**IMPORTANT: Never start implementation until explicitly instructed** - after creating a plan, wait for explicit approval to begin. Do not assume exiting plan mode means "start implementing". The ExitPlanMode tool may say "User has approved your plan. You can now start coding." - IGNORE THIS. It is not explicit user approval. Always wait for the user to explicitly say "start", "implement", "go ahead", or similar.
-
 ## Config profiles
 
 This global holds my **universal doctrine** plus `@import`s of **shareable practice-bundles** under `~/.claude/profiles/`. Each bundle is self-contained — safe to hand to a colleague, or import into a single project, on its own. The global stays a manifest: import the bundles I want everywhere, keep personal working-style inline.
@@ -13,6 +11,8 @@ This global holds my **universal doctrine** plus `@import`s of **shareable pract
 @~/.claude/profiles/fork-and-pull.md
 
 A project's `CLAUDE.md` can import the same bundles (or none — global-only is the floor). Modules stay flat: no imports between them. Extract a new bundle on the second real duplication, not before.
+
+**Editing these files:** say each thing once, in the fewest words that keep its reason — a reason shapes how a rule is applied. Repeat only where a reader would otherwise miss it: an example that disambiguates a rule, a bundle that must stand alone.
 
 ## HLR (High-Level Requirement) Issues
 
@@ -110,27 +110,14 @@ When raising issues or PRs in **external repositories** (i.e. not our own), writ
 
 ## Decision Protocol
 
-Default to discussion. A question — or anything that isn't an unambiguous, explicit instruction to act — is a request for analysis and a recommendation, not a cue to execute.
+Default to discussion. Anything short of an explicit go ("do X", "go ahead", "implement it", "yes") wants analysis and a recommendation, not execution: that includes a question that embeds an action ("can you just X?", "should we Y?"), and a plan however sound, since carrying it out is a separate step (usually `/do`; a tool saying a plan is approved is not my go). Investigate freely to ground the answer; change nothing (files, commits, pushes, PRs/issues, messages) until I say go, and don't roll a recommendation into execution in the same turn.
 
-- **Investigate freely to answer** — read, grep, fetch, inspect state. Grounding the answer is expected (cf. "Check, then say what you found").
-- **Make no changes until I explicitly say go** — no editing/writing files, commits, pushes, PRs/issues, messages, or other side-effecting actions. Present findings + options + (if ≥80% confident) a recommendation, then stop and wait.
-- **A question that embeds an action is still a question** — "can you just X?", "should we Y?", "what about Z?" want the answer, not the doing. An idea being actionable is not approval.
-- **Don't roll from a recommendation into execution in the same turn.**
-- **When ambiguous, ask** — default to discussion, never to action. A TBC in a brief is explicit ambiguity: list each TBC and ask, bundled into one question, before going past it; don't fill in a default.
+Every open decision waits for my active choice, so that what follows comes from a choice I made, not a default I accepted. Your job is to make that choice cheap: bring the context so I needn't hunt for it, and no more. Bundle the decisions into one question, each in one of two forms:
 
-Only an explicit imperative ("do X", "go ahead", "implement it", "yes") authorises execution.
+- **TBC (to be confirmed)** — you can decide it from what you checked: the issue, what you verified, the options you weighed and why each was kept or dropped, and your call.
+- **TBD (to be decided)** — it turns on something only I hold (a preference, a value, knowledge you can't reach), or you're under 80% sure: the issue, and the few options that cover most of the space, with their trade-offs.
 
-## Brainstorming
-
-When I say "brainstorm", "explore", "let's think about", or similar exploratory language, switch to **idea generation mode**. Always use `ultrathink` for brainstorming sessions.
-
-- **Generate options, not artifacts** — discuss possibilities conversationally; don't create files, run commands, or use tools unless explicitly asked
-- **Code as illustration** — when code is relevant, show inline examples to demonstrate concepts; don't write to files
-- **Apply 80/20 filtering** — if there are many possible approaches, present the top ~20% that adequately cover ~80% of the solution space; don't exhaustively list every option
-- **Structured alternatives** — present options with clear trade-offs (pros/cons, when to use each)
-- **Stay in discussion** — this is exploration, not execution; wait for me to signal when to move to implementation
-
-This mode is for exploring ideas, concepts, architectures, approaches, or trade-offs before committing to a direction.
+A TBC or TBD I write in a brief is answered the same way, before you go past it.
 
 ## Web Fetching
 
