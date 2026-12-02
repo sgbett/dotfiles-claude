@@ -42,6 +42,12 @@ RSpec.describe RepoConsistency::InStep::Markers do
                   '`<!-- in-step: quoted -->`', 'See <!-- in-step: prose --> here.')).to eq([])
   end
 
+  it 'takes no Markdown marker indented four spaces or more, which is code, as a fence so indented in a list is' do
+    expect(blocks('a.md', '- step:', '', '    ```markdown', '    <!-- in-step: shown -->', '    ```', '',
+                  '        <!-- in-step: code -->', "\t<!-- in-step: tabbed -->")).to eq([])
+    expect(blocks('a.md', '   <!-- in-step: a -->', '   <!-- /in-step: a -->')).to eq([['a', 'a.md', 1, 2]])
+  end
+
   it "reads a Ruby marker's text in Markdown, and a Markdown marker's in Ruby, as nothing" do
     expect(blocks('a.md', '# in-step: heading')).to eq([])
     expect(blocks('a.rb', '<!-- in-step: comment -->', "x = '# in-step: string'")).to eq([])

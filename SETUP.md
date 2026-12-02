@@ -111,7 +111,7 @@ chmod 755 "$hook"
 
 The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy. When that file is absent the commit goes ahead unchecked; when it is present but not executable the commit stops. Hooks and the settings filter run from copies in the git directory, except this in-step check, which is the committing worktree's own: every other hook stays in `.git/hooks` and keeps running, and the filter runs from the copy [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) installs. That keeps a checkout from running a branch's hook or filter, but doesn't make an untrusted branch safe to check out in `~/.claude`, whose checked-out tree is the live configuration Claude Code loads, and committing on a branch runs that branch's check. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
 
-**Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is.
+**Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is. A Markdown marker is indented three spaces at most, as a code fence is: one indented further is code, such as an example in a list item, and not a marker.
 
 ```markdown
 <!-- in-step: rails-setup -->
