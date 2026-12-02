@@ -201,8 +201,12 @@ Run it exactly as written, unpiped. It prints one JSON object. On `proceed`, `su
 | `tier line states no difference, redundant` | The `Git tier:` line states only the tier: remove it |
 | `tier line says <word> but the repository is <tier>` | The line's word isn't the tier the rules file decides; `collaborative`, the retired name, never is |
 | `vendored rules file differs from the profile`, `vendored rules header is not the convention` | `.claude/rules/git-workflow.md` differs from `profiles/git-workflow.md` after its two header lines, or its first line lacks `vendored from sgbett/dotfiles-claude` |
-| `names a skill it doesn't ship: <name>` | `CLAUDE.md`, `.claude/CLAUDE.md` or a `.claude/rules/` file invokes a user-level skill or command, `/<name>` (a hyphenated one also bare), that the repository lacks as `.claude/skills/<name>/SKILL.md` or `.claude/commands/<name>.md` |
+| `names a skill it doesn't ship: <name>` | An instruction file, as listed below the table, invokes a user-level skill or command, `/<name>` (a hyphenated one also bare), that the repository lacks as `.claude/skills/<name>/SKILL.md` or `.claude/commands/<name>.md` |
 | `skill names unchecked: <why>` | A truncated tree, a submodule or symlinked directory where those files or skills go, over 200 such files, or a file the contents API refused: check by hand |
+
+<!-- in-step: instruction-files -->
+The skill-name check reads a repository's instruction files from its default branch, whatever their case: `CLAUDE.md` and `.claude/CLAUDE.md`, else `AGENTS.md` and `.claude/AGENTS.md` where there's no `CLAUDE.local.md` either, and each `.md` file under `.claude/rules/`.
+<!-- /in-step: instruction-files -->
 
 **Applying the template** is the runbook's procedure, `profiles/git-workflow/setup.md`, run by a person with admin access to the repository; this check never applies it, and never offers to.
 
