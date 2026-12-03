@@ -32,7 +32,7 @@ Extract the sender email address or search query from the user's request:
 ### 2. Run the Gmail Reader
 
 ```bash
-source ~/.rvm/scripts/rvm && rvm use ruby-3.4.2 && ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from <sender> --limit <n>
+mise -C ~/.claude exec -- ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from <sender> --limit <n>
 ```
 
 Options:
@@ -71,17 +71,17 @@ After presenting emails, suggest relevant actions:
 
 **User**: "look at recent emails from support@example.com"
 ```bash
-source ~/.rvm/scripts/rvm && rvm use ruby-3.4.2 && ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from support@example.com --limit 10
+mise -C ~/.claude exec -- ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from support@example.com --limit 10
 ```
 
 **User**: "check my last 3 emails from Acme Corp"
 ```bash
-source ~/.rvm/scripts/rvm && rvm use ruby-3.4.2 && ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from notifications@acme.com --limit 3
+mise -C ~/.claude exec -- ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --from notifications@acme.com --limit 3
 ```
 
 **User**: "find emails about the project proposal"
 ```bash
-source ~/.rvm/scripts/rvm && rvm use ruby-3.4.2 && ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --query "subject:project proposal" --limit 10
+mise -C ~/.claude exec -- ruby ~/.claude/skills/read-email/bin/gmail-reader.rb --query "subject:project proposal" --limit 10
 ```
 
 ## Error Handling

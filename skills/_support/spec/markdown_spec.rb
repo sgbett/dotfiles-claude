@@ -35,6 +35,12 @@ RSpec.describe SkillSupport::Markdown do
     expect(unfenced("text\n```\n- [ ] never closed\n")).to eq(['text'])
   end
 
+  it 'names the line that opens a fence left open at the end, and none when every fence closes' do
+    expect(described_class.unclosed_fence("text\n```\nb\n```\n~~~~\nc\n~~~\n")).to eq(5)
+    expect(described_class.unclosed_fence("text\n```\nb\n```\n~~~\nc\n~~~\n")).to be_nil
+    expect(described_class.unclosed_fence('')).to be_nil
+  end
+
   it 'pairs every line with whether a fenced code block holds it, its fences included' do
     expect(described_class.lines_with_fences("a\n```\nb\n```\nc\n~~~\nd"))
       .to eq([['a', false], ['```', true], ['b', true], ['```', true], ['c', false], ['~~~', true], ['d', true]])

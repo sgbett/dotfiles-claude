@@ -4,16 +4,19 @@ require_relative 'user_skills'
 
 module RepoConsistency
   # Where, as paths of a repository's tree, Claude Code finds the
-  # instructions it loads into every session (CLAUDE.md, .claude/CLAUDE.md
-  # and each Markdown file under .claude/rules/ at any depth) and the skills
-  # and commands the repository ships. Instruction files are matched
-  # ignoring case, as a case-insensitive file system loads claude.md or
-  # .Claude/rules/x.MD all the same; a shipping path is exact, since a
+  # instructions it loads into every session (SkillSupport::InstructionFiles)
+  # and the skills and commands the repository ships. Instruction files are
+  # matched ignoring case, as a case-insensitive file system loads claude.md
+  # or .Claude/rules/x.MD all the same; a shipping path is exact, since a
   # skill's name is its directory's.
   module SkillPaths
     CLAUDE_DIRECTORY = '.claude'
-    INSTRUCTION_FILES = %w[claude.md .claude/claude.md].freeze
-    RULES = '.claude/rules/'
+    PROJECT_MEMORY = SkillSupport::InstructionFiles::PROJECT_MEMORY.map(&:downcase).freeze
+    AGENTS_FALLBACK = SkillSupport::InstructionFiles::AGENTS_FALLBACK.map(&:downcase).freeze
+    AGENTS_FALLBACK_UNLESS = SkillSupport::InstructionFiles::AGENTS_FALLBACK_UNLESS.map(&:downcase).freeze
+    # Every file whose presence decides what Claude Code loads.
+    WATCHED_FILES = (AGENTS_FALLBACK_UNLESS + AGENTS_FALLBACK).freeze
+    RULES = "#{SkillSupport::InstructionFiles::RULES_DIRECTORY.downcase}/".freeze
     SKILLS = '.claude/skills/'
     COMMANDS = '.claude/commands/'
     MARKDOWN = '.md'
@@ -29,9 +32,23 @@ module RepoConsistency
       path.casecmp?(CLAUDE_DIRECTORY)
     end
 
-    def instruction_file?(path)
-      folded = path.downcase
-      INSTRUCTION_FILES.include?(folded) || (folded.start_with?(RULES) && folded.end_with?(MARKDOWN))
+    # Those of +paths+, a repository's files, that Claude Code loads as
+    # instructions: the project memory, else the AGENTS.md fallback, and
+    # the rules. A CLAUDE.local.md switches the fallback off but is never
+    # one of them: it is a person's own, so no source of a repository's
+    # instructions, as SkillSupport::RulesSources has it.
+    def instruction_paths(paths)
+      loaded = named(paths, PROJECT_MEMORY)
+      loaded += named(paths, AGENTS_FALLBACK) if named(paths, AGENTS_FALLBACK_UNLESS).empty?
+      loaded + paths.select { |path| rule?(path) }
+    end
+
+    def named(paths, names)
+      paths.select { |path| names.include?(path.downcase) }
+    end
+
+    def rule?(path)
+      path.downcase.start_with?(RULES) && SkillSupport::InstructionFiles.rule?(path)
     end
 
     # The file that ships +name+ as a skill: a skill directory without one
@@ -65,10 +82,10 @@ module RepoConsistency
     # repository ships; a repository's own linked skill hides nothing.
     def watched?(path)
       folded = path.downcase
-      INSTRUCTION_FILES.include?(folded) || DIRECTORIES.include?(folded) || folded.start_with?(RULES, COMMANDS) ||
+      WATCHED_FILES.include?(folded) || DIRECTORIES.include?(folded) || folded.start_with?(RULES, COMMANDS) ||
         (folded.start_with?(SKILLS) && UserSkills::NAMES.include?(path[SKILLS.length..]))
     end
 
-    private_class_method :watched?
+    private_class_method :named, :rule?, :watched?
   end
 end

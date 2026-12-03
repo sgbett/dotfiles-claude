@@ -5,7 +5,7 @@ This document provides personalised instructions for creating a new Rails projec
 ## Prerequisites
 
 - macOS
-- rvm (Ruby Version Manager)
+- mise
 - GitHub CLI (`gh`)
 
 ## Steps
@@ -17,24 +17,25 @@ mkdir -p /opt/ruby/<project_name>
 cd /opt/ruby/<project_name>
 ```
 
-### 2. Install latest stable Ruby via rvm
+### 2. Choose the latest stable Ruby
 
-Check available versions:
 ```bash
-rvm list known | grep -E "^\[ruby-\]"
+mise latest ruby
 ```
 
-Install (e.g., Ruby 3.4.2):
-```bash
-rvm install 3.4.2
-```
+<!-- in-step: rails-ruby-setup -->
+### 3. Pin and install Ruby with mise
 
-### 3. Set Ruby version for project
+Pin the version in `.ruby-version`, which mise reads as it does the Gemfile's `ruby` directive, so the project needs no `mise.toml`. Write it as `ruby-<version>`, the form `rails new` writes, so the generator finds its own file identical rather than asking to overwrite it. mise reads `.ruby-version` only when its `idiomatic_version_file_enable_tools` setting includes `ruby`; if `mise settings get idiomatic_version_file_enable_tools` lacks it, run `mise settings add idiomatic_version_file_enable_tools ruby`.
 
 ```bash
-rvm use 3.4.2
 echo "ruby-3.4.2" > .ruby-version
+mise install ruby
+mise exec -- ruby -v
 ```
+
+mise switches Ruby when an activated shell next shows its prompt. A shell that never does, such as an agent's, runs each `gem`, `rails` and `bundle` command for the project through `mise exec --`, from the project's directory.
+<!-- /in-step: rails-ruby-setup -->
 
 ### 4. Install Rails
 
@@ -45,14 +46,14 @@ gem search ^rails$ --remote
 
 Install (e.g., Rails 8.1.1):
 ```bash
-gem install rails -v 8.1.1
+mise exec -- gem install rails -v 8.1.1
 ```
 
 ### 5. Generate Rails project
 
 Using `--skip-test` (RSpec) and `-d postgresql` (not SQLite):
 ```bash
-rails new . --skip-test -d postgresql
+mise exec -- rails new . --skip-test -d postgresql
 ```
 
 ### 6. Add RSpec
@@ -64,8 +65,8 @@ gem 'rspec-rails'
 
 Then:
 ```bash
-bundle install
-rails generate rspec:install
+mise exec -- bundle install
+mise exec -- rails generate rspec:install
 ```
 
 ### 7. Rename branch to master
@@ -107,7 +108,7 @@ For optional project setup (plans folder, rules), see `~/.claude/playbooks/`.
 ### 9. Update gems
 
 ```bash
-bundle update
+mise exec -- bundle update
 ```
 
 ### 10. Add Docker support
@@ -275,8 +276,8 @@ RAILS_MASTER_KEY=<value from config/master.key>
 
 **Local development:**
 ```bash
-bin/rspec              # should pass (no tests yet)
-bin/rails server       # should start on localhost:3000
+mise exec -- bin/rspec              # should pass (no tests yet)
+mise exec -- bin/rails server       # should start on localhost:3000
 ```
 
 **Docker:**
@@ -344,7 +345,7 @@ test:
 
 **Local:**
 ```bash
-bin/rails db:create
+mise exec -- bin/rails db:create
 ```
 
 **Docker:**
@@ -367,15 +368,15 @@ This happens when Homebrew has both `openssl@1.1` and `openssl@3` installed, and
 
 **Solution:**
 ```bash
-bundle config set build.puma --with-openssl-dir=$(brew --prefix openssl@3)
-bundle install
+mise exec -- bundle config set build.puma --with-openssl-dir=$(brew --prefix openssl@3)
+mise exec -- bundle install
 ```
 
 ### `bin/rspec` not found
 
 The RSpec binstub isn't generated automatically. Create it with:
 ```bash
-bundle binstubs rspec-core
+mise exec -- bundle binstubs rspec-core
 ```
 
 ### `.pgpass` not working
@@ -411,7 +412,7 @@ docker exec postgres-db-1 psql -U postgres -c "SELECT pg_reload_conf()"
 
 | Item | Preference |
 |------|------------|
-| Ruby manager | rvm (local dev) |
+| Ruby manager | mise, pinned by `.ruby-version` |
 | Project location | `/opt/ruby/<project_name>` |
 | Default branch | `master` |
 | Testing framework | RSpec |

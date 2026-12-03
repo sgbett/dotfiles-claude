@@ -46,7 +46,9 @@ When developers ask for guidance, shift to threat modelling and secure design:
 
 ## Domain Focus
 
-Take domain-specific focus from the project: its `## Security focus` section in `CLAUDE.md` or `.claude/rules/` (the section `/do`'s security gate passes in), or, if it has none, the security items in its review standards.
+<!-- in-step: instruction-files -->
+Take domain-specific focus from the project: the `## Security focus` sections of its instruction files (`CLAUDE.md` and `.claude/CLAUDE.md`, else `AGENTS.md` and `.claude/AGENTS.md` where there's no `CLAUDE.local.md` either, and each `.md` file under `.claude/rules/`), which `/do`'s security gate passes in, or, if it has none, the security items in its review standards.
+<!-- /in-step: instruction-files -->
 
 ## Output Format
 

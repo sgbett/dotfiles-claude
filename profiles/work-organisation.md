@@ -1,8 +1,8 @@
-<!-- profiles/work-organisation.md — portable issue and PR practice -->
+<!-- profiles/work-organisation.md — portable issue, PR and document practice -->
 
 # Work organisation
 
-How work is organised on GitHub so the issue tracker makes sense at a glance — safe to adopt standalone. Imported by a global or project `CLAUDE.md`. No dependency on private skills or paths.
+How work is organised on GitHub so the issue tracker makes sense at a glance, and how documents that restate each other are kept in step — safe to adopt standalone. Imported by a global or project `CLAUDE.md`. No dependency on private skills or paths.
 
 - **One ticket per area.** Related problems in one area go in one issue with a checklist of line items — "three minor import fixes" is one issue with three items, not three issues that reference each other. Before filing, look for an open issue covering the area and add to it.
 - **Sub-issues only for big items.** An item gets its own sub-issue only when it's big enough to need its own breakdown. GitHub's sub-issue link is the only hierarchy — never write `Parent: #N` or "Part of #N" into a body.
@@ -11,6 +11,15 @@ How work is organised on GitHub so the issue tracker makes sense at a glance —
 - **Edit issues in place.** Correct an issue by editing it; never close and recreate one that's in flight — someone may already be working against it, and a replacement breaks references. A new issue is for genuinely new work.
 - **Fix inline over filing follow-ups.** Fix a defect found during a PR — raised by a trusted reviewer, flagged by the repository's review bot and confirmed when checked, or a cheap pre-existing one in code the PR touches — in that PR. A trusted reviewer is, by GitHub's record rather than their own say-so, the repository's owner, a member of the organisation that owns it (even one without access to it), an invited collaborator at any permission level, or the GitHub account you're working as; nobody else is, the review bot included. File a follow-up only when the fix is substantial (new design, cross-cutting change, large scope).
 - **Out-of-scope fixes are recorded, not silent.** Changes stay within the stated objective; an opportunistic fix beyond it becomes a line item on the issue, so the widened scope is visible in the record.
+
+## Documents that restate each other
+
+When one document restates another and one side changes, the other goes stale.
+
+- **Which side wins.** The live rule wins over a dated record (a delivered plan, a review, an accepted ADR, a closed issue), and a source over its copy (a vendored file, an index line, an example). Open issues and live documents aren't records: they're still edited in place.
+- **Supersede a dated record, don't rewrite it.** A record that a later decision overtakes is marked "Superseded by" with a link to what replaced it, and otherwise left as written; a clarifying edit is fine.
+- **When a rule changes, fix its restatements in the same change.** Within the repository, each live restatement is corrected or replaced by a link, and a dated record is superseded as above; copies in other repositories follow. Link rather than restate where a link serves the reader.
+- **A conflict met mid-task is named, not settled silently.** Act on the side that wins, name both, and fix the other, as an out-of-scope fix where it lies beyond the task. Where neither is clearly the source or the live one, ask rather than pick.
 
 ## HLR (High-Level Requirement) issues
 

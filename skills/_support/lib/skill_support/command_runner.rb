@@ -17,8 +17,9 @@ module SkillSupport
     # colour or fake a terminal. gh lets CLICOLOR_FORCE override NO_COLOR, which
     # would put escape codes into JSON. git asks for credentials on the
     # terminal itself, not on stdin, so a fetch from a private remote would
-    # otherwise wait there.
-    REMOVED_VARIABLES = %w[GH_REPO GH_HOST GH_FORCE_TTY GH_PAGER PAGER CLICOLOR_FORCE].freeze
+    # otherwise wait there. git applies GIT_DIFF_OPTS after a call's own -U,
+    # so it would change the lines a diff reports and the digest taken of one.
+    REMOVED_VARIABLES = %w[GH_REPO GH_HOST GH_FORCE_TTY GH_PAGER PAGER CLICOLOR_FORCE GIT_DIFF_OPTS].freeze
     PINNED_VARIABLES = {
       'GH_PROMPT_DISABLED' => '1',
       'GH_NO_UPDATE_NOTIFIER' => '1',

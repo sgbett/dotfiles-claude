@@ -165,7 +165,61 @@ git branch -m master
 git branch --set-upstream-to=origin/master master
 ```
 
-### Step 9: Report Results
+### Step 9: Configure the Settings Filter and the Hook
+
+Only when `~/.claude` is a clone (Step 8 set up git tracking), and before anything in it is staged. The `strip-automode` filter keeps machine-local settings out of the repository. Its config, the copy of `scripts/automode-filter` it runs and the hook dispatcher live in `.git/`, where neither a clone nor `git init` puts them. Run each block from `~/.claude`. Updating the filter after `scripts/automode-filter` changes on `master`, or the dispatcher after SETUP.md's command changes, means re-running this step.
+
+**1. Restore `.gitattributes` and check for `jq`.** Step 5 doesn't install `.gitattributes`, which gives `settings.json` the filter. Git reads the index's copy while the file is missing, but staging its deletion (`git add -A`) drops the filter, and the machine-local settings would go with the next staging of `settings.json`. First check that `jq`, which the filter runs, is installed, and whether `.gitattributes` has local edits:
+
+```bash
+cd ~/.claude
+command -v jq
+[ -e .gitattributes ] && ! git diff --quiet -- .gitattributes && git diff -- .gitattributes
+```
+
+If `jq` is missing, stop and ask the user to install it (`brew install jq` on macOS, `apt install jq` on Linux); don't configure the filter without it. If the last line prints a diff, show it to the user and ask Replace/Skip: on Skip leave the file as it is, and the check in 4 says if it no longer gives `settings.json` the filter. Otherwise, or on Replace, restore it from the index Step 8's reset set (in a clone with no edits this changes nothing):
+
+```bash
+git restore -- .gitattributes
+```
+
+**2. Install the filter and configure it.** The filter runs on every git command that reads or writes `settings.json`, a checkout included, so it runs from a copy in the git directory rather than from the checked-out tree: checking out a branch that changes `scripts/automode-filter` doesn't run that branch's version. The copy is taken from `master`, not `HEAD`, so it is the merged script whichever branch is checked out when this step runs. The script finds its saved block through `git rev-parse --git-common-dir`, so it works the same from there.
+
+```bash
+cd ~/.claude
+gd=$(git rev-parse --git-common-dir)
+if t=$(mktemp "$gd/automode-filter.XXXXXX") && git cat-file blob refs/heads/master:scripts/automode-filter > "$t" && mv "$t" "$gd/automode-filter"; then
+  git config filter.strip-automode.clean 'sh "$(git rev-parse --git-common-dir)/automode-filter" clean'
+  git config filter.strip-automode.smudge 'sh "$(git rev-parse --git-common-dir)/automode-filter" smudge'
+  git config filter.strip-automode.required true
+else
+  rm -f "$t"; echo "couldn't copy master's scripts/automode-filter, so nothing was changed"
+fi
+```
+
+The copy is written to a temporary file and moved into place, so a failed copy leaves any working filter as it was; `refs/heads/master` names the branch even where a tag is also called `master`. If it prints that it couldn't copy, stop and tell the user.
+
+**3. Install the hook dispatcher** with the command in `<source>/SETUP.md`, under "Keeping marked documents in step". If `~/.claude/.git/hooks/pre-commit` already exists and differs from what that command writes, show it to the user and ask Replace/Skip; the command leaves an existing hook alone, so on Replace remove it first. Never set `core.hooksPath`. The dispatcher does nothing until `scripts/hooks/pre-commit` is in the tree, and that hook runs on the Skills component's `skills/_support` and `skills/repo-consistency`.
+
+**4. Check both are in place.** It prints nothing when they are:
+
+```bash
+cd ~/.claude
+gd=$(git rev-parse --git-common-dir)
+[ "$(git check-attr filter -- settings.json)" = "settings.json: filter: strip-automode" ] || echo "settings.json has no strip-automode attribute"
+{ [ "$(git config --get filter.strip-automode.clean)" = 'sh "$(git rev-parse --git-common-dir)/automode-filter" clean' ] &&
+  [ "$(git config --get filter.strip-automode.smudge)" = 'sh "$(git rev-parse --git-common-dir)/automode-filter" smudge' ] &&
+  [ "$(git config --get filter.strip-automode.required)" = true ]; } || echo "the filter isn't configured as in 2"
+git cat-file blob refs/heads/master:scripts/automode-filter | cmp -s - "$gd/automode-filter" || echo "the filter's copy in $gd isn't master's scripts/automode-filter"
+[ "$(printf '{}' | sh "$gd/automode-filter" clean)" = "{}" ] || echo "the filter script doesn't run"
+[ -z "$(git config --get core.hooksPath)" ] || echo "core.hooksPath is set, so .git/hooks isn't read"
+[ -x "$gd/hooks/pre-commit" ] && grep -q 'scripts/hooks/pre-commit' "$gd/hooks/pre-commit" || echo "no hook dispatcher (a pre-commit hook of the user's own, if kept at 3, doesn't run the in-step check)"
+[ ! -e scripts/hooks/pre-commit ] || [ -x scripts/hooks/pre-commit ] || echo "scripts/hooks/pre-commit isn't executable, so every commit stops"
+```
+
+Otherwise list what it printed for the user and don't report them as in place. A `core.hooksPath` set with `--global` belongs to the user's other repositories too, so unsetting it is their call.
+
+### Step 10: Report Results
 
 ```
 ✓ Dotfiles setup complete
@@ -183,6 +237,8 @@ Installed components:
 Vendored skills: ai-software-architect at its pin
 Non-code conventions: /opt/claude/CLAUDE.md linked
 Git tracking: Enabled
+Settings filter: in place
+Commit hook: active
 
 Next steps:
   - Review ~/.claude/CLAUDE.md and customise for your preferences
@@ -190,7 +246,7 @@ Next steps:
   - Run /help to see available commands
 ```
 
-Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
+Report the filter as in place, and the hook's dispatcher as installed, only when Step 9's check printed nothing; otherwise name what it printed. Report the hook as active only when `~/.claude/scripts/hooks/pre-commit` exists. Step 5 doesn't install it, so it is usually absent: then the line reads `Commit hook: dispatcher installed; inactive until scripts/hooks/pre-commit is in the tree`, and the report adds that `git restore -- scripts/hooks/pre-commit`, run from `~/.claude` once Skills is installed (the hook runs its `skills/_support` and `skills/repo-consistency`, and stops every commit without them), makes it active. Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
 
 ## Error Handling
 
@@ -203,6 +259,7 @@ Report "at its pin" only when all three Step 6 checks passed. Otherwise the line
 | Installed `vendor-setup.sh` differs from the source's | Don't run it; warn that it isn't the pinned script (Step 6) |
 | `vendor-setup.sh` exits 1 | Show its output; never change the vendor clone (Step 6) |
 | A vendored skill isn't the source's symlink | List it; don't report the pin (Step 6) |
+| `jq` missing, or Step 9's check prints anything | Don't report the filter and hook as in place; tell the user what's missing (Step 9) |
 
 ## Notes
 

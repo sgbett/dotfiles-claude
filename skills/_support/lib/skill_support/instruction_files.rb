@@ -5,6 +5,7 @@ module SkillSupport
   # code.claude.com/docs/en/memory.md describes them. Paths are relative to
   # the repository's root.
   module InstructionFiles
+    # in-step: instruction-files
     CLAUDE_MD = 'CLAUDE.md'
     CLAUDE_LOCAL_MD = 'CLAUDE.local.md'
     AGENTS_MD = 'AGENTS.md'
@@ -19,6 +20,7 @@ module SkillSupport
     # Claude Code's default.
     AGENTS_FALLBACK = [AGENTS_MD, "#{CLAUDE_DIRECTORY}/#{AGENTS_MD}"].freeze
     AGENTS_FALLBACK_UNLESS = [*PROJECT_MEMORY, CLAUDE_LOCAL_MD].freeze
+    # /in-step: instruction-files
 
     module_function
 

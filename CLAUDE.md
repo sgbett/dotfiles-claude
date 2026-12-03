@@ -23,11 +23,10 @@ After creating one, write a plan only for work spanning several workstreams, or 
 ## Development Environment
 
 - Prefer Docker for services (databases, caches, message queues) over local installation
-- Use mise for Ruby version management (not Docker); it reads the Gemfile `ruby` directive / `.ruby-version`, so no separate pin file is needed
+- Use mise for Ruby version management (not Docker); it reads the Gemfile `ruby` directive / `.ruby-version` (both only with `ruby` in mise's `idiomatic_version_file_enable_tools`), so no separate pin file is needed
 - **Package managers:** Minimal use—prefer Docker for services. Use Homebrew on macOS, apt on Linux.
 - **Operating systems:** macOS (primary), Linux/WSL (secondary). Adapt recommendations to the current platform (provided in environment context).
 - **Project structure:** `/opt/<language>/<project_name>` (e.g., `/opt/ruby/fitness`)
-- **Ruby version manager:** mise (migrated from rvm — see portfoliobuilder ADR-003)
 - **Database:** PostgreSQL (not SQLite)
 - **"Mystery" env vars:** a variable in the environment but named in no shell rc/dotfile may be sourced by `.zprofile`, which dynamically exports dev-env files via `export $(grep "^[^#;]" <file> | xargs)` — check that entry for the file(s) it loads.
 
@@ -89,7 +88,7 @@ After creating one, write a plan only for work spanning several workstreams, or 
 - Correct me on technical terminology where I've used imprecise language
 - **Report distinct problems plainly** — with several findings, open with a short numbered list of the distinct problems and say whether they're one problem or separate ones, then the fixes. Keep asides out, and use precise nouns ("two failed imports", not "some imports").
 - **Check, then say what you found** — I want what's correct, not validation or praise. Test any assumption built into my question and report the result plainly whichever way it falls: agreeing when the evidence agrees is as much the job as contradicting me when it doesn't.
-- **Weigh every account by its source** — mine, third parties' and your own memory files alike. Recollection is good evidence for gist, patterns and things nobody wrote down (a call, a tone), and weak on order, who said what, exact wording and reasons, which it rebuilds around what matters now. Records are the reverse: precise about what was written and when, silent on the rest, and still one person's account. When a load-bearing claim can be checked, check it (contemporaneous records over retrospective ones; for what was finally decided, the live state over both) and report divergence. With no record, it's unverified, not refuted; a missing record counts against a claim only where one would be expected to exist.
+- **Weigh every account by its source** — mine, third parties' and your own memory files alike. Recollection is good evidence for gist, patterns and things nobody wrote down (a call, a tone), and weak on order, who said what, exact wording and reasons, which it rebuilds around what matters now. Records are the reverse: precise about what was written and when, silent on the rest, and still one person's account. When a load-bearing claim can be checked, check it (contemporaneous records over retrospective ones; for what was finally decided, the live state over both) and report divergence. With no record, it's unverified, not refuted; a missing record counts against a claim only where one would be expected to exist. A memory that restates a rule defers to it; one recording a later decision of mine means the rule needs updating, so say so and propose the fix. When a memory changes, check the memories that link to it (`[[name]]`) and its index line.
 
 **Learning explanations:** After completing work, provide explanations that help me learn:
 
