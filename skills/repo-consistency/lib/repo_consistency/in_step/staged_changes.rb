@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
-require_relative 'hunks'
 require_relative 'markers'
 
 module RepoConsistency
   module InStep
+    # git printed something this hook can't read as it expects, so it can't
+    # tell whether the commit is in step.
+    class UnexpectedOutput < SkillSupport::Error; end
+
     # What the commit being made records, read from git's index and from
     # HEAD, the commit it follows: the paths it changes, which marked files
-    # hold a marker, their text, and the lines each change touches.
+    # hold a marker, and their text.
     #
     # Warning: every call leaves GIT_INDEX_FILE, the working directory and the
     # environment as git set them for the hook, and none reads the working
@@ -57,24 +60,21 @@ module RepoConsistency
         holders(tree: base, paths: marked).map { |entry| without_revision(entry) }
       end
 
+      # A file's text is its bytes, never scrubbed, as scrubbing reads two
+      # different invalid sequences alike and would hide an edit to one.
       def index_text(path)
-        @git.output(*GIT, 'cat-file', 'blob', ":0:#{path}")
+        blob(":0:#{path}")
       end
 
       def base_text(path)
-        @git.output(*GIT, 'cat-file', 'blob', "#{base}:#{path}")
-      end
-
-      # The Hunks::Lines of +change+. With both of a rename's paths given,
-      # rename detection pairs them, so a rename alone changes no line.
-      def hunks(change)
-        paths = [change.old_path, change.new_path].compact.uniq
-        Hunks.parse(@git.output(*GIT, '--literal-pathspecs', 'diff', '--cached', '-U0', '--inter-hunk-context=0',
-                                '-M', '--text', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative',
-                                base, '--', *paths))
+        blob("#{base}:#{path}")
       end
 
       private
+
+      def blob(spec)
+        @git.run(*GIT, 'cat-file', 'blob', spec).stdout.b
+      end
 
       # A copy is read as an added file: its source is unchanged.
       def change(status, fields)

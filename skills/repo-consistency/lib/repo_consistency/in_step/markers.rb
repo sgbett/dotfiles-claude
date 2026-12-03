@@ -6,30 +6,8 @@ module RepoConsistency
     # both included, so that a change to a marker is a change to the block.
     # +text+ is those lines as the file holds them, line endings included.
     Block = Struct.new(:label, :path, :first_line, :last_line, :text, keyword_init: true) do
-      def overlaps?(ranges)
-        ranges.any? { |range| range.first <= last_line && first_line <= range.last }
-      end
-
-      # Whether +ranges+ cover every line of the block, its markers included.
-      def within?(ranges)
-        (first_line..last_line).all? { |line| ranges.any? { |range| range.cover?(line) } }
-      end
-
-      # Whether +deleted+, the lines a change removes on HEAD's side, take the
-      # block out whole. Only its content must be among them: git may keep a
-      # marker of the block and delete the like one of a neighbour under its
-      # label instead. An empty block has no content to show which, so both
-      # its markers must be among them.
-      def removed_by?(deleted)
-        content = (first_line + 1)..(last_line - 1)
-        return within?(deleted) if content.none?
-
-        content.all? { |line| deleted.any? { |range| range.cover?(line) } }
-      end
-
-      # Whether +ranges+ cover either of the block's markers.
-      def marker_within?(ranges)
-        ranges.any? { |range| range.cover?(first_line) || range.cover?(last_line) }
+      def content
+        text.lines[1...-1].join
       end
     end
 

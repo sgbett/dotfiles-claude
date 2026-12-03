@@ -1,30 +1,46 @@
 # frozen_string_literal: true
 
-require 'set'
 require_relative 'markers'
 
 module RepoConsistency
   module InStep
-    # Judges a commit from what it records: every block of a label changes
-    # together, every label marks two blocks at least, and every marker reads.
-    # A block added or removed whole joins or leaves its label's group without
-    # changing the others, as does one whose text is new to its file while
-    # every block of its label there keeps its own; a block that leaves any
-    # other way changes its label. The whole index is held to the last two
-    # once any marked file changes, so a fault already there can't hide
-    # behind one that is.
+    # Judges a commit from its marked blocks' texts, as HEAD and the index hold
+    # them, never from a diff: git aligns a diff as it likes, so which lines it
+    # says changed can't tell which block did.
+    #
+    # Each changed file's blocks in the index are matched by text against its
+    # blocks in HEAD: a match is unchanged, an index block left over is new,
+    # a HEAD block left over is lost. Every block of an unchanged file is
+    # unchanged. A label stays in step when every block of it changes, or
+    # none does, or blocks only join it, or only leave it whole. So, while
+    # any block of a label is unchanged, the commit fails when a file both
+    # loses and gains a block of it, as one was rewritten there; when it
+    # gains one whose text no file lost and loses one whose text no file
+    # gained, as one was rewritten on its way between files; and when a block
+    # it loses leaves its content in the file, outside the blocks still
+    # marked there, as one whose markers were removed or fenced does. Every
+    # label must also mark two blocks at least, and every marker read.
     module Check
       # A label that marks one block only.
       Lone = Struct.new(:block, keyword_init: true)
       # A label some of whose blocks changed while others didn't. +left+ holds
-      # the blocks on HEAD's side that left the group without being removed
-      # whole, which the index no longer holds to name as changed.
+      # the blocks on HEAD's side that left the group with their content kept,
+      # which the index no longer holds to name as changed.
       OutOfStep = Struct.new(:label, :changed, :unchanged, :left, keyword_init: true)
-      # The index's blocks a change touches, the labels it touches on either
-      # side, and the blocks on HEAD's side that left their group.
-      Touched = Struct.new(:blocks, :labels, :left, keyword_init: true) do
-        def left_of(label)
-          left.select { |block| block.label == label }
+
+      # The commit's blocks sorted by what happened to them in their file:
+      # +rewritten+ holds those lost from a file that gained one of their label.
+      Blocks = Struct.new(:unchanged, :new, :lost, :left, :rewritten, keyword_init: true) do
+        def self.none(unchanged: [])
+          new(unchanged: unchanged, new: [], lost: [], left: [], rewritten: [])
+        end
+
+        def +(other)
+          Blocks.new(**to_h.merge(other.to_h) { |_key, mine, theirs| mine + theirs })
+        end
+
+        def of(label)
+          Blocks.new(**to_h.transform_values { |blocks| blocks.select { |block| block.label == label } })
         end
       end
 
@@ -32,144 +48,85 @@ module RepoConsistency
 
       # The Faults, Lones and OutOfSteps of a commit, none when it is in step.
       # +index+ maps each marked file in the index holding a marker to its
-      # Markers::Parse; +base+ does the same for HEAD's side of each change;
-      # +edits+ pairs each StagedChanges::Change with its Hunks::Lines.
-      def call(index:, base:, edits:)
+      # Markers::Parse; +base+ does the same for HEAD's side of each changed
+      # file that held one; +changes+ are the StagedChanges::Change of every
+      # changed marked file holding a marker on either side; +kept+ maps each
+      # path of +base+ to the index's bytes at its path there, empty if none.
+      # Where a fault stopped HEAD's side of a changed file being read, what
+      # it lost can't be seen, so a block that joins counts as a change.
+      def call(index:, base:, changes:, kept:)
         blocks = index.values.flat_map(&:blocks)
-        index.values.flat_map(&:faults) + lones(blocks) + out_of_step(blocks, touched(index, base, edits))
+        index.values.flat_map(&:faults) + lones(blocks) + out_of_step(blocks, base, sort(index, base, changes, kept))
       end
 
-      # One label's blocks in one changed file, on each side, less those the
-      # change adds or removes whole. They are told apart by their text, not
-      # by which lines the diff touched: git may align a marker of one block
-      # with another's, so a block whose text survives would read as changed,
-      # and a block can drop out of the parse, as one wrapped in a code fence
-      # does, with none of its lines changed.
-      Label = Struct.new(:name, :lines, :before, :after, :faulted, keyword_init: true) do
-        # Whether the change touches the label: a block gone, or, where a
-        # fault stopped HEAD's side being read (+faulted+), a block whose text
-        # is new, as it may be one past the fault that the change edited.
-        def touched?
-          !gone.empty? || (faulted && !changed.empty?)
-        end
-
-        # The blocks on HEAD's side whose text the index no longer holds here,
-        # under this label: each changed or left the group, and either one
-        # changes the label.
-        def gone
-          unmatched(before, after)
-        end
-
-        # The blocks in the index whose text HEAD's side didn't hold here.
-        # With nothing gone, every one of them joins the group.
-        def changed
-          unmatched(after, before)
-        end
-
-        # The blocks gone in excess of those changed, which left the group.
-        # Which ones the counts alone can't say, so a block whose marker the
-        # change rewrote, then one no changed line touched, is taken first.
-        def left
-          excess = gone.length - changed.length
-          return [] unless excess.positive?
-
-          gone.each_with_index.sort_by { |block, position| [leaving_rank(block), position] }
-              .first(excess).map(&:first)
-        end
-
-        private
-
-        def unmatched(blocks, others)
-          pool = others.map(&:text).tally
-          blocks.reject do |block|
-            next false unless pool.fetch(block.text, 0).positive?
-
-            pool[block.text] -= 1
-          end
-        end
-
-        def leaving_rank(block)
-          return 0 if block.marker_within?(lines.old)
-
-          block.overlaps?(lines.old) ? 2 : 1
-        end
+      def out_of_step(blocks, base, sorted)
+        faulted = base.values.any? { |parse| parse.faults.any? }
+        blocks.map(&:label).uniq.sort.filter_map { |label| judge(label, sorted.of(label), faulted) }
       end
 
-      # One change's blocks added or removed whole, and the rest by label.
-      Sides = Struct.new(:added, :removed, :labels, keyword_init: true)
-
-      # The index's blocks a change touches, new ones included, and the labels
-      # a change to an existing block touches. A label that loses a block
-      # whole and gains one in the same commit, whole or with new text,
-      # counts as touched too, since a block moved and rewritten reads as
-      # just that, whichever lines the diff happens to keep. Where a fault
-      # stopped HEAD's side of a changed file being read, what it lost can't
-      # be seen, so every label that gains a block counts as touched.
-      def touched(index, base, edits)
-        sides = edits.map { |change, lines| sides(index, base, change, lines) }
-        added = sides.flat_map(&:added)
-        gained = added + sides.flat_map(&:labels).flat_map(&:changed)
-        touched = Touched.new(blocks: Set.new(added), labels: lost_and_gained(gained, sides, base, edits), left: [])
-        sides.flat_map(&:labels).each { |label| touch(touched, label) }
-        touched
-      end
-
-      def lost_and_gained(gained, sides, base, edits)
-        return Set.new(gained.map(&:label)) if edits.any? { |change, _lines| faulted?(base, change.old_path) }
-
-        Set.new(gained.map(&:label) & sides.flat_map(&:removed).map(&:label))
-      end
-
-      def sides(index, base, change, lines)
-        added, after = blocks_at(index, change.new_path).partition { |block| block.within?(lines.new) }
-        removed, before = blocks_at(base, change.old_path).partition { |block| block.removed_by?(lines.old) }
-        Sides.new(added: added, removed: removed, labels: labels(lines, before, after, faulted?(base, change.old_path)))
-      end
-
-      def faulted?(parses, path)
-        parses.fetch(path, nil)&.faults&.any? || false
-      end
-
-      def labels(lines, before, after, faulted)
-        before_by = before.group_by(&:label)
-        after_by = after.group_by(&:label)
-        (before_by.keys | after_by.keys).map do |name|
-          Label.new(name: name, lines: lines, before: before_by.fetch(name, []), after: after_by.fetch(name, []),
-                    faulted: faulted)
+      def sort(index, base, changes, kept)
+        untouched = index.except(*changes.map(&:new_path)).values.flat_map(&:blocks)
+        changes.sum(Blocks.none(unchanged: untouched)) do |change|
+          after = blocks_at(index, change.new_path)
+          in_file(blocks_at(base, change.old_path), after, unmarked(kept.fetch(change.old_path, ''), after))
         end
-      end
-
-      def touch(touched, label)
-        touched.blocks.merge(label.changed)
-        touched.labels << label.name if label.touched?
-        touched.left.concat(label.left)
       end
 
       def blocks_at(parses, path)
-        return [] if path.nil?
-
         parses.fetch(path, nil)&.blocks || []
+      end
+
+      def in_file(before, after, unmarked)
+        new = unmatched(after, before)
+        lost = unmatched(before, after)
+        Blocks.new(unchanged: after - new, new: new, lost: lost,
+                   left: lost.select { |block| content_kept?(block, unmarked) },
+                   rewritten: lost.select { |block| new.any? { |each| each.label == block.label } })
+      end
+
+      def unmarked(text, blocks)
+        text.b.lines.reject.with_index(1) do |_line, number|
+          blocks.any? { |block| number.between?(block.first_line, block.last_line) }
+        end.join
+      end
+
+      def judge(label, blocks, faulted)
+        return if blocks.unchanged.length + blocks.new.length < 2 || !out_of_step?(blocks, faulted)
+
+        OutOfStep.new(label: label, changed: blocks.new, unchanged: blocks.unchanged, left: blocks.left)
+      end
+
+      def out_of_step?(blocks, faulted)
+        return false if blocks.unchanged.empty?
+
+        joined = unmatched(blocks.new, blocks.lost)
+        blocks.left.any? || blocks.rewritten.any? ||
+          (joined.any? && (faulted || unmatched(blocks.lost, blocks.new).any?))
+      end
+
+      # The +blocks+ left once each of +others+ has taken one with its text.
+      def unmatched(blocks, others)
+        pool = others.map(&:text).tally
+        blocks.reject do |block|
+          next false unless pool.fetch(block.text, 0).positive?
+
+          pool[block.text] -= 1
+        end
+      end
+
+      # Whether +text+ holds the block's content, from the start of a line;
+      # an empty block's markers stand in for it.
+      def content_kept?(block, text)
+        trace = block.content.empty? ? block.text : block.content
+        "\n#{text}".b.include?("\n#{trace}".b)
       end
 
       def lones(blocks)
         blocks.group_by(&:label).values.select { |group| group.length == 1 }.map { |(block)| Lone.new(block: block) }
       end
 
-      def out_of_step(blocks, touched)
-        groups = blocks.group_by(&:label)
-        touched.labels.sort.filter_map do |label|
-          group = groups.fetch(label, [])
-          next if group.length < 2
-
-          changed, unchanged = group.partition { |block| touched.blocks.include?(block) }
-          next if unchanged.empty?
-
-          OutOfStep.new(label: label, changed: changed, unchanged: unchanged, left: touched.left_of(label))
-        end
-      end
-
-      private_class_method :touched, :lost_and_gained, :sides, :faulted?, :labels, :touch,
-                           :blocks_at, :lones, :out_of_step
+      private_class_method :out_of_step, :sort, :blocks_at, :in_file, :unmarked, :judge, :out_of_step?, :unmatched,
+                           :content_kept?, :lones
     end
   end
 end

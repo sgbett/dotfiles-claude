@@ -279,7 +279,6 @@ RSpec.describe 'scripts/hooks/pre-commit' do
       write('a.md', block.call('old'))
       git('add', 'a.md')
 
-      expect(git('diff', '--cached', '-U0')).to include('@@ -2,3 +1,0 @@')
       expect(commit).to eq([true, ''])
     end
 
@@ -357,17 +356,16 @@ RSpec.describe 'scripts/hooks/pre-commit' do
     expect(commit.last).to include('not changed: "b.md" lines 1-3')
   end
 
-  it 'ignores GIT_DIFF_OPTS, whose context would count a block three lines from the changed one as changed' do
-    block = ->(text) { ['<!-- in-step: near -->', text, '<!-- /in-step: near -->'] }
-    write('a.md', [*block.call('one'), 'gap', *block.call('two')])
-    git('add', 'a.md')
+  it 'counts an edit to bytes that are not valid UTF-8 inside a block as a change' do
+    File.binwrite('a.md', "t\n<!-- in-step: x -->\nprice \xA3 5\n<!-- /in-step: x -->\n")
+    write('b.md', ['<!-- in-step: x -->', 'price GBP 5', '<!-- /in-step: x -->'])
+    git('add', '.')
     expect(commit).to eq([true, ''])
 
-    ENV['GIT_DIFF_OPTS'] = '--unified=3'
-    write('a.md', [*block.call('ONE'), 'gap', *block.call('two')])
+    File.binwrite('a.md', "t\n<!-- in-step: x -->\nprice \xA5 5\n<!-- /in-step: x -->\n")
     git('add', 'a.md')
 
-    expect(commit.last).to include("not changed: \"a.md\" lines 5-7\n  changed:     \"a.md\" lines 1-3\n")
+    expect(commit.last).to include('not changed: "b.md" lines 1-3', 'changed:     "a.md" lines 2-4')
   end
 
   it 'reports a launcher that is there but not executable as missing or not executable' do

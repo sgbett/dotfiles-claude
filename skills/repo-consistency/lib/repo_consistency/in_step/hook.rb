@@ -43,8 +43,16 @@ module RepoConsistency
         return [] if edits.empty?
 
         index = parse_each(@staged.index_holders) { |path| @staged.index_text(path) }
-        base = parse_each(edits.filter_map(&:old_path) & base_holders) { |path| @staged.base_text(path) }
-        Check.call(index: index, base: base, edits: edits.map { |change| [change, @staged.hunks(change)] })
+        held = edits.select { |change| base_holders.include?(change.old_path) }
+        base = parse_each(held.map(&:old_path)) { |path| @staged.base_text(path) }
+        Check.call(index: index, base: base, changes: edits, kept: kept(held))
+      end
+
+      # The index's text at each held file's new path, whatever its kind, so
+      # a block whose file is renamed out of the check's reach, or loses only
+      # its markers, is seen to keep its content.
+      def kept(held)
+        held.to_h { |change| [change.old_path, change.new_path ? @staged.index_text(change.new_path) : ''] }
       end
 
       # The changes to a marked file that holds a marker on either side, and
