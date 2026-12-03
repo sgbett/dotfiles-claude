@@ -142,7 +142,7 @@ Build `/do` **first**, as a new skill (start from a copy of `/do-hlr`), leaving 
 
 - Remove the `commands/speckit` symlink, then delete `vendor/spec-kit` locally (`vendor/` is gitignored).
 - For claude-workflow, keep `/plan:tasks`. Replace the `commands/plan` directory link with a link to that one command, and check `/plan:tasks` still resolves afterwards.
-- Remove the `commands/do` and `commands/setup.md` links. This proposes retiring `/do:task`, superseded by `/do-hlr`; confirm before removing it. `/plan:brainstorm` goes too, because the global's Brainstorming section covers it.
+- Remove the `commands/do` and `commands/setup.md` links. This proposes retiring `/do:task`, superseded by `/do-hlr`; confirm before removing it. `/plan:brainstorm` goes too, because the global's Brainstorming section covers it. *Superseded by [the Decision Protocol](../CLAUDE.md#decision-protocol), which replaces the Brainstorming section.*
 - In the README, remove `/merge-cleanup` and check that every listed command exists.
 
 ### Step 7: preferences and memory
@@ -213,7 +213,7 @@ The first cut and the panel's augmentations are on #9. The `<!-- do:breakdown --
   - use `git rm commands/plan`, never `rm -rf commands/plan/`, which follows the link into `vendor/`.
 - **Step 7.** The bundle also takes D6's portable HLR conventions and the edit-in-place rule, and must mention neither `/do` nor `~/.claude`. In the global:
   - "Report distinct problems plainly" goes into Communication as one generalised bullet, with no incident detail, since the repository is public.
-  - "TBC means ask" moves there too, from technical-analyst's memory.
+  - "TBC means ask" moves there too, from technical-analyst's memory. *Superseded by [the Decision Protocol](../CLAUDE.md#decision-protocol), where a TBC is presented as a confirm or a decide.*
   - "Don't modify files outside the objective" is reconciled with "fix inline": an opportunistic fix becomes a recorded line item.
 
   the app repository's `MEMORY.md` edits wait for W4.
@@ -248,7 +248,7 @@ Where delivery went beyond or corrected §7:
 - **Step 6: correction.** `commands/project/current.md` was broken because its relative link was one level short, not because the upstream file was missing.
 - **Step 8: `workflow-guide.md` goes further than §7 listed.**
   - Step 2 now says a plan's header names its issue (e.g. `Tracking: #N`), which `/do` needs in order to treat the plan as the issue's own.
-  - "You stay in the loop at each gate" is replaced by `/do`'s actual behaviour: running it is the approval.
+  - "You stay in the loop at each gate" is replaced by `/do`'s actual behaviour: running it is the approval. *Superseded by ["Whose call" in `/do`](../skills/do/SKILL.md): running it approves the issue as written.*
 - **Step 3: white-hat's static memory block is deleted (Simon, 17 Oct).**
   - The block (`# Persistent Agent Memory` to the end of the file) was a stale copy of what Claude Code injects for `memory: user`, so white-hat received the instructions twice.
   - The one-paragraph memory rule stays, matching technical-analyst.
