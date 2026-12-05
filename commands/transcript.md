@@ -10,19 +10,13 @@ Exports the current Claude Code session to a human-readable markdown file in `~/
 
 ### 1. Identify Current Session
 
-Find the current session's JSONL file:
-
-1. Determine the project path (current working directory)
-2. Convert to Claude's project path format: `~/.claude/projects/<escaped-path>/`
-   - Replace `/` with `-` and remove leading `-`
-   - Example: `/opt/ruby/portfoliobuilder` → `-opt-ruby-portfoliobuilder`
-3. Find the most recently modified `.jsonl` file (excluding `agent-*.jsonl` subagent files)
+This session's transcript is `${CLAUDE_SESSION_ID}.jsonl`, in one of the project directories under `~/.claude/projects/`:
 
 ```bash
-# Find current session file
-PROJECT_PATH=$(pwd | sed 's|/|-|g')
-ls -t ~/.claude/projects/${PROJECT_PATH}/*.jsonl 2>/dev/null | grep -v 'agent-' | head -1
+ls ~/.claude/projects/*/${CLAUDE_SESSION_ID}.jsonl
 ```
+
+Find it by that id, never as the most recently modified file or from the current directory: another session in the same project may have written last, and the project directory is named for where the session started, not where it is now. If no file matches, ask rather than guess. `<project>` below is the directory that holds it.
 
 ### 2. Extract Session Metadata
 
