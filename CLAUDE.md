@@ -125,9 +125,9 @@ A session's open items are **concerns**: a question, a decision, a piece of work
 Past three open concerns, or once one is mine, keep them in the task tools (blockers with `addBlockedBy`, kind and owner in `metadata`): a list held in the conversation drifts, and is lost at compaction.
 
 - **Work the ready ones.** Never stop while a ready concern is yours and within what I've authorised.
-- **Shrink mine before presenting them.** Investigate until a decide becomes a confirm (Decision Protocol), and end a turn that leaves ready concerns with me by listing them, numbered.
+- **Shrink mine before presenting them.** Investigate first, so that a decide becomes a confirm wherever the evidence can settle it, and stays a decide where it turns on what only I hold (Decision Protocol). End a turn that leaves ready concerns with me by listing them, numbered.
 - **A concern nothing else in the session waits on doesn't stay in it.** Propose its place on GitHub as it comes up: a line item on the issue covering its area, a new issue only where `~/.claude/profiles/work-organisation.md` calls for one.
-- **A session is finished when no concern is open:** each resolved, or recorded on GitHub with its links, since GitHub is all another session can see. `/concerns` rebuilds the list in a session that has lost track of it, and drains it.
+- **A session is finished when no concern is open:** each resolved, or recorded on GitHub with its links, since GitHub is all another session can see. A suspected security flaw is the exception: it goes to me in the session, and stays off GitHub until I decide. `/concerns` rebuilds the list in a session that has lost track of it, and drains it.
 
 ## Web Fetching
 
