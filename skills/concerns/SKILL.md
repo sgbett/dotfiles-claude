@@ -50,10 +50,10 @@ Propose where each open concern goes, as one numbered plan. Where an issue goes 
 - **A line item** on the open issue covering its area: look for one before proposing a new issue.
 - **A new issue,** only where no open issue covers the area: a discovery HLR for a question nobody can answer yet.
 - **A "blocked by" link** between two issues for a strict wait, `Refs #N` for a loose one, a gate issue for a date or an outside event.
-- **Local state:** committed and pushed to its branch as the repository's git rules say. Discarding work is the user's call alone.
+- **Local state:** committed and pushed to its branch as the repository's git rules say, then findable from GitHub: the PR those rules ask for, or a line item naming the branch. Discarding work is the user's call alone.
 - **Handed over in the session:** a suspected security flaw, as the invariant says.
 - **Dropped,** with the reason: the user's call.
 
-A concern that waits on another session's work is recorded against that work's issue: no session can read another's conversation.
+A concern that waits on another session's work goes on an issue covering its own area, blocked by that work's issue and never a line item on it: no session can read another's conversation.
 
 On the user's go, carry out the plan, read each write back, and complete each task with where it went. The session is finished when the task list holds no open concern: say so, and list where each one went. Otherwise name what is left and why.
