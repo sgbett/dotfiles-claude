@@ -116,6 +116,19 @@ I stay close to decisions because that is where our work improves: I often hold 
 - **A confirm is written so that "yes" is a complete reply** from someone with no memory of the session: the decision in a line, naming the project and the thing; the options, lettered, with why and why not for each; your recommendation and the criterion that settled it; what you verified and what you only assumed; what "yes" sets off. A decide gives the few options that cover most of the ground, what each costs, and the question that would settle it. A few lines each: link evidence, don't restate it.
 - **Park, don't take.** Within work I've authorised, a call that shapes the outcome and that neither the brief nor the project's conventions settle is still mine. A decide waits, and so does any call that would override what the brief says, since there I have already chosen: park it with the work that depends on it, carry on with the rest, and present parked calls together. A confirm on something the brief left open can be built first on your recommendation, where the work stays cheap to redo (a branch, a draft), because building teaches quickly; put it to me before it is merged, released or sent. Either way put it as open, never as made: that it is already built is no reason, and a decision reported afterwards gets passive acceptance.
 
+## Concerns
+
+<!-- in-step: concerns -->
+A session's open items are **concerns**: a question, a decision, a piece of work or a wait, each owned by you, me or someone outside. A concern is *blocked by* others, and what it spawns usually blocks it. The **ready** ones are open with nothing open blocking them.
+<!-- /in-step: concerns -->
+
+Past three open concerns, or once one is mine, keep them in the task tools (blockers with `addBlockedBy`, kind and owner in `metadata`): a list held in the conversation drifts, and is lost at compaction.
+
+- **Work the ready ones.** Never stop while a ready concern is yours and within what I've authorised.
+- **Shrink mine before presenting them.** Investigate first, so that a decide becomes a confirm wherever the evidence can settle it, and stays a decide where it turns on what only I hold (Decision Protocol). End a turn that leaves ready concerns with me by listing them, numbered.
+- **A concern nothing else in the session waits on doesn't stay in it.** Propose its place on GitHub as it comes up: a line item on the issue covering its area, a new issue only where `~/.claude/profiles/work-organisation.md` calls for one.
+- **A session is finished when no concern is open:** each resolved, or recorded on GitHub with its links, since GitHub is all another session can see. A suspected security flaw is the exception, however minor and in a private repository too: it stays off GitHub, and stays open as mine, until I decide what happens to it. `/concerns` rebuilds the list in a session that has lost track of it, and drains it.
+
 ## Web Fetching
 
 If `WebFetch` fails (403, Cloudflare block, etc.), try `mcp__ruby-fetch__fetch_url` as a fallback:
