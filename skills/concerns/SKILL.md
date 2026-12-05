@@ -29,7 +29,7 @@ Read each source; none is complete alone.
 
 ## 2. Record
 
-Drop what the evidence resolves. Put each concern that remains in the task tools: a `subject` that stands alone in one line; `metadata` with `kind` (`question`, `decision`, `work` or `wait`), `owner` (`agent`, `user` or `outside`) and `ref` (its issue or PR, if any); `addBlockedBy` for each concern it waits on. Link a wait only where it is strict: finishing this one first would give a wrong or reworked result. With no task tools, keep the list in a file in the session scratchpad.
+Drop what the evidence resolves, and what is already recorded on GitHub with nothing more owed by this session: a line item on an open issue is that issue's, and a concern again only if this session is the one working it. Put each concern that remains in the task tools: a `subject` that stands alone in one line; `metadata` with `kind` (`question`, `decision`, `work` or `wait`), `owner` (`agent`, `user` or `outside`) and `ref` (its issue or PR, if any); `addBlockedBy` for each concern it waits on. Link a wait only where it is strict: finishing this one first would give a wrong or reworked result. With no task tools, keep the list in a file in the session scratchpad.
 
 ## 3. Show
 
