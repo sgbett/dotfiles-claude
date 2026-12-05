@@ -4,6 +4,27 @@ User-level skills available across all projects. Invoke with `/skill-name` or na
 
 ## Development Workflow
 
+### `/concerns`
+
+Rebuilds the session's open concerns (questions, decisions, work and waits, and what blocks what) from the transcript, git and GitHub rather than from recall, shows them ready-first, and on `drain` records what is left on GitHub so the session can end.
+
+**Usage:**
+```
+/concerns            # Rebuild and show
+/concerns drain      # Go on to propose where each open concern is recorded
+"what's still open in this session?"
+"what's waiting on me?"
+```
+
+**Behaviour:**
+- Keeps the concerns in the task tools, with their blockers
+- Presents what waits on the user as confirms and decides
+- Writes nothing to GitHub, and commits nothing, before a go on the drain plan
+
+The always-on rule it serves is `CLAUDE.md`'s Concerns section.
+
+---
+
 ### `/read-email`
 
 Fetches and displays emails from Gmail using OAuth credentials.
