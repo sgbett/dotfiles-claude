@@ -48,6 +48,7 @@ After creating one, write a plan only for work spanning several workstreams, or 
 - **Simplicity is not the same as cutting structural corners.** KISS targets *speculative complexity* (don't add abstraction for futures that may never arrive). It does **not** license collapsing distinct responsibilities into one class to "keep it simple". When brevity and correctness/maintainability conflict, correctness wins.
 - **Apply SOLID from the outset, especially Single Responsibility.** A class/module should have one reason to change. Separate concerns that are *already* distinct in the present problem — that is solving the problem at hand, not speculation. The aim is to avoid god classes that later force costly refactors (cf. the bsv-wallet god-class refactor).
 - **Reach for established patterns (e.g. Gang of Four) when they fit a real, present need** — not pre-emptively. A named pattern that maps cleanly onto the actual problem is clarity; the same pattern applied to a hypothetical need is over-engineering.
+- **A spiral means rethink.** When fixing one area exposes a new edge case for the second time, stop and name the assumption under test before a third attempt.
 - **British English:** Use British spelling in all generated text (documentation, comments, commit messages)
   - Examples: behaviour, colour, organisation, optimise, summarise, favour, centre
 - **Markdown line breaks:** One line per paragraph — never hard-wrap prose at a fixed column. (Lists, tables, code blocks and front matter keep their own line breaks.)
