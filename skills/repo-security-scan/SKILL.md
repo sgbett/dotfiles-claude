@@ -171,11 +171,10 @@ gitleaks version 2>/dev/null
 
 If installed, run comprehensive scan:
 ```bash
-# Scan all commits
-gitleaks detect --source . --log-opts="--all" --report-format json --report-path /tmp/gitleaks-report.json
-
-# Parse results
-cat /tmp/gitleaks-report.json
+# --redact keeps the secrets out of the report; mktemp -d makes a directory only you can read
+REPORT_DIR=$(mktemp -d)
+gitleaks git --redact --log-opts="--all" --report-format json --report-path "$REPORT_DIR/gitleaks-report.json" .
+cat "$REPORT_DIR/gitleaks-report.json"; rm -rf "$REPORT_DIR"
 ```
 
 Gitleaks output includes:
@@ -201,8 +200,9 @@ trufflehog git file://. --only-verified --json
 If no dedicated tools installed, use git directly (slower, less comprehensive):
 
 ```bash
-# Search for high-priority patterns in all commit diffs
-git log -p --all -S 'password' --pickaxe-regex -S '["\x27]sk-[A-Za-z0-9]{20,}["\x27]' 2>/dev/null | head -500
+# Search for high-priority patterns in all commit diffs: one -S per search, as git keeps only the last
+git log -p --all -S 'password' 2>/dev/null | head -500
+git log -p --all --pickaxe-regex -S 'sk-[A-Za-z0-9]{20,}' 2>/dev/null | head -500
 
 # Search for specific patterns
 git log -p --all | grep -E "(api[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]" | head -100

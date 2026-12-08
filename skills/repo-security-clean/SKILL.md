@@ -258,10 +258,10 @@ config/master.key
 
 ### Step 6: Create Commit
 
-Stage all changes and create a security fix commit:
+**Do NOT auto-commit**: present the changes and ask first (below). On "Commit now", stage by path only the files this skill changed, never `git add -A` or `git add .`, which would also stage the scan reports under `security/` that list the findings. Files untracked in Step 4 (`git rm --cached`) are already staged:
 
 ```bash
-git add -A
+git add -- .gitignore config/services.rb app/models/user.rb
 git commit -m "security: remediate issues from security scan
 
 Fixed:
@@ -278,7 +278,7 @@ Run 'git log --oneline -1' to see this commit.
 "
 ```
 
-**Do NOT auto-commit** - present the changes and ask:
+The question to ask before committing:
 ```
 Ready to commit these security fixes?
 

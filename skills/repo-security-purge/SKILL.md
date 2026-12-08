@@ -224,16 +224,15 @@ git-filter-repo --invert-paths --path-glob '*.pem' --path-glob '*.key'
 
 #### Scrub Sensitive Content
 
-Create a replacements file (`replacements.txt`):
-```
+The replacements file lists the secrets in plain text, so keep it out of the working tree: write it to a directory only you can read, apply it and delete it, all in one command:
+```bash
+REPL_DIR=$(mktemp -d)
+cat > "$REPL_DIR/replacements.txt" <<'EOF'
 sk-abc123def456ghi789jkl012mno345pqr678==>[REDACTED_API_KEY]
 hunter2==>[REDACTED_PASSWORD]
 mongodb://user:pass@host:27017/db==>mongodb://[REDACTED]@host:27017/db
-```
-
-Apply replacements:
-```bash
-git-filter-repo --replace-text replacements.txt
+EOF
+git-filter-repo --replace-text "$REPL_DIR/replacements.txt"; rm -rf "$REPL_DIR"
 ```
 
 #### Remove Large Files (bonus)
