@@ -32,7 +32,7 @@ This file is `~/.claude/docs/personal-projects.md` in the dotfiles repo; `/opt/c
 ```
 
 - Create folders when first needed, not up front.
-- Local git from day one, committing straight to `master`. Sensitive projects have no remote; raw sensitive material goes in a gitignored `local/`.
+- Local git from day one, committing straight to `master`. Sensitive projects have no remote, or a private one holding only tooling, with the sensitive material gitignored (`history`); raw sensitive material goes in a gitignored `local/`.
 - Date-prefix anything dated (`YYYY-MM-DD_slug`) so the newest sorts last.
 - A plan (`.claude/plans/YYYYMMDD-slug.md`, Status line at the top) only for multi-phase work; it is then the spec.
 
