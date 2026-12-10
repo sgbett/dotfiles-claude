@@ -28,4 +28,18 @@ The style sheet just stops matching; nothing else breaks.
 3. Replace `#eKIzJc` / `.hdzaWe` with that wrapper's ID or class, keeping the `body#gsr` prefix. Check that `body#gsr` itself still matches.
 4. Reload the page. If the change doesn't show, select the file again in **Settings → Advanced → Style sheet**.
 
+## Asking Claude instead
+
+A bookmarklet in the Favourites bar sends the current Google query to a new Claude chat, pre-filled but not sent, so asking stays a deliberate step. Make any bookmark, then edit its address to:
+
+```
+javascript:(()=>{const q=new URLSearchParams(location.search).get('q')||prompt('Ask Claude:');if(q)location.href='claude://claude.ai/new?q='+encodeURIComponent(q)})()
+```
+
+`claude://` opens the Claude desktop app ([Anthropic's deep-link docs](https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link)); Safari asks once whether the page may open it. Off a results page it prompts for the question instead. The web form, `https://claude.ai/new?q=`, has been reported as no longer pre-filling, so the bookmarklet uses the app.
+
+The answer is only as good as its sources: check the citations, as you would have with the overview. An on-page, cited version is tracked in sgbett/dotfiles-claude#71.
+
+## Plain links
+
 If the hack becomes a chore, use the **Web** filter instead (**More → Web**, or `&udm=14` on the URL): plain links with no AI, and no class names to depend on.
