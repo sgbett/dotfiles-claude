@@ -43,7 +43,7 @@ This file is `~/.claude/docs/personal-projects.md` in the dotfiles repo; `/opt/c
 | Archetype | Centred on | Working files | Reference projects |
 |---|---|---|---|
 | Case file | evidence | `analysis/SYNTHESIS.md` hub + spokes (chronology, register); `correspondence/YYYY-MM-DD_slug/` | `the-land`, `sarah` (template), `rcpsych-intel` |
-| Study | a question | `ideas.md`, `reading-list.md`, `references.bib`, a skeleton deliverable | `ma-philosophy`, `hand-rolled-secp256k1-lit-review`, `tma05` |
+| Study | a question | `ideas.md`, `reading-list.md`, `references.bib`, a skeleton deliverable | `collaborative-authorship`, `hand-rolled-secp256k1-lit-review`, `tma05` |
 | Dossier | decisions | `VISION.md`, `open-questions.md`; locked decisions in CLAUDE.md | `amanuensimus`, `sgbett-com`, `bsv-wallet-ex` |
 | Life area *(provisional)* | state over time | `STATUS.md` hub; `log/YYYY-MM-DD_slug.md` | `opsec`, `health` |
 
