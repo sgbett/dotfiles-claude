@@ -66,6 +66,7 @@ This project incorporates work from:
 
 The `docs/` folder contains reference guides:
 
+- `safari-hide-google-ai.md` - Hiding Google's AI Overview with a Safari user style sheet
 - `spotlight.md` - macOS Spotlight re-indexing commands
 - `terminal-basics.md` - Terminal fundamentals
 - `wsl-git.md` - Git configuration for WSL
