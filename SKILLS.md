@@ -25,6 +25,26 @@ The always-on rule it serves is `CLAUDE.md`'s Concerns section.
 
 ---
 
+### `/walkthrough`
+
+Takes the user through several open decisions one at a time: who said what and why, which arguments hold against the evidence, lettered options and a recommendation, each answer carried into the next, then all of them recorded together on a go.
+
+**Usage:**
+```
+/walkthrough                         # The decisions open in this session
+/walkthrough <review file | #issue>  # The open points of a review, issue or PR
+"let's work through each decision in turn"
+```
+
+**Behaviour:**
+- One decision to a message, ending on the question
+- Checks each position's arguments against the code or record, and says which it checked
+- Records nothing before the last answer and a go
+
+A single decision needs no skill: `CLAUDE.md`'s Decision Protocol covers it.
+
+---
+
 ### `/read-email`
 
 Fetches and displays emails from Gmail using OAuth credentials.
