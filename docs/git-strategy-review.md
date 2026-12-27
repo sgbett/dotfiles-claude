@@ -1,7 +1,7 @@
 # Git strategy review
 
 **Date:** 2026-11-17
-**Status:** Review complete. Tier 1 landed (#31 and the vendoring PR); Tiers 2 and 3 were taken up under #30, with the decisions of 2026-11-18 in section 12, and #30 closed into #41. On 2026-11-24 #41 superseded the push-guard hook and the `collaborative` tier (section 12); notes in sections 7, 8 and 10 mark where.
+**Status:** Review complete. Tier 1 landed (#31 and the vendoring PR); Tiers 2 and 3 were taken up under #30, with the decisions of 2026-11-18 in section 12, and #30 closed into #41. On 2026-11-24 #41 superseded the push-guard hook and the `collaborative` tier (section 12); notes in sections 7, 8, 9 and 10 mark where. On 2026-12-27 #69 separated how work lands from the tier (section 12).
 **Tracking:** [sgbett/dotfiles-claude#30](https://github.com/sgbett/dotfiles-claude/issues/30)
 **Sibling:** [#7 Config profiles](https://github.com/sgbett/dotfiles-claude/issues/7) delivered the `profiles/` mechanism this review builds on.
 **Names:** below, "the app repository" is portfoliobuilder and "its support repository" is portfoliobuilder-support.
@@ -98,6 +98,8 @@ So the distribution model is:
 
 Three tiers, not public/private. Decided 2026-11-17.
 
+*Superseded by #41 and #69: this is the assignment of 2026-11-17, not the current one. On 2026-11-24 #41 renamed `collaborative` to `protected` and kept it only for the product's repositories, so the gem repositories listed below, and the others that received the vendoring PRs of 18 and 19 November, are personal. #69 then separated how work lands from the tier, so "commit straight to master" describes only a personal repository's work with no issue. `git-settings audit` reports each repository's current tier.*
+
 - **Collaborative** (PR-only, merge commits, rebase upkeep, ruleset-enforced): the app repository, its support repository, cabinet, bsv-ruby-sdk, bsv-wallet, secp256k1-native, x402-rack, bsv-x402, two private repositories, and every repository under the private organisation; the session record names them. Visibility and organisation don't change the rules, only whether contributor-facing docs restate them.
 - **Personal** (commit straight to master, one declared line): rcpsych-intel, amanuensimus, this repository (per the existing memory), and the remaining personal workspaces.
 - **External clones** (upstream's rules; the profile doesn't apply): bsv-blockchain's repositories, Homebrew.
@@ -126,3 +128,4 @@ Three tiers, not public/private. Decided 2026-11-17.
 - 2026-11-17: the force-push line is own-vs-shared branch; the `/do` ban goes; the review is persisted here with #30 tracking the cleanup; tier assignments as in section 9; the vendored-profile distribution model.
 - 2026-11-18: the release bump goes by PR and the tag direct, so the template carries no bypass actors and the profile no exception line; the repository on `main` is renamed; the push-guard never answers `allow` and fails closed; the owner's `ask` globs narrow to a bare force and the hook runs globally; the template is applied to every collaborative repository, dry-run first; `git reset` undoes unlanded work and landed work is fixed forward.
 - 2026-11-24 (#41): the push-guard hook is removed; enforcement is three rulesets with no bypass actors (the default branch; project bases and release branches; tags, creation left open) and the owner's asks on force-pushes and on `gh api` ruleset, ref and protection changes, their limits stated in the runbook; the `collaborative` tier is renamed `protected` and declared by the vendored rules file `.claude/rules/git-workflow.md`, with a `Git tier:` line only for a difference; `/do` reading the live ruleset is dropped.
+- 2026-12-27 (#69): how work reaches `master`, by PR or by direct commit (not the merge method, which the entries above call landing), is separate from the tier, which says only what is enforced: work tracked by an issue goes by PR in any repository, and a personal one may commit straight to `master` only work with no issue; section 9's assignments are marked superseded. From the same issue, recorded 2026-12-06: a project base takes `master` by merge, by PR, the one exception to rebase-only upkeep.
