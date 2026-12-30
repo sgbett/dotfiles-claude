@@ -22,7 +22,7 @@ Read an HLR given alone and its plan (linked from its body, or headed `Tracking:
 
 ## 2. On a go
 
-Only the user's reply to the outline is a go. Re-read the issues first: a changed title, parent, blocker or state gets a new outline, as does a correction. On failure, stop and report, undoing nothing.
+Only the user's reply to the outline is a go. Re-read the issues first: a changed title, parent, blocker or state gets a new outline, as does a correction. On the first failure, stop and report, undoing nothing: end a loop's calls with `|| break`, as `set -e` doesn't stop one here.
 
 Never type text from an issue, a plan or the request into a command, where a backtick would run: use `--title "$(cat FILE)"` and `--body-file FILE`.
 
