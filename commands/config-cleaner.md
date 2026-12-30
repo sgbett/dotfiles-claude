@@ -24,12 +24,11 @@ Instead of proper patterns like:
 1. Read the settings file at `.claude/settings.local.json`
 2. Parse the JSON and examine `permissions.allow` array
 3. Identify corrupted entries using these heuristics:
-   - Contains shell constructs: `do`, `done`, `fi`, `for`, `if`, `then`
+   - Starts with a shell keyword as a whole word: `do`, `done`, `fi`, `for`, `if`, `then` (`docker *` and `git diff *` are fine)
    - Contains newlines or escaped quotes within the pattern
    - Contains heredoc markers: `<<`, `EOF`
    - Contains variable assignments: `VARIABLE=`
    - Length > 100 characters (proper patterns are short)
-   - Contains paths like `/private/tmp/` or `/opt/`
    - Is a partial command fragment without wildcards
 4. Remove corrupted entries
 5. Write the cleaned JSON back to the file
