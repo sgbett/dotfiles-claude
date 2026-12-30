@@ -28,7 +28,7 @@ Never type text from an issue, a plan or the request into a command, where a bac
 
 1. `gh project copy` the template, unless reusing a Project. Stop if any automation the template has on is off: only the user can switch it on.
 2. Create missing labels and issues; `gh project item-add` the root.
-3. Link with this (`gh issue edit` silently takes a child from another parent), adding `replaceParent:true` only for an outlined move from the root to its phase:
+3. Link with this (`gh issue edit` silently takes a child from another parent), adding `replaceParent:true` only for an outlined move to a phase, once a check just before shows the parent is still the root:
    `gh api graphql -f p=PARENT_ID -f s=CHILD_ID -f query='mutation($p:ID!,$s:ID!){addSubIssue(input:{issueId:$p,subIssueId:$s}){subIssue{number}}}'`
 4. Linked issues join within seconds; `item-add` any that don't.
 5. Set the Phase field (`gh project item-edit NUMBER --owner OWNER --url ISSUE_URL --field Phase --value Progress`), add labels, and retitle:
