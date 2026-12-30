@@ -1,16 +1,17 @@
 # frozen_string_literal: true
 
+require_relative 'ancestor_mapping'
 require_relative 'blocker_mapping'
 require_relative 'records'
 require_relative 'slug'
 
 module Do
   # Turns the data IssueQuery's GraphQL query returned into an
-  # IssueQuery::Result of records. Every issue record's labels, the
-  # sub-issues, the branches and their pull requests must have come back
-  # whole (IncompleteResults otherwise); for the repository's
-  # labels, comments, editors and renamers it records whether they did, for
-  # the caller to fail closed on or report.
+  # IssueQuery::Result of records. The labels of the issue, of every issue
+  # above it and of its sub-issues, the sub-issues, the branches and their
+  # pull requests must have come back whole (IncompleteResults otherwise);
+  # for the repository's labels, comments, editors and renamers it records
+  # whether they did, for the caller to fail closed on or report.
   class ResultMapping
     def initialize(data)
       @data = data
@@ -31,7 +32,7 @@ module Do
     private
 
     def issue_result
-      home = repository(@repository)
+      home = Repository.from_node(@repository)
       issue = issue_record(@node)
       return IssueQuery::Result.new(kind: :moved) unless issue.repository.same_as?(home)
 
@@ -46,19 +47,14 @@ module Do
 
     def issue_facts
       parent = @node['parent']
-      { parent: parent && issue_record(parent), sub_issues: sub_issues, **BlockerMapping.new(@node).fields,
+      { parent: parent && issue_record(parent), ancestors: AncestorMapping.new(parent).ancestors,
+        sub_issues: sub_issues, **BlockerMapping.new(@node).fields,
         project_items: @node.dig('projectItems', 'totalCount'), comments: comments,
         comments_complete: complete?(@node['comments']) }
     end
 
     def labels
       Array(@repository.dig('labels', 'nodes')).map { |label| Label.from_node(label) }
-    end
-
-    # A cut-off list could hide the discovery label, and an issue holds at
-    # most 100 labels, so one page is the whole list.
-    def label_names(issue)
-      nodes(issue, 'labels').map { |label| Label.from_node(label).name }
     end
 
     def sub_issues
@@ -104,16 +100,8 @@ module Do
       end
 
       IssueRecord.new(id: node['id'], number: node['number'], title: node['title'], state: node['state'],
-                      author: author(node), repository: repository(node['repository']), edits: edits(node),
-                      labels: label_names(node), **sub_issue_fields)
-    end
-
-    def repository(node)
-      name = node.is_a?(Hash) ? node['nameWithOwner'] : nil
-      owner = node.is_a?(Hash) ? node.dig('owner', 'login') : nil
-      raise SkillSupport::UnexpectedResponse, 'the issue query returned a nameless repository' unless name && owner
-
-      Repository.new(name_with_owner: name, owner: owner, visibility: node['visibility'])
+                      author: author(node), repository: Repository.from_node(node['repository']), edits: edits(node),
+                      labels: Label.names(node), **sub_issue_fields)
     end
 
     def author(node)

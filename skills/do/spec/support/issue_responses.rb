@@ -68,12 +68,21 @@ module Do
       # no sub-issues of its own.
       def issue_node(number, repository, by: viewer_authored, visibility: 'PUBLIC', labels: [])
         { 'id' => "I_example#{number}", 'number' => number, 'title' => "Example issue #{number}", 'state' => 'OPEN',
-          **by, 'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
-                                  'owner' => { 'login' => repository.split('/').first } },
-          'labels' => connection(labels.map { |name| { 'name' => name } }),
+          **by, 'repository' => repository_node(repository, visibility), 'labels' => label_nodes(labels),
           'issueDependenciesSummary' => { 'blockedBy' => 0 }, 'blockedBy' => { 'nodes' => [] },
           'subIssues' => connection([]),
           'userContentEdits' => editors([by.dig('author', 'login')]), 'timelineItems' => connection([]) }
+      end
+
+      # +parent+, a parent node, beneath +ancestors+, the issues above it,
+      # nearest first.
+      def beneath(parent, *ancestors)
+        parent.merge('parent' => ancestors.reverse.reduce(nil) { |above, node| node.merge('parent' => above) })
+      end
+
+      # A node above the parent, with only what the query asks of one.
+      def ancestor_node(number, repository = HERE, visibility: 'PUBLIC', labels: [])
+        { 'number' => number, 'repository' => repository_node(repository, visibility), 'labels' => label_nodes(labels) }
       end
 
       # A sub-issue node with GitHub's count of +open+ blockers and blockers
@@ -94,9 +103,7 @@ module Do
       # A node of the issue's blockedBy list, with only what the query asks
       # of a blocker.
       def blocker_node(number, repository = HERE, state: 'OPEN', visibility: 'PUBLIC')
-        { 'number' => number, 'state' => state,
-          'repository' => { 'nameWithOwner' => repository, 'visibility' => visibility,
-                            'owner' => { 'login' => repository.split('/').first } } }
+        { 'number' => number, 'state' => state, 'repository' => repository_node(repository, visibility) }
       end
 
       # Gives +issue+ GitHub's count of +open+ blockers and +nodes+ as its
@@ -117,6 +124,17 @@ module Do
 
       def ledger_body(issue)
         issue.dig('comments', 'nodes', 0, 'body')
+      end
+
+      private
+
+      def repository_node(name_with_owner, visibility)
+        { 'nameWithOwner' => name_with_owner, 'visibility' => visibility,
+          'owner' => { 'login' => name_with_owner.split('/').first } }
+      end
+
+      def label_nodes(names)
+        connection(names.map { |name| { 'name' => name } })
       end
     end
   end

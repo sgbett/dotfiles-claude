@@ -61,6 +61,12 @@ RSpec.describe Do::Reasons do
     expect(described_class::PREFLIGHT_ASKS + described_class::RECORD).not_to include(*stops)
   end
 
+  it 'says a discovery anywhere above the issue stops it, and which fields name the nearest' do
+    expect(described_class::MESSAGES[:parent_discovery])
+      .to start_with("The issue's parent, or an issue further up, is labelled discovery")
+      .and include('discovery_above', 'session_only.discovery_above')
+  end
+
   it 'has the user run /do owner/repo#N when a bare number has no origin, as a run never changes its issue' do
     expect(described_class::MESSAGES[:no_origin]).to include('tell the user to run /do owner/repo#N')
   end

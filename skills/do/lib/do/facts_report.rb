@@ -2,6 +2,7 @@
 
 require_relative 'blockers_report'
 require_relative 'branch_names'
+require_relative 'discovery_report'
 require_relative 'issue_reference'
 require_relative 'ledger_report'
 require_relative 'slug'
@@ -25,14 +26,14 @@ module Do
       @parent_branches = parent_branches
       @default_branch = default_branch
       @blockers = BlockersReport.new(assessment)
+      @discovery_above = DiscoveryReport.new(assessment)
     end
 
     def fields
       { reference: reference, summary: Summary.new(@assessment).fields, repository: repository, issue: issue,
-        parent: parent, sub_issues: sub_issues, blocked_by: @blockers.fields, ledger: ledger,
-        ignored_markers: ignored_markers, gate: @assessment.gate.to_h, branches: branches,
-        parent_branches: parent_branches, slug: slug, default_branch: @default_branch, read: @assessment.read,
-        session_only: session_only }
+        **related_issues, ledger: ledger, ignored_markers: ignored_markers, gate: @assessment.gate.to_h,
+        branches: branches, parent_branches: parent_branches, slug: slug, default_branch: @default_branch,
+        read: @assessment.read, session_only: session_only }
     end
 
     private
@@ -75,6 +76,11 @@ module Do
 
     def box_fields(box)
       { **box.to_h.slice(:position, :checked), github_text: { label: box.label } }
+    end
+
+    def related_issues
+      { parent: parent, discovery_above: @discovery_above.reference, sub_issues: sub_issues,
+        blocked_by: @blockers.fields }
     end
 
     def parent
@@ -131,7 +137,8 @@ module Do
         not_nameable: unnamed.map do |record|
           { id: record.id, reference: @assessment.reference(record), github_text: { title: record.title } }
         end,
-        blocked_by: @blockers.session_only, unusable_branches: unusable_branches }
+        discovery_above: @discovery_above.session_only, blocked_by: @blockers.session_only,
+        unusable_branches: unusable_branches }
     end
 
     # The default branch's name, this issue's branches' and the parent's.

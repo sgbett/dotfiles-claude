@@ -82,6 +82,15 @@ RSpec.describe Do::Closes do
       expect(closed['closes_lines']).to eq(['Closes #24'])
     end
 
+    it 'closes one with a discovery above it as any other, as only preflight facts stops on that' do
+      response = record_response do |issue|
+        issue['parent'] = beneath(issue_node(20, recorded_repository), ancestor_node(10, labels: ['discovery']))
+      end
+
+      expect(closes(response, boxes: '1,2,3').last.values_at('status', 'closes_lines'))
+        .to eq(['proceed', ['Closes #24']])
+    end
+
     it "takes the ledger's items, never reading the body, when the issue's author isn't trusted" do
       adopted = "- [ ] **L1 One.**\n### Adopted acceptance criteria\n- [ ] **L2 Two.**\n"
       response = record_response(ledger: adopted) do |issue|

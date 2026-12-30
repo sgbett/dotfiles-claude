@@ -20,6 +20,34 @@ RSpec.describe Do::IssueView do
                                       .fetch(recorded_repository, 24))
   end
 
+  describe '#discovery_above' do
+    let(:parent) { issue_node(20, recorded_repository) }
+    let(:discovery) { issue_node(20, recorded_repository, labels: ['discovery']) }
+
+    def number_above(parent)
+      view(parent: parent).discovery_above&.number
+    end
+
+    it 'is the nearest issue above labelled discovery, in any case, whatever its state, the parent first' do
+      above = [ancestor_node(12), ancestor_node(11, labels: %w[project:hlr Discovery]),
+               ancestor_node(10, labels: ['discovery'])]
+
+      expect([beneath(parent, *above), beneath(discovery, *above), discovery.merge('state' => 'CLOSED')]
+               .map { |node| number_above(node) }).to eq([11, 20, 20])
+    end
+
+    it 'is nil with no parent, and when none is labelled so' do
+      expect([nil, parent, beneath(parent, ancestor_node(11, labels: ['discovery-done']))]
+               .map { |node| number_above(node) }).to all(be_nil)
+    end
+
+    it 'leaves parent_discovery? about the parent alone' do
+      nodes = [beneath(parent, ancestor_node(11, labels: ['discovery'])), discovery]
+
+      expect(nodes.map { |node| view(parent: node).parent_discovery? }).to eq([false, true])
+    end
+  end
+
   describe '#settled?' do
     it 'reads a sub-issue here as settled once it is closed, unless its author is untrusted or a deleted account' do
       authors = [viewer_authored, authored_by('example-member', association: 'MEMBER'), stranger, authored_by(nil)]

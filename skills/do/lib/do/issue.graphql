@@ -18,7 +18,17 @@ query PreflightFacts($owner: String!, $name: String!, $number: Int!, $branchQuer
         blockedBy(first: 100) {
           nodes { number state repository { nameWithOwner visibility owner { login } } }
         }
-        parent { ...issueFacts }
+        parent {
+          ...issueFacts
+          parent { ...ancestor
+            parent { ...ancestor
+              parent { ...ancestor
+                parent { ...ancestor
+                  parent { ...ancestor
+                    parent { ...ancestor
+                      parent { ...ancestor
+                        parent { id } } } } } } } }
+        }
         subIssues(first: 100) {
           pageInfo { hasNextPage hasPreviousPage }
           nodes {
@@ -48,6 +58,15 @@ query PreflightFacts($owner: String!, $name: String!, $number: Int!, $branchQuer
         }
       }
     }
+  }
+}
+
+fragment ancestor on Issue {
+  number
+  repository { nameWithOwner visibility owner { login } }
+  labels(first: 100) {
+    pageInfo { hasNextPage hasPreviousPage }
+    nodes { name }
   }
 }
 

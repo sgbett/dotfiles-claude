@@ -65,8 +65,8 @@ RSpec.describe Do::Facts do
       exit_code, output = facts(fixture('graphql/issue-24.json'))
 
       expect([exit_code, output.keys])
-        .to eq([0, %w[status reference summary repository issue parent sub_issues blocked_by ledger ignored_markers
-                      gate branches parent_branches slug default_branch read session_only]])
+        .to eq([0, %w[status reference summary repository issue parent discovery_above sub_issues blocked_by ledger
+                      ignored_markers gate branches parent_branches slug default_branch read session_only]])
       expect(output['reference']).to eq('sgbett/dotfiles-claude#24')
       expect(output['summary']).to eq('issue' => 'sgbett/dotfiles-claude#24', 'untrusted_authors' => [],
                                       'parent' => nil, 'resume_point' => nil, 'open_gate_findings' => [],
@@ -78,7 +78,8 @@ RSpec.describe Do::Facts do
         .to eq(['hlr-do-and-copilot-check-move', branch, ['references/resume.md']])
       expect(output['blocked_by']).to eq('open' => 0, 'issues' => [])
       expect(output['session_only'])
-        .to eq('gate_file' => gate_path, 'not_nameable' => [], 'blocked_by' => [], 'unusable_branches' => [])
+        .to eq('gate_file' => gate_path, 'not_nameable' => [], 'discovery_above' => nil, 'blocked_by' => [],
+               'unusable_branches' => [])
       expect(output['repository'].values_at('default_branch_ref', 'labels_truncated')).to eq(['master', false])
     end
 
@@ -442,18 +443,73 @@ RSpec.describe Do::Facts do
         .to match(['gate_advisory', include('discovery' => true)])
     end
 
-    def under(parent_labels, *own_labels)
+    def under(parent_labels, *own_labels, above: [], state: 'OPEN')
       labelled(*own_labels) do |issue|
-        issue['parent'] = issue_node(3, 'example-owner/upstream', labels: parent_labels)
+        parent = issue_node(3, 'example-owner/upstream', labels: parent_labels).merge('state' => state)
+        issue['parent'] = beneath(parent, *above)
       end
     end
 
-    it 'stops on a parent labelled discovery, as a sub-issue made before the question reopened has no label' do
-      exit_code, output = facts(under(%w[project:hlr Discovery]))
+    # Runs facts on +response+, which fails before any call after the query.
+    def failing_facts(response)
+      expect_gh_login
+      expect_issue_query(response)
+      run
+    end
 
-      expect([exit_code, output.values_at('status', 'reason', 'message')])
-        .to eq([2, ['stop', 'parent_discovery', Do::Reasons::MESSAGES[:parent_discovery]]])
-      expect([output['issue']['discovery'], output['parent']['discovery']]).to eq([false, true])
+    it 'stops on a parent labelled discovery, as a sub-issue made before the question reopened has no label' do
+      %w[OPEN CLOSED].each do |state|
+        exit_code, output = facts(under(%w[project:hlr Discovery], state: state))
+
+        expect([exit_code, output.values_at('status', 'reason', 'message', 'discovery_above')])
+          .to eq([2, ['stop', 'parent_discovery', Do::Reasons::MESSAGES[:parent_discovery],
+                      'example-owner/upstream#3']])
+        expect([output['issue']['discovery'], output['parent']['discovery']]).to eq([false, true])
+      end
+    end
+
+    it "stops the same on a grandparent, naming it, parent.discovery staying the parent's own" do
+      exit_code, output = facts(under([], above: [ancestor_node(2, labels: ['discovery'])]))
+
+      expect([exit_code, output.values_at('status', 'reason', 'message', 'discovery_above')])
+        .to eq([2, ['stop', 'parent_discovery', Do::Reasons::MESSAGES[:parent_discovery], '#2']])
+      expect([output['parent']['discovery'], output['session_only']['discovery_above']]).to eq([false, nil])
+    end
+
+    it 'stops on one at the last level GitHub nests to, and fails on a chain deeper than that' do
+      chain = [*(11..16).map { |number| ancestor_node(number) }, ancestor_node(17, labels: ['discovery'])]
+
+      expect(facts(under([], above: chain)).last.values_at('reason', 'discovery_above')).to eq(%w[parent_discovery #17])
+      expect { failing_facts(under([], above: [*chain, { 'id' => 'I_example18' }])) }
+        .to raise_error(SkillSupport::IncompleteResults)
+    end
+
+    it 'names the nearest of several' do
+      above = [ancestor_node(12), ancestor_node(11, 'example-owner/public-repo', labels: ['discovery']),
+               ancestor_node(10, labels: ['discovery'])]
+
+      expect(facts(under([], above: above)).last['discovery_above']).to eq('example-owner/public-repo#11')
+    end
+
+    it 'names one in a repository that may not be named only in session_only, above the parent or the parent itself' do
+      hidden = ancestor_node(8, 'example-owner/hidden', visibility: 'PRIVATE', labels: ['discovery'])
+      parent = issue_node(8, 'example-owner/hidden', visibility: 'PRIVATE', labels: ['discovery'])
+
+      [under([], above: [hidden]), labelled { |issue| issue['parent'] = parent }].each do |response|
+        exit_code, output = facts(response)
+
+        expect([exit_code, output.values_at('reason', 'discovery_above'), output['session_only']['discovery_above']])
+          .to eq([2, ['parent_discovery', nil], 'example-owner/hidden#8'])
+        expect(JSON.generate(output.except('session_only'))).not_to include('example-owner/hidden')
+      end
+    end
+
+    it 'goes on with no discovery anywhere above, and fails when a label list that could hide one is cut off' do
+      above = [ancestor_node(2, labels: ['project:hlr']), ancestor_node(1)]
+      cut_off = ancestor_node(1).merge('labels' => connection([], more: true))
+
+      expect(facts(under([], above: above)).last.values_at('status', 'discovery_above')).to eq(['proceed', nil])
+      expect { failing_facts(under([], above: [above.first, cut_off])) }.to raise_error(SkillSupport::IncompleteResults)
     end
 
     it "stops on the issue's own label before its parent's, and goes on under a parent without one" do

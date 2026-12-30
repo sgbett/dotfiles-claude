@@ -13,7 +13,8 @@ module Do
     extend Forwardable
 
     def_delegators :@view, :query, :trust, :ledger, :ignored_markers, :nameable?, :here?, :reference,
-                   :untrusted_authors, :discovery?, :parent_discovery?, :blocked?, :waiting, :first_unbuilt
+                   :untrusted_authors, :discovery?, :parent_discovery?, :discovery_above, :blocked?, :waiting,
+                   :first_unbuilt
 
     attr_reader :gate, :issue_boxes
 
@@ -58,7 +59,7 @@ module Do
     end
 
     def parent_discovery
-      Reasons::PARENT_DISCOVERY if parent_discovery?
+      Reasons::PARENT_DISCOVERY if discovery_above
     end
 
     def blocked

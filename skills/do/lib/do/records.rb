@@ -14,6 +14,16 @@ module Do
   end
 
   Repository = Struct.new(:name_with_owner, :owner, :visibility, keyword_init: true) do
+    # From a GraphQL node carrying nameWithOwner, visibility and
+    # owner { login }.
+    def self.from_node(node)
+      name = node['nameWithOwner'] if node.is_a?(Hash)
+      owner = node.dig('owner', 'login') if node.is_a?(Hash)
+      raise SkillSupport::UnexpectedResponse, 'the issue query returned a nameless repository' unless name && owner
+
+      new(name_with_owner: name, owner: owner, visibility: node['visibility'])
+    end
+
     # GitHub compares owner and repository names ignoring case.
     def same_as?(other)
       name_with_owner.casecmp?(other.name_with_owner)
@@ -50,6 +60,10 @@ module Do
   # is quoted.
   Blocker = Struct.new(:number, :state, :repository, keyword_init: true)
 
+  # An issue somewhere above the issue's parent: what names it, and its
+  # label names, which are GitHub text.
+  Ancestor = Struct.new(:number, :repository, :labels, keyword_init: true)
+
   # A comment on the issue. The body is GitHub text.
   Comment = Struct.new(:id, :database_id, :author, :body, keyword_init: true)
 
@@ -62,6 +76,13 @@ module Do
       return new(id: node['id'], name: name) if name.is_a?(String)
 
       raise SkillSupport::UnexpectedResponse, 'the issue query returned a label without a name'
+    end
+
+    # The names of the labels of +issue+, a GraphQL node. A cut-off list
+    # could hide the discovery label, and an issue holds at most 100 labels,
+    # so one page is the whole list.
+    def self.names(issue)
+      SkillSupport::Pagination.ensure_complete!(issue, 'labels').fetch('nodes').map { |node| from_node(node).name }
     end
   end
 

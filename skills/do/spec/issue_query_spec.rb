@@ -33,7 +33,8 @@ RSpec.describe Do::IssueQuery do
     expect(result.labels.map(&:name)).to include('project:hlr', 'discovery')
     expect(result.issue.labels).to eq(['project:hlr'])
     expect([result.open_blockers, result.blockers]).to eq([0, []])
-    expect([result.parent, result.sub_issues, result.branches, result.project_items]).to eq([nil, [], [], 0])
+    expect([result.parent, result.ancestors, result.sub_issues, result.branches, result.project_items])
+      .to eq([nil, [], [], [], 0])
   end
 
   it 'tells a pull request number, as recorded' do
@@ -106,9 +107,60 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
+  describe 'the issues above the parent' do
+    let(:parent) { issue_node(20, recorded_repository) }
+
+    # Fetches the recorded issue beneath its parent and +ancestors+.
+    def fetch_beneath(*ancestors)
+      expect_issue_query(issue_response { |issue| issue['parent'] = beneath(parent, *ancestors) })
+      fetch
+    end
+
+    def chain(length)
+      (1..length).map { |number| ancestor_node(number) }
+    end
+
+    it 'reads each, nearest first, by its number, repository and label names' do
+      result = fetch_beneath(ancestor_node(10, labels: %w[project:hlr discovery]),
+                             ancestor_node(5, 'example-owner/hidden', visibility: 'PRIVATE'))
+
+      expect(result.parent.number).to eq(20)
+      expect(result.ancestors.map { |ancestor| [ancestor.number, ancestor.labels] })
+        .to eq([[10, %w[project:hlr discovery]], [5, []]])
+      expect(result.ancestors.last.repository.to_h)
+        .to eq(name_with_owner: 'example-owner/hidden', owner: 'example-owner', visibility: 'PRIVATE')
+    end
+
+    it 'reads none above a parent at the top, and seven above it, as deep as GitHub nests, asking for as many' do
+      expect([0, 7].map { |length| fetch_beneath(*chain(length)).ancestors.map(&:number) }).to eq([[], [*1..7]])
+      expect(described_class::QUERY.scan('...ancestor').length).to eq(Do::AncestorMapping::LEVELS)
+    end
+
+    it 'raises IncompleteResults when the last one read still has a parent, as one further up could be discovery' do
+      expect { fetch_beneath(*chain(7), { 'id' => 'I_example8' }) }
+        .to raise_error(SkillSupport::IncompleteResults, /more issues are above the issue than are read/)
+    end
+
+    it "raises IncompleteResults when one's labels overflow a page, as one could be discovery" do
+      cut_off = ancestor_node(10).merge('labels' => connection([], more: true))
+
+      expect { fetch_beneath(ancestor_node(11), cut_off) }.to raise_error(SkillSupport::IncompleteResults, /labels/)
+    end
+
+    it 'raises UnexpectedResponse on one without its number or a named repository, never passing over it' do
+      [{ 'number' => nil }, { 'repository' => nil }, { 'repository' => { 'nameWithOwner' => nil } }].each do |partial|
+        expect { fetch_beneath(ancestor_node(10).merge(partial)) }
+          .to raise_error(SkillSupport::UnexpectedResponse), partial.inspect
+      end
+    end
+  end
+
   it 'raises UnexpectedResponse on a label with no name, or a null one, on the issue, a relative or the repository' do
     holders = { issue: ->(issue, _data, node) { issue['labels'] = node['labels'] },
                 parent: ->(issue, _data, node) { issue['parent'] = node },
+                ancestor: lambda do |issue, _data, node|
+                  issue['parent'] = beneath(issue_node(20, recorded_repository), node)
+                end,
                 sub_issue: ->(issue, _data, node) { issue['subIssues'] = connection([node]) },
                 repository: ->(_issue, data, node) { data['repository']['labels'] = node['labels'] } }
 

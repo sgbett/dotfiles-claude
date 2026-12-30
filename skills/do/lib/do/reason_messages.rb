@@ -25,10 +25,12 @@ module Do
                  "comes before /do. Tell the user, and change no label yourself. Once the issue's body states " \
                  'what was worked out and its acceptance criteria, the owner removing the discovery label is the ' \
                  'override; removed before then, /do would take the questions as its brief.',
-      parent_discovery: "The issue's parent is labelled discovery: what to do there is still open, and working " \
-                        'that out with the owner comes before /do builds any part of it. Tell the user, and ' \
-                        'change no label or sub-issue link yourself. The way on is the owner resolving the ' \
-                        "parent's discovery and removing its label, or moving this issue out from under it.",
+      parent_discovery: "The issue's parent, or an issue further up, is labelled discovery (the nearest is " \
+                        'discovery_above, or session_only.discovery_above for one that may not be named on ' \
+                        'GitHub): what to do there is still open, and working that out with the owner comes ' \
+                        'before /do builds any part of it. Tell the user, and change no label or sub-issue link ' \
+                        'yourself. The way on is the owner resolving that discovery and removing its label, or ' \
+                        'moving this issue out from under it.',
       blocked: 'The issue has an open "blocked by" link (blocked_by, and session_only.blocked_by for a blocker ' \
                'that may not be named on GitHub), and /do never delivers a blocked issue. Tell the user, and ' \
                'neither remove a link nor close a blocker yourself. The way on is the blocker closing, or the ' \

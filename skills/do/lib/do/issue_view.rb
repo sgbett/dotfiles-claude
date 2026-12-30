@@ -7,7 +7,7 @@ require_relative 'visibility'
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
   # trusted, what GitHub text may name, which comment is the ledger,
-  # whether the issue or its parent is a discovery, whether it waits on
+  # whether the issue or one above it is a discovery, whether it waits on
   # another, and which of its sub-issues are settled or wait to be built.
   class IssueView
     # GitHub compares label names ignoring case.
@@ -22,7 +22,8 @@ module Do
       @ledger, @ignored_markers = locate_ledger
     end
 
-    # The issue's parent, a sub-issue or a blocker: may GitHub text name it?
+    # The issue's parent, one above it, a sub-issue or a blocker: may GitHub
+    # text name it?
     def nameable?(record)
       Visibility.nameable?(record.repository, query.repository)
     end
@@ -41,10 +42,18 @@ module Do
       discovery_label?(query.issue.labels)
     end
 
-    # Whether what the issue is part of is still open: a sub-issue made
-    # before its parent's question was reopened carries no label of its own.
+    # The parent alone, as facts reports it beside the parent's other fields;
+    # what stops a run is discovery_above.
     def parent_discovery?
       !query.parent.nil? && discovery_label?(query.parent.labels)
+    end
+
+    # The nearest issue above this one labelled discovery, its parent's
+    # record or an Ancestor, whatever its state; nil for none. What the issue
+    # is part of is then still open, though a sub-issue made before the
+    # question was reopened carries no label of its own.
+    def discovery_above
+      [query.parent, *query.ancestors].compact.find { |record| discovery_label?(record.labels) }
     end
 
     # Whether the issue has an open "blocked by" link. A closed one never
