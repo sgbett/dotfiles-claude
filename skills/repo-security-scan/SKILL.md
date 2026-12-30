@@ -171,11 +171,20 @@ gitleaks version 2>/dev/null
 
 If installed, run comprehensive scan:
 ```bash
-# --redact keeps the secrets out of the report; mktemp -d makes a directory only you can read
+# --redact keeps the secrets out of the report; mktemp -d makes a directory only you can read;
+# --diff-merges shows what a merge commit itself added, which git log leaves out
 REPORT_DIR=$(mktemp -d)
-gitleaks git --redact --log-opts="--all" --report-format json --report-path "$REPORT_DIR/gitleaks-report.json" .
-cat "$REPORT_DIR/gitleaks-report.json"; rm -rf "$REPORT_DIR"
+gitleaks git --redact --log-opts="--all --diff-merges=first-parent" --report-format json --report-path "$REPORT_DIR/gitleaks-report.json" .
+
+# Commit and tag messages, which the scan above doesn't read: StartLine is the line of this output
+{ git log --all --format='%H%n%B'; git for-each-ref --format='%(refname)%0a%(contents)' refs/tags; } |
+  gitleaks stdin --redact --report-format json --report-path "$REPORT_DIR/messages-report.json"
+
+# --redact leaves the commit message in each finding as it is
+grep -hv '"Message":' "$REPORT_DIR"/*.json; rm -rf "$REPORT_DIR"
 ```
+
+An `ERR` line means the history wasn't scanned, whatever the report says.
 
 Gitleaks output includes:
 - Secret type (API key, password, etc.)
@@ -201,17 +210,17 @@ If no dedicated tools installed, use git directly (slower, less comprehensive):
 
 ```bash
 # Search for high-priority patterns in all commit diffs: one -S per search, as git keeps only the last
-git log -p --all -S 'password' 2>/dev/null | head -500
-git log -p --all --pickaxe-regex -S 'sk-[A-Za-z0-9]{20,}' 2>/dev/null | head -500
+git log -p --all --diff-merges=first-parent -S 'password' | head -500
+git log -p --all --diff-merges=first-parent --pickaxe-regex -S 'sk-[A-Za-z0-9]{20,}' | head -500
 
-# Search for specific patterns
-git log -p --all | grep -E "(api[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]" | head -100
+# Search for specific patterns, in commit and tag messages too
+{ git log -p --all --diff-merges=first-parent; git for-each-ref --format='%(refname)%0a%(contents)' refs/tags; } | grep -E "(api[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]" | head -100
 
 # Find commits that touched sensitive files
 git log --all --full-history --source -- "*.pem" "*.key" ".env" "*credentials*" "*.p12"
 
 # Check for secrets in deleted files
-git log --diff-filter=D --summary --all | grep -E "\.(pem|key|env)$"
+git log --diff-filter=D --summary --all --diff-merges=first-parent | grep -E "\.(pem|key|env)$"
 ```
 
 #### Categorise History Findings
