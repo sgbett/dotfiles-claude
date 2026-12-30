@@ -115,8 +115,8 @@ RSpec.describe Do::Tick do
       tick_ledger(ids, response) { expect_edit(ledger_path, before, after) unless after == before }
     end
 
-    def waiting(*reasons)
-      [{ 'reference' => '#31', 'reasons' => reasons }]
+    def waiting(*reasons, ticked: false)
+      [{ 'reference' => '#31', 'reasons' => reasons, 'ticked' => ticked }]
     end
 
     it 'is left unticked, the others ticked and it named with why: a discovery, one with an open blocker, or ' \
@@ -135,12 +135,12 @@ RSpec.describe Do::Tick do
       end
     end
 
-    it 'is named, and left ticked, when it is ticked already' do
+    it 'is named as ticked, and left so, when it is ticked already' do
       response = waiting_response(blocked_node(31, open: 1), mark: 'x')
       exit_code, output = tick_past(response, '#31,L1', ticked: ['**L1'])
 
       expect([exit_code, output.values_at('flipped', 'already', 'waiting')])
-        .to eq([0, [['L1'], [], waiting('waiting_blocked')]])
+        .to eq([0, [['L1'], [], waiting('waiting_blocked', ticked: true)]])
     end
 
     it 'goes on, writing nothing, when every box named waits' do

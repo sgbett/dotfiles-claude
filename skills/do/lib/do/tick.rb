@@ -47,14 +47,15 @@ module Do
     # sub-issue waits.
     def tick_ready(issue, named)
       waiting, ready = named.partition { |_id, item| item.sub_issue && issue.view.waiting?(item.sub_issue) }
-      refused = waiting.map { |_id, item| refusal(issue.view, item.sub_issue) }
+      refused = waiting.map { |_id, item| refusal(issue.view, item) }
       tick(issue.ledger_body, issue.ledger.comment.body, ready, target: :ledger, waiting: refused)
     end
 
     # The reference may always go on GitHub, as only a sub-issue in this
-    # repository waits.
-    def refusal(view, sub_issue)
-      { reference: view.reference(sub_issue), reasons: view.waiting(sub_issue) }
+    # repository waits. A box already ticked would count as verified once the
+    # wait ends, so the user has to hear of it.
+    def refusal(view, item)
+      { reference: view.reference(item.sub_issue), reasons: view.waiting(item.sub_issue), ticked: item.checked }
     end
 
     def tick_issue_body(issue)
