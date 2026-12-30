@@ -176,7 +176,8 @@ RSpec.describe RepoConsistency::Audit do
       parameters.merge(count => 'two') => 'an approval count is not a whole number',
       parameters.merge(count => 0.9) => 'an approval count is not a whole number',
       parameters.merge(methods => 'merge') => 'merge methods are not a list',
-      parameters.merge(methods => ['Merge!']) => 'a merge method is not a plain name' }.each do |given, message|
+      parameters.merge(methods => ['Merge!']) => 'a merge method is not a plain name',
+      parameters.merge(methods => [true]) => 'a merge method is not a plain name' }.each do |given, message|
       %i[only second].each do |placement|
         repository = answers
         malformed = { 'type' => 'pull_request', 'parameters' => given }
@@ -187,6 +188,16 @@ RSpec.describe RepoConsistency::Audit do
           .to raise_error(SkillSupport::Error, "example-owner/app: #{message}"), "#{placement}: #{given.inspect}"
       end
     end
+  end
+
+  it 'names the repository on a failure no check foresaw, keeping its class and backtrace' do
+    repository = answers
+    repository.protection = ['restrictions']
+    expect_audit(repository)
+
+    expect { run_audit(repository.repository) }.to raise_error(TypeError, %r{\Aexample-owner/app: }) { |error|
+      expect(error.backtrace.first).to include('repository_projection.rb')
+    }
   end
 
   it 'fails on a pull_request rule in force without a parameters key' do

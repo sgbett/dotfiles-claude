@@ -49,8 +49,10 @@ module RepoConsistency
 
     def report(expected)
       @options.repositories.each_with_object(Report.new) do |repository, report|
-        actual = naming(repository) { project(repository, expected) }
-        report.add(repository, actual, Drift.lines(expected, actual))
+        naming(repository) do
+          actual = project(repository, expected)
+          report.add(repository, actual, Drift.lines(expected, actual))
+        end
       end
     end
 
@@ -59,13 +61,14 @@ module RepoConsistency
     end
 
     # A failure ends the whole run, so its message has to say which of the
-    # repositories it was on.
+    # repositories it was on: any failure, as an answer GitHub got wrong can
+    # also break code that no check guards.
     def naming(repository)
       yield
-    rescue SkillSupport::Error => e
+    rescue StandardError => e
       raise if e.message.include?(repository)
 
-      raise SkillSupport::Error, "#{repository}: #{e.message}"
+      raise e, "#{repository}: #{e.message}", e.backtrace
     end
 
     def github

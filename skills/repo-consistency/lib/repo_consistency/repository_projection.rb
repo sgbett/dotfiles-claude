@@ -94,7 +94,7 @@ module RepoConsistency
       raise SkillSupport::UnexpectedResponse, 'merge methods are not a list' unless methods.is_a?(Array)
 
       methods.each do |method|
-        next if MERGE_METHOD.match?(method.to_s)
+        next if method.is_a?(String) && MERGE_METHOD.match?(method)
 
         raise SkillSupport::UnexpectedResponse, 'a merge method is not a plain name'
       end
