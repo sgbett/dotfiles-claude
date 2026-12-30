@@ -12,7 +12,7 @@ set -euo pipefail
 unset $(git rev-parse --local-env-vars)
 
 REPO_URL="https://github.com/bettison-org/ai-software-architect.git"
-PIN="bf56a76760a6f1ea1fec0fbe0c116cdca8ac034a"
+PIN="3d7a035da3e29b73aa2d79f86650d5a2b8dd52a9"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VENDOR_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/vendor"
