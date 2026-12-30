@@ -52,13 +52,13 @@ git worktree list --porcelain | sed -n 's/^worktree //p' |
 From the top of the checkout, with today's date in the name:
 
 ```bash
-URL=$(git remote get-url origin) &&
+URL=$(git remote get-url --push origin) &&
   git clone --mirror "$URL" ../repo-backup-20260118 &&
   git -C ../repo-backup-20260118 config --remove-section remote.origin &&
   git -C ../repo-backup-20260118 fsck --connectivity-only
 ```
 
-If that fails, stop. A remote with another name takes the place of `origin` in the checkout. With no remote, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
+If that fails, stop. A separate fetch repository needs its own purge. A remote with another name takes the place of `origin` in the checkout. With no remote, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
 
 Scan the mirror, since the checkout may lack some of its refs: run `/repo-security-scan --history` there, Step 7 only as it has no files checked out, with the report in the checkout's `security/` and its `.gitleaks.toml`, if any, as `--config`. If the run ends before Step 7 below, delete the mirror.
 
@@ -141,7 +141,7 @@ To proceed, type exactly: PURGE HISTORY
 > _
 ```
 
-Only continue if input matches exactly `PURGE HISTORY`.
+Only continue on exactly `PURGE HISTORY`.
 
 Otherwise, abort:
 ```
@@ -228,7 +228,7 @@ Purged from history:
    re-enables them straight after, as profiles/git-workflow/setup.md
    ("Coverage") in sgbett/dotfiles-claude describes.
 
-   URL=$(git -C <old checkout> remote get-url origin) &&
+   URL=$(git -C <old checkout> remote get-url --push origin) &&
      cd ../repo-purge-20260118 &&
      git push --atomic $(git -C ../repo-backup-20260118 for-each-ref \
          --format='--force-with-lease=%(refname):%(objectname)' \
@@ -279,7 +279,6 @@ Write to `security/YYYYMMDD-purge.md`:
 
 **Repository:** <repo-name>
 **Date:** YYYY-MM-DD HH:MM
-**Operation:** Git history rewrite
 
 ## Items Purged
 
@@ -299,9 +298,7 @@ Write to `security/YYYYMMDD-purge.md`:
 
 ## Statistics
 
-- Commits rewritten: 847
-- Branches affected: 5
-- Tags affected: 12
+- Rewritten: 847 commits, 5 branches, 12 tags
 
 ## Backup
 
