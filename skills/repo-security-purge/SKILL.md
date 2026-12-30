@@ -8,23 +8,6 @@ allowed-tools: Bash,Read,Write,Glob,Grep,AskUserQuestion
 
 Permanently removes sensitive data from git history using `git-filter-repo`. This is a **DESTRUCTIVE** operation that rewrites commit history.
 
-## ⚠️ DANGER ZONE ⚠️
-
-This skill:
-- **Rewrites git history** — all commit hashes will change
-- **Requires force push** — will break other clones/forks
-- **Is irreversible** — cannot be undone after force push
-- **Affects all branches** — entire repository history is rewritten
-
-## Invocation
-
-```
-/repo-security-purge
-"purge secrets from git history"
-"remove sensitive data from history"
-"clean the git history"
-```
-
 ## Prerequisites
 
 ### git-filter-repo
@@ -46,9 +29,9 @@ pip install git-filter-repo
 apt install git-filter-repo  # or package manager equivalent
 ```
 
-### `--force`
+### Fresh Clone
 
-`git-filter-repo` refuses anything but a fresh clone, so Step 8 passes `--force`, which turns that safeguard off. Never run it before Step 7's backup has succeeded.
+`git-filter-repo` refuses anything but a fresh clone, because force-pushing a checkout that is behind the remote wipes other people's commits. Step 7 makes the clone. If it refuses, you're in the wrong directory: never add `--force`.
 
 ## Workflow
 
@@ -61,47 +44,27 @@ git-filter-repo --version
 # Check we're in a git repo
 git rev-parse --is-inside-work-tree
 
-# Check for uncommitted changes
+# Check for uncommitted, stashed or unpushed work
 git status --porcelain
+git stash list
+git fetch --prune origin && git log --oneline HEAD --branches --not --remotes
 ```
 
-**If uncommitted changes exist:** Stop and ask user to commit or stash first.
+**If any exists:** Stop and ask user to commit and push it first, since the purge works on a fresh clone of the remote. Check those commits for secrets before they do: one the remote hasn't seen is rewritten locally, never pushed.
 
 **If git-filter-repo not installed:** Provide installation instructions and stop.
 
 ### Step 2: Get Security Scan with History
 
-This skill depends on `/repo-security-scan --history` for findings. Check for an existing scan:
+Use today's report if it covers history ("History scanned: Yes"); otherwise tell the user, run `/repo-security-scan --history` and read its report:
 
 ```bash
-# Look for today's scan report
 ls -t security/*-scan.md 2>/dev/null | head -1
 ```
 
-**If recent scan exists (today):**
-- Read the report
-- Check if it includes history findings (look for "History scanned: Yes")
-- If history was scanned, use this report
-- If history was NOT scanned, need to re-run with history
-
-**If no recent scan OR history not scanned:**
-- Inform user: "Running security scan with history to identify items to purge..."
-- Invoke `/repo-security-scan --history`
-- Wait for scan to complete
-- Read the generated report
-
 ### Step 3: Parse Scan Report for History Items
 
-Read the scan report and extract items marked as "History" or "HISTORY":
-
-```
-From scan report, extract:
-- Files to remove (marked as History - e.g., "certs/server.key (HISTORY)")
-- Patterns to scrub (secrets found in history)
-- Commit references where secrets were introduced
-```
-
-Build a purge list from the report's history findings.
+Build the purge list from the items the report marks as history: files, secret patterns, and the commits that introduced them.
 
 **If no history findings:**
 ```
@@ -187,20 +150,18 @@ Aborted. No changes made.
 To clean secrets without rewriting history, use /repo-security-clean instead.
 ```
 
-### Step 7: Create Backup
+### Step 7: Create Backup and Purge Clone
 
-Before purging, make a mirror clone and check it. A tag or branch is no backup, since `git-filter-repo` rewrites every ref:
-
-```bash
-BACKUP="../repo-backup-$(date +%Y%m%d)"
-git clone --mirror . "$BACKUP" && git -C "$BACKUP" fsck --full
-```
-
-If that fails, stop: nothing has changed yet. Then note the remote's URL, which Step 10 needs because `git-filter-repo` removes the remote:
+From the top of the checkout, mirror the remote, check the mirror and clone it for the purge, with today's date in both names. A tag or branch is no backup, since `git-filter-repo` rewrites every ref:
 
 ```bash
-git remote get-url origin
+URL=$(git remote get-url origin) &&
+  git clone --mirror "$URL" ../repo-backup-20260118 &&
+  git -C ../repo-backup-20260118 fsck --full &&
+  git clone --no-local ../repo-backup-20260118 ../repo-purge-20260118
 ```
+
+If that fails, stop: nothing has changed yet. With no `origin`, nothing was published: use `.` as the URL, and the purged clone replaces the checkout.
 
 Inform user:
 ```
@@ -211,44 +172,53 @@ If something goes wrong, you can restore from this backup.
 
 ### Step 8: Execute Purge
 
+Only ever in the purge clone:
+
 #### Remove Files Entirely
 
 ```bash
+cd ../repo-purge-20260118 || exit 1
+
 # Remove specific files from all history
-git-filter-repo --force --invert-paths --path certs/server.key --path config/.env
+git-filter-repo --invert-paths --path certs/server.key --path config/.env
 
 # Remove by pattern
-git-filter-repo --force --invert-paths --path-glob '*.pem' --path-glob '*.key'
+git-filter-repo --invert-paths --path-glob '*.pem' --path-glob '*.key'
 ```
 
 #### Scrub Sensitive Content
 
 The replacements file lists the secrets in plain text, so keep it out of the working tree: write it to a directory only you can read, apply it and delete it, all in one command:
 ```bash
+cd ../repo-purge-20260118 || exit 1
 REPL_DIR=$(mktemp -d)
 cat > "$REPL_DIR/replacements.txt" <<'EOF'
 sk-abc123def456ghi789jkl012mno345pqr678==>[REDACTED_API_KEY]
 hunter2==>[REDACTED_PASSWORD]
 mongodb://user:pass@host:27017/db==>mongodb://[REDACTED]@host:27017/db
 EOF
-git-filter-repo --force --replace-text "$REPL_DIR/replacements.txt"; rm -rf "$REPL_DIR"
+git-filter-repo --replace-text "$REPL_DIR/replacements.txt" --replace-message "$REPL_DIR/replacements.txt"; rm -rf "$REPL_DIR"
 ```
 
 #### Remove Large Files (bonus)
 
 ```bash
+cd ../repo-purge-20260118 || exit 1
+
 # Remove files larger than 10MB from history
-git-filter-repo --force --strip-blobs-bigger-than 10M
+git-filter-repo --strip-blobs-bigger-than 10M
 ```
 
 ### Step 9: Verify Purge
 
 ```bash
+cd ../repo-purge-20260118 || exit 1
+
 # Verify secrets are gone
 git log -p --all | grep -E "(sk-abc123|hunter2)" || echo "✓ Secrets removed"
 
 # Check file is gone from all history
-git log --all --full-history -- certs/server.key || echo "✓ File purged"
+[ -n "$(git log --all --full-history --oneline -- certs/server.key)" ] || echo "✓ File purged"
 
 # Run security scan again
 # (invoke /repo-security-scan --history)
@@ -286,23 +256,32 @@ Backup location: ../repo-backup-20260118
    re-enables them straight after, as profiles/git-workflow/setup.md
    ("Coverage") in sgbett/dotfiles-claude describes.
 
-   git remote add origin <URL noted in Step 7>
-   git push --force --all origin
-   git push --force --tags origin
+   cd ../repo-purge-20260118
+   git remote add origin "$(git -C <old checkout> remote get-url origin)"
 
-3. NOTIFY COLLABORATORS
-   All team members must re-clone or run:
+   # Pushes only if nobody has pushed since the backup. If this prints
+   # a difference, delete both clones and start again from Step 7.
+   diff <(git ls-remote --heads --tags origin) \
+        <(git ls-remote --heads --tags ../repo-backup-20260118) &&
+     git push --force --all origin && git push --force --tags origin
 
-   git fetch origin
-   git reset --hard origin/master
+   # Prints nothing once the remote matches. A line starting "<" is a
+   # branch or tag still holding the old history: delete it there.
+   diff <(git ls-remote --heads --tags origin) \
+        <(git ls-remote --heads --tags .)
 
-4. UPDATE FORKS (if applicable)
-   Fork owners need to sync with upstream.
+3. ASK GITHUB SUPPORT TO REMOVE THE OLD COMMITS
+   Pull requests and cached pages still show them.
 
-5. DELETE THE BACKUP, WHICH STILL HOLDS THE SECRETS
-   After verifying everything works:
+4. NOTIFY COLLABORATORS AND FORK OWNERS
+   Everyone must delete their clone or fork and make a new one: a push
+   from an old one puts the secrets back.
 
-   rm -rf ../repo-backup-20260118
+5. DELETE YOUR OLD COPIES, WHICH STILL HOLD THE SECRETS
+   After verifying everything works, copy any untracked files you need
+   (.env, security/) out of the old checkout, delete it and re-clone:
+
+   rm -rf ../repo-backup-20260118 ../repo-purge-20260118
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -355,15 +334,9 @@ Location: `../repo-backup-20260118`
 
 - [ ] Rotate all exposed credentials
 - [ ] Force push to remote
-- [ ] Notify collaborators
-- [ ] Clean up backup after verification
-
-## Verification
-
-```bash
-# Verify purge was successful
-git log -p --all | grep "sk-abc123" # Should return nothing
-```
+- [ ] Ask GitHub Support to remove the old commits
+- [ ] Notify collaborators and fork owners
+- [ ] Delete the backup and the old checkout after verification
 ```
 
 ## Error Handling
@@ -371,22 +344,12 @@ git log -p --all | grep "sk-abc123" # Should return nothing
 | Error | Resolution |
 |-------|------------|
 | git-filter-repo not installed | Provide installation instructions |
-| Uncommitted changes | Ask user to commit or stash |
+| Uncommitted, stashed or unpushed work | Ask user to commit and push it |
 | Not a git repository | Abort with message |
 | Protected branch on remote | Warn about force push restrictions |
 | Confirmation not matched | Abort, no changes made |
-
-## Alternatives
-
-If history rewrite is too disruptive:
-
-1. **Accept the exposure** — rotate credentials, add to .gitignore going forward
-2. **Create fresh repo** — copy current files to new repo, lose history
-3. **Use BFG Repo-Cleaner** — alternative tool, similar results
+| Push needs undoing | In the backup, never fetching there: `git push --force <URL> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'` |
 
 ## Safety Notes
 
-- This skill will **NEVER** force push automatically
-- This skill will **NEVER** proceed without explicit typed confirmation
-- This skill will **ALWAYS** create and check a backup first
-- This skill will **ALWAYS** warn about collaborator impact
+- This skill will **NEVER** force push: Step 10's commands are for the user to run

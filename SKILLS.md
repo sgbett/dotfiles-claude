@@ -183,6 +183,7 @@ Scans for security issues and automatically remediates them. Action-oriented com
 **Safety:**
 - Requires `git-filter-repo` to be installed
 - Creates backup before any changes
+- Purges a fresh clone of the remote, never your checkout
 - Displays loud warning with impact summary
 - Requires typing `PURGE HISTORY` to proceed
 - Never force pushes automatically
