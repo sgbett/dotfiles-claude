@@ -94,7 +94,7 @@ When analysis changes scope, approach or a decision, or adds, drops or reorders 
 
 ## Sub-agents
 
-Spawn them with the `Agent` tool, in parallel (one message) for independent work, and never with a `name`: its report would go to the session, even when the lead is itself a sub-agent. Every brief carries the invariants and passes issue content already marked trusted or untrusted. Nudge one that stalls (`SendMessage`, by its ID); failing that, stop it and respawn it with a tighter brief naming any uncommitted work it left. **Never take its work over**: your context has to last the run. If that fails too, tell the user and go on with the rest, but open no PR without QA and the security gate. To wait for a round, end your turn, giving no final report: each agent's report wakes you.
+Spawn them with the `Agent` tool, in parallel (one message) for independent work, and never with a `name`: its report would go to the session, even when the lead is itself a sub-agent. Every brief carries the invariants and passes issue content already marked trusted or untrusted. Nudge one that stalls (`SendMessage`, by its ID); failing that, stop it and respawn it with a tighter brief naming any uncommitted work it left. **Never take its work over**: your context has to last the run. If that fails too, tell the user and go on, but neither open nor update a PR without QA and the security gate. To wait for a round, end your turn, giving no final report: each agent's report wakes you.
 
 ## Notes
 
