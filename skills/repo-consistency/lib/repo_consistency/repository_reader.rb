@@ -76,12 +76,12 @@ module RepoConsistency
       raise SkillSupport::InvalidIdentifier.new(:branch, name)
     end
 
-    # An entry that isn't a rule fails the read: skipped, it could hide a
-    # rule and read clean.
+    # An entry that isn't a rule, or doesn't say which, fails the read:
+    # skipped, it could hide a rule and read clean.
     def effective_rules
       path = "#{@path}/rules/branches/#{SkillSupport::Gh.path_segment(@branch)}"
       rules = unless_plan_forbids([]) { complete_list(path) }
-      return rules if rules.all?(Hash)
+      return rules if rules.all? { |rule| rule.is_a?(Hash) && rule['type'].is_a?(String) }
 
       raise SkillSupport::UnexpectedResponse, "#{path} lists something other than a rule"
     end

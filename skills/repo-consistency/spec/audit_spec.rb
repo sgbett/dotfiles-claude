@@ -597,7 +597,7 @@ RSpec.describe RepoConsistency::Audit do
     end
 
     it 'fails on an entry among the rules in force that is not a rule, rather than skipping it' do
-      [nil, 'deletion'].each do |entry|
+      [nil, 'deletion', {}, { 'type' => ['pull_request'] }].each do |entry|
         repository = answers
         repository.rules << entry
         expect_gh_login

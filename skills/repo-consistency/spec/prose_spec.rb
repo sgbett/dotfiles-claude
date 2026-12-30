@@ -23,14 +23,19 @@ RSpec.describe "/repo-consistency's prose and git-settings' reasons" do
     expect(skill).not_to match(/quarterly/i)
   end
 
-  it "lists an estate past gh's default page of 30, leaving out only advisories' temporary private forks" do
+  it "lists an estate past gh's default page of 30, saying which repositories the audit leaves out" do
     listing = skill[/`gh repo list <owner> [^`]+`/]
-    fork = Regexp.new(listing[/select\(test\("([^"]+)"\) \| not\)/, 1])
 
-    expect(listing).to include('--source --no-archived --limit 1000 ')
-    expect(%w[example-owner/app-ghsa-2x4f-9qrv-w3cm example-owner/a.b-ghsa-abcd-1234-wxyz]).to all(match(fork))
+    expect(listing).to include('--source --no-archived --limit 1000 --json nameWithOwner,isEmpty,isPrivate ')
+    expect(listing).to include('if .isEmpty then "empty" elif .isPrivate and ', 'then "advisory" else "audit" end')
+  end
+
+  it "takes only a name ending in a GitHub advisory's id for an advisory's fork" do
+    fork = Regexp.new(skill[/\.nameWithOwner \| test\("([^"]+)"\)/, 1])
+
+    expect(%w[example-owner/app-ghsa-2x4f-9qrv-w3cm example-owner/a.b-ghsa-cfgh-2345-jmpq]).to all(match(fork))
     expect(%w[example-owner/app example-owner/ghsa-tools example-owner/app-ghsa-2x4f-9qrv
-              example-owner/app-ghsa-2x4f-9qrv-w3cm-notes].grep(fork)).to eq([])
+              example-owner/app-ghsa-2x4f-9qrv-w3cm-notes example-owner/app-ghsa-prod-main-repo].grep(fork)).to eq([])
   end
 
   it 'stays within 19,000 characters' do
