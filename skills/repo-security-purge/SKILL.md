@@ -294,7 +294,7 @@ Write to `security/YYYYMMDD-purge.md`:
 | Pattern | Replacement | Occurrences |
 |---------|-------------|-------------|
 | sk-abc123... | [REDACTED_API_KEY] | 3 |
-| hunter2 | [REDACTED_PASSWORD] | 2 |
+| Database password | [REDACTED_PASSWORD] | 2 |
 
 ## Statistics
 
