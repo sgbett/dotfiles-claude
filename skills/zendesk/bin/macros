@@ -2,7 +2,7 @@
 # Zendesk Macro Exporter
 # Fetches and displays all macros with their actions
 #
-# Usage: /zendesk:macros [--active|--inactive] [--json] [--output FILE]
+# Usage: macros [--active|--inactive] [--json] [--output FILE]
 #
 # Options:
 #   --active       Show only active macros
@@ -47,7 +47,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         -h|--help)
-            echo "Usage: /zendesk:macros [--active|--inactive] [--json] [--output FILE]"
+            echo "Usage: macros [--active|--inactive] [--json] [--output FILE]"
             echo ""
             echo "Options:"
             echo "  --active       Show only active macros"
@@ -56,10 +56,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --output FILE  Export to file (.json or .yaml/.yml)"
             echo ""
             echo "Examples:"
-            echo "  /zendesk:macros                     # List all macros"
-            echo "  /zendesk:macros --active            # List active macros only"
-            echo "  /zendesk:macros --output macros.json  # Export to JSON file"
-            echo "  /zendesk:macros --active --output active.yaml  # Export active to YAML"
+            echo "  macros                     # List all macros"
+            echo "  macros --active            # List active macros only"
+            echo "  macros --output macros.json  # Export to JSON file"
+            echo "  macros --active --output active.yaml  # Export active to YAML"
             exit 0
             ;;
         *)

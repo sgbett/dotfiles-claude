@@ -2,7 +2,7 @@
 # Zendesk Sample Export
 # Fetches tickets using the Incremental Exports API for migration validation
 #
-# Usage: /zendesk:sample-export [--limit N] [--since DATE] [--output FILE] [--validate]
+# Usage: sample-export [--limit N] [--since DATE] [--output FILE] [--validate]
 #
 # Options:
 #   --limit N      Maximum tickets to export (default: 100)
@@ -71,7 +71,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         -h|--help)
-            echo "Usage: /zendesk:sample-export [--limit N] [--since DATE] [--output FILE] [--validate] [--resume]"
+            echo "Usage: sample-export [--limit N] [--since DATE] [--output FILE] [--validate] [--resume]"
             echo ""
             echo "Exports tickets using the Zendesk Incremental Exports API."
             echo "This is for validating the migration approach before bulk export."
@@ -85,11 +85,11 @@ while [[ $# -gt 0 ]]; do
             echo "  --resume-from FILE Resume from specific cursor file or cursor string"
             echo ""
             echo "Examples:"
-            echo "  /zendesk:sample-export                     # Export 100 tickets from last 30 days"
-            echo "  /zendesk:sample-export --limit 50          # Export 50 tickets"
-            echo "  /zendesk:sample-export --since 2026-01-01  # From specific date"
-            echo "  /zendesk:sample-export --validate          # Export and validate data"
-            echo "  /zendesk:sample-export --resume            # Continue from saved cursor"
+            echo "  sample-export                     # Export 100 tickets from last 30 days"
+            echo "  sample-export --limit 50          # Export 50 tickets"
+            echo "  sample-export --since 2026-01-01  # From specific date"
+            echo "  sample-export --validate          # Export and validate data"
+            echo "  sample-export --resume            # Continue from saved cursor"
             exit 0
             ;;
         *)

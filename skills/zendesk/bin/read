@@ -2,7 +2,7 @@
 # Zendesk Ticket Reader
 # Fetches and displays a ticket by ID with full comment thread
 #
-# Usage: /zendesk:read <ticket_id>
+# Usage: read <ticket_id>
 #
 # Exit codes:
 #   0 - Success
@@ -163,9 +163,9 @@ main() {
 
     # Validate ticket ID provided
     if [[ -z "$ticket_id" ]]; then
-        zendesk_error "Usage: /zendesk:read <ticket_id>"
+        zendesk_error "Usage: read <ticket_id>"
         echo "" >&2
-        echo "Example: /zendesk:read 12345" >&2
+        echo "Example: read 12345" >&2
         exit 1
     fi
 
