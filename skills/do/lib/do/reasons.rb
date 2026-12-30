@@ -68,7 +68,7 @@ module Do
     RECORD = (RECORD_STOPS + RECORD_ASKS).freeze
     ALL = (PREFLIGHT | RECORD).freeze
 
-    # Why `record closes` leaves an issue open: QA hasn't verified every box
+    # Why `record closes` holds an issue: QA hasn't verified every box
     # in the issue body, or (when they hold its criteria) every ledger item,
     # or this sub-issue's ledger box; a sub-issue in another repository is
     # open, or its author isn't trusted; a sub-issue here has no ledger box;
