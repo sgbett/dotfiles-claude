@@ -180,11 +180,12 @@ run_validation() {
         # Fetch comments to get attachments
         local comments_response
         if comments_response=$(zendesk_get "/tickets/${ticket_id}/comments.json" 2>/dev/null); then
-            # Extract attachment URLs from all comments
+            # Whoever sent the ticket chose the file name, so it comes after the
+            # URL and loses its control characters
             local attachments
-            attachments=$(echo "$comments_response" | jq -r '.comments[].attachments[]? | "\(.id)|\(.file_name)|\(.content_url)"' 2>/dev/null || true)
+            attachments=$(echo "$comments_response" | jq -r '.comments[].attachments[]? | select((.content_url // "") != "") | [.content_url, (.file_name // "" | tostring | gsub("[[:cntrl:]]"; " "))] | @tsv' 2>/dev/null || true)
 
-            while IFS='|' read -r att_id att_name att_url; do
+            while IFS=$'\t' read -r att_url att_name; do
                 if [[ -n "$att_url" ]]; then
                     total_attachments=$((total_attachments + 1))
 
