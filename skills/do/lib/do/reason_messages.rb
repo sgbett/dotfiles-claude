@@ -17,8 +17,11 @@ module Do
     # Each stop and ask reason's message, keyed by the reason.
     MESSAGES = {
       host_not_logged_in: "gh has no account logged in to the issue's host (the host field), and /do sends a " \
-                          'request only to a host the user has logged in to. Tell the user, who can log in with ' \
-                          'gh auth login --hostname <host> and run /do again.',
+                          'request only to a host the user has logged in to. Tell the user which case this is. ' \
+                          "/do runs only on the owner's own machine, a Remote Control session included, so in a " \
+                          'cloud session the run ends here, and logging in there is not the way on. On the ' \
+                          "owner's machine, the user logs in with gh auth login --hostname <host> and runs /do " \
+                          'again.',
       gate_advisory: 'An open security gate finding was answered advisory: the owner handles it through a ' \
                      'private security advisory, so this run stops. Push nothing.',
       discovery: 'The issue is labelled discovery: what to do is still open, and working that out with the owner ' \

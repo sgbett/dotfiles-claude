@@ -61,6 +61,16 @@ RSpec.describe Do::Reasons do
     expect(described_class::PREFLIGHT_ASKS + described_class::RECORD).not_to include(*stops)
   end
 
+  it "covers a cloud session, where /do doesn't run, and the owner's machine, where the user logs in, in the one " \
+     'message for a host gh is not logged in to' do
+    message = described_class::MESSAGES[:host_not_logged_in]
+
+    expect(message).to include("/do runs only on the owner's own machine, a Remote Control session included",
+                               'in a cloud session the run ends here, and logging in there is not the way on',
+                               "On the owner's machine, the user logs in with gh auth login --hostname <host>")
+    expect([described_class::PREFLIGHT_STOPS, described_class::RECORD_STOPS]).to all(include(:host_not_logged_in))
+  end
+
   it 'says a discovery anywhere above the issue stops it, and which fields name the nearest' do
     expect(described_class::MESSAGES[:parent_discovery])
       .to start_with("The issue's parent, or an issue further up, is labelled discovery")
