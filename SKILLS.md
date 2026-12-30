@@ -4,6 +4,47 @@ User-level skills available across all projects. Invoke with `/skill-name` or na
 
 ## Development Workflow
 
+### `/do`
+
+Takes a GitHub issue to a merge-ready pull request: breakdown, specialist review, build, QA, security gate and PR, following the repository's own branch, plan and review conventions.
+
+**Usage:**
+```
+/do 42                  # An issue in this repository
+/do owner/repo#42       # Or its URL
+"do #42"
+```
+
+**Behaviour:**
+- Keeps its breakdown in a comment on the issue, and a re-run resumes from it
+- Takes a lean path, without specialists, for a small issue
+- Stops and asks on a call that would override the issue or that only the user can settle; builds one that fills a gap on its recommendation, and opens the PR as a draft until it is answered
+- Hands the PR to `/copilot-check` where Copilot reviews the repository
+- Never merges, and runs only on the owner's machine, not in a cloud session
+
+**Reference:** `~/.claude/playbooks/workflow-guide.md` (where it sits in the workflow)
+
+---
+
+### `/copilot-check`
+
+Works through Copilot's review of a pull request: checks each finding by trying to refute it, fixes those that hold along with other instances of the same problem, replies, resolves the threads and asks for another review, until one gives nothing new to act on.
+
+**Usage:**
+```
+/copilot-check          # The current branch's PR
+/copilot-check 79       # A given PR
+"what did copilot say"
+```
+
+**Behaviour:**
+- Pauses for the user on a fix it isn't sure of, a large or tangential change, and a fix to dependency manifests, CI or the instruction files Copilot reads
+- Opens an issue for a finding that is both tangential and large, instead of fixing it
+- Stops after 10 rounds without the user
+- Marks a draft ready only when its `promote-check` script allows it, and never merges
+
+---
+
 ### `/concerns`
 
 Rebuilds the session's open concerns (questions, decisions, work and waits, and what blocks what) from the transcript, git and GitHub rather than from recall, shows them ready-first, and on `drain` records what is left on GitHub so the session can end.
@@ -41,6 +82,25 @@ Fetches and displays emails from Gmail using OAuth credentials.
 - OAuth token at `~/.claude/gmail_token.yaml`
 
 **Allowed tools:** Bash, Read
+
+---
+
+### `/zendesk`
+
+Reads tickets, lists macros and exports tickets through the Zendesk API.
+
+**Usage:**
+```
+/zendesk test                      # Check the connection and credentials
+/zendesk read 12345                # A ticket with its comments
+/zendesk macros --active           # Macros, optionally to a JSON or YAML file
+/zendesk sample-export --limit 50  # Export tickets to a file
+```
+
+**Prerequisites:**
+- `ZENDESK_SUBDOMAIN`, `ZENDESK_CLIENT_ID` and `ZENDESK_CLIENT_SECRET` environment variables, from a confidential OAuth client
+
+**Allowed tools:** Bash, Read, Write
 
 ---
 
