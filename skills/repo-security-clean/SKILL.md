@@ -113,7 +113,7 @@ Process each issue based on its type:
    git rm --cached <file>
    ```
 3. **Ask user:** "Remove from git history entirely? (requires force push)"
-   - If yes: Use `git filter-repo` or BFG
+   - If yes: Use `/repo-security-purge`
    - If no: Just untrack, warn about history
 
 ---
@@ -324,16 +324,7 @@ Update the scan report or create a new one:
    - [ ] Any other secrets visible in git history
 
 2. **Clean git history (optional but recommended):**
-   ```bash
-   # Install BFG Repo-Cleaner
-   brew install bfg
-
-   # Remove sensitive files from history
-   bfg --delete-files server.key
-   git reflog expire --expire=now --all
-   git gc --prune=now --aggressive
-   git push --force
-   ```
+   - [ ] Run `/repo-security-purge`. Never rewrite and force-push from a checkout: one that is behind the remote wipes other people's commits
 
 3. **Enable secret scanning:**
    - GitHub: Settings → Security → Secret scanning

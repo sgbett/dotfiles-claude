@@ -118,6 +118,8 @@ _zendesk_access_token() {
 
     access_token=$(echo "$body" | jq -r '.access_token // empty')
     expires_in=$(echo "$body" | jq -r '.expires_in // 0')
+    # Used as arithmetic below, where bash would run a command hidden in it
+    [[ "$expires_in" =~ ^[1-9][0-9]*$ ]] || expires_in=0
 
     if [[ -z "$access_token" ]]; then
         zendesk_error "OAuth response contained no access_token"

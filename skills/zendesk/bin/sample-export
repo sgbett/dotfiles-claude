@@ -2,7 +2,7 @@
 # Zendesk Sample Export
 # Fetches tickets using the Incremental Exports API for migration validation
 #
-# Usage: /zendesk:sample-export [--limit N] [--since DATE] [--output FILE] [--validate]
+# Usage: sample-export [--limit N] [--since DATE] [--output FILE] [--validate]
 #
 # Options:
 #   --limit N      Maximum tickets to export (default: 100)
@@ -30,8 +30,9 @@ RESUME_FROM=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --limit|-l)
-            if [[ -z "${2:-}" ]]; then
-                zendesk_error "--limit requires a number"
+            # Used as arithmetic below, where bash would run a command hidden in it
+            if [[ ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then
+                zendesk_error "--limit requires a whole number, 1 or more"
                 exit 1
             fi
             LIMIT="$2"
@@ -71,7 +72,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         -h|--help)
-            echo "Usage: /zendesk:sample-export [--limit N] [--since DATE] [--output FILE] [--validate] [--resume]"
+            echo "Usage: sample-export [--limit N] [--since DATE] [--output FILE] [--validate] [--resume]"
             echo ""
             echo "Exports tickets using the Zendesk Incremental Exports API."
             echo "This is for validating the migration approach before bulk export."
@@ -85,11 +86,11 @@ while [[ $# -gt 0 ]]; do
             echo "  --resume-from FILE Resume from specific cursor file or cursor string"
             echo ""
             echo "Examples:"
-            echo "  /zendesk:sample-export                     # Export 100 tickets from last 30 days"
-            echo "  /zendesk:sample-export --limit 50          # Export 50 tickets"
-            echo "  /zendesk:sample-export --since 2026-01-01  # From specific date"
-            echo "  /zendesk:sample-export --validate          # Export and validate data"
-            echo "  /zendesk:sample-export --resume            # Continue from saved cursor"
+            echo "  sample-export                     # Export 100 tickets from last 30 days"
+            echo "  sample-export --limit 50          # Export 50 tickets"
+            echo "  sample-export --since 2026-01-01  # From specific date"
+            echo "  sample-export --validate          # Export and validate data"
+            echo "  sample-export --resume            # Continue from saved cursor"
             exit 0
             ;;
         *)
@@ -134,11 +135,11 @@ run_validation() {
             comment_count=$(echo "$comments_response" | jq '.comments | length')
             total_comments=$((total_comments + comment_count))
             if [[ $comment_count -gt 0 ]]; then
-                ((tickets_with_comments++))
+                tickets_with_comments=$((tickets_with_comments + 1))
             fi
         fi
 
-        ((i++))
+        i=$((i + 1))
 
         # Progress indicator every 10 tickets
         if [[ $((i % 10)) -eq 0 ]]; then
@@ -179,30 +180,31 @@ run_validation() {
         # Fetch comments to get attachments
         local comments_response
         if comments_response=$(zendesk_get "/tickets/${ticket_id}/comments.json" 2>/dev/null); then
-            # Extract attachment URLs from all comments
+            # Whoever sent the ticket chose the file name, so it comes after the
+            # URL and loses its control characters
             local attachments
-            attachments=$(echo "$comments_response" | jq -r '.comments[].attachments[]? | "\(.id)|\(.file_name)|\(.content_url)"' 2>/dev/null || true)
+            attachments=$(echo "$comments_response" | jq -r '.comments[].attachments[]? | select((.content_url // "") != "") | [.content_url, (.file_name // "" | tostring | gsub("[[:cntrl:]]"; " "))] | @tsv' 2>/dev/null || true)
 
-            while IFS='|' read -r att_id att_name att_url; do
+            while IFS=$'\t' read -r att_url att_name; do
                 if [[ -n "$att_url" ]]; then
-                    ((total_attachments++))
+                    total_attachments=$((total_attachments + 1))
 
                     # Check if URL is accessible with HEAD request
                     local http_code
                     http_code=$(curl -s -o /dev/null -w "%{http_code}" --head --max-time 5 "$att_url" 2>/dev/null || echo "000")
 
                     if [[ "$http_code" == "200" ]] || [[ "$http_code" == "302" ]]; then
-                        ((accessible_attachments++))
+                        accessible_attachments=$((accessible_attachments + 1))
                     else
-                        ((inaccessible_attachments++))
-                        ((issue_count++))
+                        inaccessible_attachments=$((inaccessible_attachments + 1))
+                        issue_count=$((issue_count + 1))
                         issues="${issues}  - Ticket #${ticket_id}: Attachment \"${att_name}\" not accessible (${http_code})\n"
                     fi
                 fi
             done <<< "$attachments"
         fi
 
-        ((i++))
+        i=$((i + 1))
 
         # Progress indicator
         if [[ $((i % 10)) -eq 0 ]]; then
@@ -235,7 +237,7 @@ run_validation() {
     local field_list=""
     while read -r field_id; do
         if [[ -n "$field_id" ]]; then
-            ((field_count++))
+            field_count=$((field_count + 1))
             field_list="${field_list}${field_id}, "
         fi
     done <<< "$custom_field_ids"
@@ -397,7 +399,7 @@ main() {
         # Build next URL if we need more
         if [[ "$end_of_stream" != "true" ]] && [[ $total_fetched -lt $LIMIT ]] && [[ -n "$cursor" ]]; then
             next_url="/incremental/tickets/cursor.json?cursor=${cursor}"
-            ((page++))
+            page=$((page + 1))
         else
             break
         fi

@@ -28,14 +28,16 @@ Create a confidential OAuth client at: Zendesk Admin > Apps and integrations > A
 
 **Enterprise plan** (700 requests/minute). The skills include automatic retry with exponential backoff for rate limit handling.
 
-## Available Commands
+## Scripts
 
-### /zendesk:test
+Each is a script to run, not a slash command: `/zendesk read 12345` is a request for `read`. Single-quote any value taken from the request, writing each `'` in it as `'\''`.
+
+### test
 
 Test your Zendesk API connection and credentials.
 
 ```bash
-/zendesk:test
+"${CLAUDE_SKILL_DIR}/bin/test"
 ```
 
 Verifies that your credentials are valid by fetching your user profile.
@@ -50,12 +52,12 @@ Verifies that your credentials are valid by fetching your user profile.
 
 **On error:** Shows helpful messages for missing credentials, invalid tokens, or network issues.
 
-### /zendesk:read <ticket_id>
+### read <ticket_id>
 
 Read a Zendesk ticket by ID, displaying ticket details and comments.
 
 ```bash
-/zendesk:read 12345
+"${CLAUDE_SKILL_DIR}/bin/read" 12345
 ```
 
 Fetches the ticket and displays:
@@ -76,14 +78,14 @@ Requester: Jane Customer <jane@example.com>
 Assignee: Support Agent <support@company.com>
 ```
 
-### /zendesk:macros [options]
+### macros [options]
 
 List all Zendesk macros with their actions.
 
 ```bash
-/zendesk:macros           # List all macros
-/zendesk:macros --active  # Show only active macros
-/zendesk:macros --json    # Output raw JSON for import processing
+"${CLAUDE_SKILL_DIR}/bin/macros"           # List all macros
+"${CLAUDE_SKILL_DIR}/bin/macros" --active  # Show only active macros
+"${CLAUDE_SKILL_DIR}/bin/macros" --json    # Output raw JSON for import processing
 ```
 
 **Options:**
@@ -94,8 +96,8 @@ List all Zendesk macros with their actions.
 
 **File Export:**
 ```bash
-/zendesk:macros --output macros.json           # Export all to JSON
-/zendesk:macros --active --output active.yaml  # Export active to YAML
+"${CLAUDE_SKILL_DIR}/bin/macros" --output macros.json           # Export all to JSON
+"${CLAUDE_SKILL_DIR}/bin/macros" --active --output active.yaml  # Export active to YAML
 ```
 
 Exported files include metadata:
@@ -123,14 +125,14 @@ Zendesk Macros (47 total: 42 active, 5 inactive)
   Actions: Set status=open, Set tags: legacy
 ```
 
-### /zendesk:sample-export [options]
+### sample-export [options]
 
 Export tickets using the Incremental Exports API for migration validation.
 
 ```bash
-/zendesk:sample-export                     # Export 100 tickets from last 30 days
-/zendesk:sample-export --limit 50          # Export 50 tickets
-/zendesk:sample-export --since 2026-01-01  # From specific date
+"${CLAUDE_SKILL_DIR}/bin/sample-export"                     # Export 100 tickets from last 30 days
+"${CLAUDE_SKILL_DIR}/bin/sample-export" --limit 50          # Export 50 tickets
+"${CLAUDE_SKILL_DIR}/bin/sample-export" --since 2026-01-01  # From specific date
 ```
 
 **Options:**
@@ -191,7 +193,7 @@ Custom Fields:
 **Resume mode** (`--resume`):
 Continue an interrupted export from the saved cursor:
 ```bash
-/zendesk:sample-export --limit 50                           # Export first 50
-/zendesk:sample-export --limit 50 --resume                  # Export next 50
-/zendesk:sample-export --resume-from sample-export.cursor   # From specific cursor
+"${CLAUDE_SKILL_DIR}/bin/sample-export" --limit 50                           # Export first 50
+"${CLAUDE_SKILL_DIR}/bin/sample-export" --limit 50 --resume                  # Export next 50
+"${CLAUDE_SKILL_DIR}/bin/sample-export" --resume-from sample-export.cursor   # From specific cursor
 ```

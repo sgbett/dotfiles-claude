@@ -2,7 +2,7 @@
 # Zendesk Connection Test
 # Tests API credentials by fetching the authenticated user's profile
 #
-# Usage: /zendesk:test
+# Usage: test
 #
 # Exit codes:
 #   0 - Success (credentials valid)
