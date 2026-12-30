@@ -245,7 +245,7 @@ Backup location: ../repo-backup-20260118
 
 2. FORCE PUSH TO REMOTE
    ⚠️  This will break existing clones and forks!
-   On a repository with the git-workflow rulesets, both pushes are
+   On a repository with the git-workflow rulesets, the push is
    rejected (GH013): an admin disables the rulesets first and
    re-enables them straight after, as profiles/git-workflow/setup.md
    ("Coverage") in sgbett/dotfiles-claude describes.
@@ -256,7 +256,7 @@ Backup location: ../repo-backup-20260118
    cd ../repo-purge-20260118 &&
      diff <(git ls-remote --heads --tags origin) \
           <(git ls-remote --heads --tags ../repo-backup-20260118) &&
-     git push --force --all origin && git push --force --tags origin &&
+     git push --atomic --force origin 'refs/heads/*' 'refs/tags/*' &&
      diff <(git ls-remote --heads --tags origin) \
           <(git ls-remote --heads --tags .) && echo "✓ Remote matches"
 
