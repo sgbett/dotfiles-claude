@@ -12,9 +12,13 @@ module Do
   # named must be exactly one of the body's boxes as Checklist reads them,
   # and the body must hold no line that reads like a box Checklist can't
   # place, or nothing is written. Only "[ ]" becomes "[x]", through
-  # BodyEdit's one-writer discipline; nothing is written when every box is
-  # ticked already, and a dry run takes no lock. The output names boxes by
-  # id or position, never quoting the body.
+  # BodyEdit's one-writer discipline; nothing is written when no box is left
+  # to tick, and a dry run takes no lock. The output names boxes by id or
+  # position, never quoting the body. A ledger box whose sub-issue waits to
+  # be built (IssueView#waiting) is never ticked but listed under "waiting"
+  # with why, as is one already ticked, which stays so. The others are still
+  # ticked: /do ticks once its PR is open, when a stop would strand the
+  # records that follow (#66).
   class Tick
     # +options+ are RecordArguments' Options.
     def initialize(options, runner:)
@@ -36,7 +40,21 @@ module Do
       items, missing = issue.ledger.resolve(@options.ledger)
       return Reasons.stop(Reasons::BOX_MISSING, missing: missing) unless missing.empty?
 
-      tick(issue.ledger_body, issue.ledger.comment.body, @options.ledger.zip(items), target: :ledger)
+      tick_ready(issue, @options.ledger.zip(items))
+    end
+
+    # Ticks the Items in +named+, each beside its id, but those whose
+    # sub-issue waits.
+    def tick_ready(issue, named)
+      waiting, ready = named.partition { |_id, item| item.sub_issue && issue.view.waiting?(item.sub_issue) }
+      refused = waiting.map { |_id, item| refusal(issue.view, item.sub_issue) }
+      tick(issue.ledger_body, issue.ledger.comment.body, ready, target: :ledger, waiting: refused)
+    end
+
+    # The reference may always go on GitHub, as only a sub-issue in this
+    # repository waits.
+    def refusal(view, sub_issue)
+      { reference: view.reference(sub_issue), reasons: view.waiting(sub_issue) }
     end
 
     def tick_issue_body(issue)
@@ -50,12 +68,12 @@ module Do
     end
 
     # +named+ pairs each id or position the call gave with its box, a ledger
-    # Item or a Checklist Box.
-    def tick(body, before, named, target:)
+    # Item or a Checklist Box; +fields+ go in the output as they are.
+    def tick(body, before, named, target:, **fields)
       ticked, unticked = named.partition { |_name, box| box.checked }
       body.write(before, Checklist.tick(before, unticked.map(&:last))) unless @options.dry_run || unticked.empty?
       SkillSupport::Outcome.proceed(target: target, flipped: unticked.map(&:first), already: ticked.map(&:first),
-                                    dry_run: @options.dry_run)
+                                    **fields, dry_run: @options.dry_run)
     end
   end
 end
