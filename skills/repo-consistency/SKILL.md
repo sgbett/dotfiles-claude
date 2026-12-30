@@ -216,7 +216,7 @@ The skill-name check reads a repository's instruction files from its default bra
 
 ```bash
 # Collect all markdown files
-find . -name "*.md" -type f | grep -v node_modules | grep -v .git
+find . -name "*.md" -type f -not -path '*/node_modules/*' -not -path '*/.git/*'
 
 # Build inventory
 - Root: CLAUDE.md, README.md, SETUP.md, SKILLS.md, CONTRIBUTING.md, etc.
