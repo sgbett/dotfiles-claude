@@ -30,8 +30,9 @@ RESUME_FROM=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --limit|-l)
-            if [[ -z "${2:-}" ]]; then
-                zendesk_error "--limit requires a number"
+            # Used as arithmetic below, where bash would run a command hidden in it
+            if [[ ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then
+                zendesk_error "--limit requires a whole number, 1 or more"
                 exit 1
             fi
             LIMIT="$2"
