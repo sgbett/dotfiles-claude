@@ -46,13 +46,9 @@ pip install git-filter-repo
 apt install git-filter-repo  # or package manager equivalent
 ```
 
-### Fresh Clone Recommended
+### `--force`
 
-`git-filter-repo` works best on a fresh clone:
-```bash
-git clone --mirror <repo-url> repo-mirror
-cd repo-mirror
-```
+`git-filter-repo` refuses anything but a fresh clone, so Step 8 passes `--force`, which turns that safeguard off. Never run it before Step 7's backup has succeeded.
 
 ## Workflow
 
@@ -193,14 +189,17 @@ To clean secrets without rewriting history, use /repo-security-clean instead.
 
 ### Step 7: Create Backup
 
-Before purging, create a backup:
+Before purging, make a mirror clone and check it. A tag or branch is no backup, since `git-filter-repo` rewrites every ref:
 
 ```bash
-# Create a backup branch/tag
-git tag backup-before-purge-$(date +%Y%m%d)
+BACKUP="../repo-backup-$(date +%Y%m%d)"
+git clone --mirror . "$BACKUP" && git -C "$BACKUP" fsck --full
+```
 
-# Or create full backup
-git clone --mirror . ../repo-backup-$(date +%Y%m%d)
+If that fails, stop: nothing has changed yet. Then note the remote's URL, which Step 10 needs because `git-filter-repo` removes the remote:
+
+```bash
+git remote get-url origin
 ```
 
 Inform user:
@@ -216,10 +215,10 @@ If something goes wrong, you can restore from this backup.
 
 ```bash
 # Remove specific files from all history
-git-filter-repo --invert-paths --path certs/server.key --path config/.env
+git-filter-repo --force --invert-paths --path certs/server.key --path config/.env
 
 # Remove by pattern
-git-filter-repo --invert-paths --path-glob '*.pem' --path-glob '*.key'
+git-filter-repo --force --invert-paths --path-glob '*.pem' --path-glob '*.key'
 ```
 
 #### Scrub Sensitive Content
@@ -232,14 +231,14 @@ sk-abc123def456ghi789jkl012mno345pqr678==>[REDACTED_API_KEY]
 hunter2==>[REDACTED_PASSWORD]
 mongodb://user:pass@host:27017/db==>mongodb://[REDACTED]@host:27017/db
 EOF
-git-filter-repo --replace-text "$REPL_DIR/replacements.txt"; rm -rf "$REPL_DIR"
+git-filter-repo --force --replace-text "$REPL_DIR/replacements.txt"; rm -rf "$REPL_DIR"
 ```
 
 #### Remove Large Files (bonus)
 
 ```bash
 # Remove files larger than 10MB from history
-git-filter-repo --strip-blobs-bigger-than 10M
+git-filter-repo --force --strip-blobs-bigger-than 10M
 ```
 
 ### Step 9: Verify Purge
@@ -287,6 +286,7 @@ Backup location: ../repo-backup-20260118
    re-enables them straight after, as profiles/git-workflow/setup.md
    ("Coverage") in sgbett/dotfiles-claude describes.
 
+   git remote add origin <URL noted in Step 7>
    git push --force --all origin
    git push --force --tags origin
 
@@ -299,11 +299,10 @@ Backup location: ../repo-backup-20260118
 4. UPDATE FORKS (if applicable)
    Fork owners need to sync with upstream.
 
-5. CLEAN UP BACKUPS
+5. DELETE THE BACKUP, WHICH STILL HOLDS THE SECRETS
    After verifying everything works:
 
    rm -rf ../repo-backup-20260118
-   git tag -d backup-before-purge-20260118
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -389,5 +388,5 @@ If history rewrite is too disruptive:
 
 - This skill will **NEVER** force push automatically
 - This skill will **NEVER** proceed without explicit typed confirmation
-- This skill will **ALWAYS** create a backup first
+- This skill will **ALWAYS** create and check a backup first
 - This skill will **ALWAYS** warn about collaborator impact
