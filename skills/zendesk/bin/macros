@@ -277,14 +277,14 @@ main() {
                     actions_summary="$actions_summary, $action_text"
                 fi
 
-                ((j++))
+                j=$((j + 1))
             done
             echo "  Actions: $actions_summary"
         else
             echo "  Actions: (none)"
         fi
 
-        ((i++))
+        i=$((i + 1))
     done
 
     echo ""

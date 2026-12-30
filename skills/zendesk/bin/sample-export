@@ -135,11 +135,11 @@ run_validation() {
             comment_count=$(echo "$comments_response" | jq '.comments | length')
             total_comments=$((total_comments + comment_count))
             if [[ $comment_count -gt 0 ]]; then
-                ((tickets_with_comments++))
+                tickets_with_comments=$((tickets_with_comments + 1))
             fi
         fi
 
-        ((i++))
+        i=$((i + 1))
 
         # Progress indicator every 10 tickets
         if [[ $((i % 10)) -eq 0 ]]; then
@@ -186,24 +186,24 @@ run_validation() {
 
             while IFS='|' read -r att_id att_name att_url; do
                 if [[ -n "$att_url" ]]; then
-                    ((total_attachments++))
+                    total_attachments=$((total_attachments + 1))
 
                     # Check if URL is accessible with HEAD request
                     local http_code
                     http_code=$(curl -s -o /dev/null -w "%{http_code}" --head --max-time 5 "$att_url" 2>/dev/null || echo "000")
 
                     if [[ "$http_code" == "200" ]] || [[ "$http_code" == "302" ]]; then
-                        ((accessible_attachments++))
+                        accessible_attachments=$((accessible_attachments + 1))
                     else
-                        ((inaccessible_attachments++))
-                        ((issue_count++))
+                        inaccessible_attachments=$((inaccessible_attachments + 1))
+                        issue_count=$((issue_count + 1))
                         issues="${issues}  - Ticket #${ticket_id}: Attachment \"${att_name}\" not accessible (${http_code})\n"
                     fi
                 fi
             done <<< "$attachments"
         fi
 
-        ((i++))
+        i=$((i + 1))
 
         # Progress indicator
         if [[ $((i % 10)) -eq 0 ]]; then
@@ -236,7 +236,7 @@ run_validation() {
     local field_list=""
     while read -r field_id; do
         if [[ -n "$field_id" ]]; then
-            ((field_count++))
+            field_count=$((field_count + 1))
             field_list="${field_list}${field_id}, "
         fi
     done <<< "$custom_field_ids"
@@ -398,7 +398,7 @@ main() {
         # Build next URL if we need more
         if [[ "$end_of_stream" != "true" ]] && [[ $total_fetched -lt $LIMIT ]] && [[ -n "$cursor" ]]; then
             next_url="/incremental/tickets/cursor.json?cursor=${cursor}"
-            ((page++))
+            page=$((page + 1))
         else
             break
         fi

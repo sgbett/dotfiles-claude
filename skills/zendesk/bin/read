@@ -153,7 +153,7 @@ fetch_comments() {
         # Indent the body and wrap long lines
         echo "$body" | fold -s -w 70 | sed 's/^/  /'
 
-        ((i++))
+        i=$((i + 1))
     done
 }
 
@@ -288,7 +288,7 @@ main() {
                 has_values=true
                 custom_output="${custom_output}  Field ${field_id}: ${field_value}\n"
             fi
-            ((j++))
+            j=$((j + 1))
         done
 
         if [[ "$has_values" == "true" ]]; then
