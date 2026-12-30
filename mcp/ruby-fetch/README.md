@@ -4,7 +4,11 @@ A Ruby MCP (Model Context Protocol) server providing flexible web fetching with 
 
 ## Installation
 
-The server is already configured in `~/.claude/settings.json`. Restart Claude Code to load it.
+Register it for every project, then restart Claude Code:
+
+```bash
+claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb
+```
 
 ## Tool: fetch_url
 
@@ -118,18 +122,7 @@ These can be overridden using the `user_agent` and `headers` parameters.
 
 ## Configuration
 
-In `~/.claude/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "ruby-fetch": {
-      "command": "ruby",
-      "args": ["/Users/simon/.claude/mcp/ruby-fetch/server.rb"]
-    }
-  }
-}
-```
+`claude mcp add` writes the entry to `~/.claude.json`, which Claude Code reads; `settings.json` takes no MCP servers. `claude mcp get ruby-fetch` shows it.
 
 ## Dependencies
 

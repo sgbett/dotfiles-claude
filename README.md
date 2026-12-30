@@ -4,7 +4,7 @@ Personal configuration for [Claude Code](https://claude.ai/code).
 
 ## Contents
 
-- `settings.json` - MCP server configuration
+- `settings.json` - Permissions, model and other settings
 - `profiles/` - Shareable practice bundles: `git-workflow.md`, `work-organisation.md` and `fork-and-pull.md`, imported by `CLAUDE.md`; `open-university.md`, imported by OU study projects; `profiles/git-workflow/` holds the git profile's enforcement assets (ruleset templates, setup runbook)
 - `agents/` - Sub-agent definitions (`white-hat`, `technical-analyst`)
 - `mcp/` - Custom MCP servers

@@ -15,6 +15,16 @@ The user must have already cloned the repository to a location other than `~/.cl
 git clone https://github.com/sgbett/dotfiles-claude ~/repos/dotfiles-claude
 ```
 
+The Skills component needs [mise](https://mise.jdx.dev) and the Ruby in the clone's `.ruby-version`, since most skills' scripts are Ruby. mise reads that file only when its `idiomatic_version_file_enable_tools` setting includes `ruby`. From the clone:
+
+```bash
+mise settings get idiomatic_version_file_enable_tools
+mise settings add idiomatic_version_file_enable_tools ruby   # only if the line above doesn't list it
+mise install
+```
+
+Git tracking (Step 8) needs `jq`.
+
 ## Workflow
 
 ### Step 1: Locate Source Repository
@@ -37,7 +47,7 @@ mkdir -p ~/.claude
 
 ### Step 3: Select Components
 
-Present a checkbox selection for which components to install. Use AskUserQuestion with multiSelect: true.
+Ask with AskUserQuestion whether to install everything (recommended) or choose. To choose, show the table numbered and ask for the numbers to leave out, as a plain message: AskUserQuestion takes at most four options, and there are eight components.
 
 **Components:**
 | Component | Path | Description |
@@ -45,13 +55,11 @@ Present a checkbox selection for which components to install. Use AskUserQuestio
 | Core config | `CLAUDE.md`, `settings.json`, `.gitignore` | Essential configuration |
 | Profiles | `profiles/` | Practice bundles that `CLAUDE.md` imports — install with Core config, or its `@import`s dangle |
 | Agents | `agents/` | Sub-agent definitions (white-hat, technical-analyst) |
-| Skills | `skills/`, `scripts/vendor-setup.sh` | User-level skills (/new-project-rails, etc.) and the script that clones the vendored architecture skills |
+| Skills | `skills/`, `.ruby-version`, `scripts/vendor-setup.sh` | User-level skills (/new-project-rails, etc.), the Ruby their scripts run on, and the script that clones the vendored architecture skills |
 | Commands | `commands/` | Custom slash commands |
 | MCP servers | `mcp/` | Custom MCP servers (ruby-fetch) |
 | Playbooks | `playbooks/` | Formalised procedures |
 | Documentation | `docs/`, `SKILLS.md`, `NEW-PROJECT-RAILS.md` | Reference docs |
-
-All components should be checked by default.
 
 ### Step 4: Handle Collisions
 
@@ -92,7 +100,13 @@ Use `-RP`, never `-r`: `-P` copies symlinks as symlinks, whereas macOS `cp -r` f
 - If exists and same: skip silently
 - If doesn't exist: copy
 
-`scripts/vendor-setup.sh` (part of Skills) is handled the same way, into `~/.claude/scripts/` (`mkdir -p` it first).
+`.ruby-version` and `scripts/vendor-setup.sh` (parts of Skills) are handled the same way, the script into `~/.claude/scripts/` (`mkdir -p` it first).
+
+**MCP servers** also need registering. Unless `claude mcp get ruby-fetch` finds it already:
+
+```bash
+claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb
+```
 
 ### Step 6: Set Up Vendored Skills
 
@@ -154,7 +168,9 @@ Would you like to set up git tracking for ~/.claude?
 This lets you sync changes with the dotfiles-claude repo.
 ```
 
-If yes:
+If `~/.claude/.git` already exists, go to Step 9: the reset below would move that clone's branch and drop any commits it hasn't pushed.
+
+Otherwise, if yes:
 ```bash
 cd ~/.claude
 git init
@@ -165,11 +181,37 @@ git branch -m master
 git branch --set-upstream-to=origin/master master
 ```
 
+The index now holds the whole repository, so every file Step 5 didn't copy counts as deleted, and `git add -A` or `git commit -a` would delete it from the repository. Before anything is staged:
+
+**1. Leave out the components the user left out.** Skip this when they installed everything. A sparse checkout keeps those paths out of the working tree, including files added to them later, and doesn't touch the user's own files there. Pass one `'!/<path>'` for each path in the table's row for that component, with a trailing `/` on a directory, but never `.gitignore`, which keeps private files out of the repository. Without Skills, add `'!/scripts/hooks/'` too: the hook needs `skills/` and would stop every commit. Without Agents and Skills, for example:
+
+```bash
+git sparse-checkout set --no-cone '/*' '!/agents/' '!/skills/' '!/.ruby-version' '!/scripts/vendor-setup.sh' '!/scripts/hooks/'
+```
+
+It warns about paths "not up to date" where the user has their own version of a file; those are left as they are.
+
+**2. Restore the rest,** such as `.gitignore`, `.gitattributes` and `scripts/hooks/pre-commit`, which belong to no component or weren't copied. It restores only missing files, never one that is there:
+
+```bash
+git ls-files -d -z | git restore --pathspec-from-file=- --pathspec-file-nul
+```
+
+**3. Check.** The first two lines print nothing when all is well:
+
+```bash
+git ls-files -d
+for f in .credentials.json history.jsonl projects/x; do git check-ignore -q "$f" || echo "$f isn't ignored"; done
+git status --short
+```
+
+If a private file isn't ignored, the user kept a `.gitignore` of their own: stop, and ask them to add the repository's entries before anything is staged. Show them the status: it should list only files they kept or added themselves. Anything else means the source clone is behind `origin/master`, so pull it and copy those files again.
+
 ### Step 9: Configure the Settings Filter and the Hook
 
 Only when `~/.claude` is a clone (Step 8 set up git tracking), and before anything in it is staged. The `strip-automode` filter keeps machine-local settings out of the repository. Its config, the copy of `scripts/automode-filter` it runs and the hook dispatcher live in `.git/`, where neither a clone nor `git init` puts them. Run each block from `~/.claude`. Updating the filter after `scripts/automode-filter` changes on `master`, or the dispatcher after SETUP.md's command changes, means re-running this step.
 
-**1. Restore `.gitattributes` and check for `jq`.** Step 5 doesn't install `.gitattributes`, which gives `settings.json` the filter. Git reads the index's copy while the file is missing, but staging its deletion (`git add -A`) drops the filter, and the machine-local settings would go with the next staging of `settings.json`. First check that `jq`, which the filter runs, is installed, and whether `.gitattributes` has local edits:
+**1. Restore `.gitattributes` and check for `jq`.** `.gitattributes` gives `settings.json` the filter. Step 8 restores it, but a clone made another way may lack it. Git reads the index's copy while the file is missing, but staging its deletion (`git add -A`) drops the filter, and the machine-local settings would go with the next staging of `settings.json`. First check that `jq`, which the filter runs, is installed, and whether `.gitattributes` has local edits:
 
 ```bash
 cd ~/.claude
@@ -177,7 +219,7 @@ command -v jq
 [ -e .gitattributes ] && ! git diff --quiet -- .gitattributes && git diff -- .gitattributes
 ```
 
-If `jq` is missing, stop and ask the user to install it (`brew install jq` on macOS, `apt install jq` on Linux); don't configure the filter without it. If the last line prints a diff, show it to the user and ask Replace/Skip: on Skip leave the file as it is, and the check in 4 says if it no longer gives `settings.json` the filter. Otherwise, or on Replace, restore it from the index Step 8's reset set (in a clone with no edits this changes nothing):
+If `jq` is missing, stop and ask the user to install it (`brew install jq` on macOS, `apt install jq` on Linux); don't configure the filter without it. If the last line prints a diff, show it to the user and ask Replace/Skip: on Skip leave the file as it is, and the check in 4 says if it no longer gives `settings.json` the filter. Otherwise, or on Replace, restore it from the index (with no edits this changes nothing):
 
 ```bash
 git restore -- .gitattributes
@@ -230,7 +272,7 @@ Installed components:
   ✓ Agents
   ✓ Skills
   ✓ Commands
-  ✓ MCP servers (ruby-fetch)
+  ✓ MCP servers (ruby-fetch, registered)
   ✓ Playbooks
   ✓ Documentation
 
@@ -246,7 +288,7 @@ Next steps:
   - Run /help to see available commands
 ```
 
-Report the filter as in place, and the hook's dispatcher as installed, only when Step 9's check printed nothing; otherwise name what it printed. Report the hook as active only when `~/.claude/scripts/hooks/pre-commit` exists. Step 5 doesn't install it, so it is usually absent: then the line reads `Commit hook: dispatcher installed; inactive until scripts/hooks/pre-commit is in the tree`, and the report adds that `git restore -- scripts/hooks/pre-commit`, run from `~/.claude` once Skills is installed (the hook runs its `skills/_support` and `skills/repo-consistency`, and stops every commit without them), makes it active. Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
+Report the filter as in place, and the hook's dispatcher as installed, only when Step 9's check printed nothing; otherwise name what it printed. Report the hook as active only when `~/.claude/scripts/hooks/pre-commit` exists. Without Skills, Step 8 leaves it out: then the line reads `Commit hook: dispatcher installed; inactive without Skills`. Report "at its pin" only when all three Step 6 checks passed. Otherwise the line says which failed: the installed script isn't the repository's (not run), the clone is off the pin or failed (with the script's output), or the skills listed by check 3 aren't linked to the pinned clone.
 
 ## Error Handling
 

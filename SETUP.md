@@ -19,7 +19,13 @@ cp ~/.claude.backup/history.jsonl ~/.claude/
 cp -r ~/.claude.backup/projects ~/.claude/
 ```
 
-Then, from `~/.claude` and before you stage anything, configure the settings filter and install the hook as [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) does.
+Then, from `~/.claude` and before you stage anything:
+
+1. Install the skills' Ruby with mise, as the [prerequisites of `/dotfiles-setup`](commands/dotfiles-setup.md#prerequisites) say.
+2. Run `./scripts/vendor-setup.sh` (see [Vendor dependencies](#vendor-dependencies)).
+3. Register the `ruby-fetch` MCP server: `claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb`.
+4. Link the non-code project conventions, as [Step 7](commands/dotfiles-setup.md#step-7-link-non-code-project-conventions) does.
+5. Configure the settings filter and install the hook, as [Step 9](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) does.
 
 **Pros:** Full git integration, easy to contribute changes back
 **Cons:** Must back up/restore existing runtime data manually
@@ -41,7 +47,7 @@ claude
 
 The command will:
 1. Ask for your clone location
-2. Let you select which components to install (checkboxes)
+2. Let you leave out components you don't want
 3. Handle collisions (replace/merge/skip)
 4. Clone the vendored architecture skills at their pin, when you install Skills (see [Vendor dependencies](#vendor-dependencies))
 5. Optionally set up git tracking, with the settings filter and the commit hook's dispatcher
@@ -148,14 +154,16 @@ It is there to catch drift made by accident, not to defeat a workaround: an edit
 | `CLAUDE.md` | Personal instructions loaded into every session |
 | `SKILLS.md` | Skills reference documentation |
 | `NEW-PROJECT-RAILS.md` | Rails project setup guide |
-| `settings.json` | MCP server configuration |
+| `settings.json` | Permissions, model and other settings |
+| `profiles/` | Practice bundles that `CLAUDE.md` imports |
+| `agents/` | Sub-agent definitions |
 | `skills/` | User-level skills (invoke with `/skill-name`) |
 | `scripts/vendor-setup.sh` | Clones the vendored architecture skills at their pin (installed and run with `skills/`) |
 | `commands/` | Custom slash commands |
-| `mcp/` | Custom MCP servers |
+| `mcp/` | Custom MCP servers (registered with `claude mcp add`) |
 | `playbooks/` | Formalised procedures |
 | `docs/` | Reference documentation |
-| `.ruby-version` | Ruby version, which mise reads |
+| `.ruby-version` | The Ruby the skills' scripts run on, which mise reads (installed with `skills/`) |
 
 ## What gets preserved
 
