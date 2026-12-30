@@ -14,15 +14,16 @@ module Do
   # --boxes-digest D]`:
   # the issues /do's PR closes under the Closing rule, as `Closes #N` lines
   # when B is this repository's default branch, where GitHub acts on them,
-  # or else as the numbers the lead closes by hand; and every issue left
-  # open, with why. One that may not be named on GitHub is listed only
-  # under "session_only". The positions name boxes facts counted, whose
+  # or else as the numbers the lead closes by hand; and every issue held
+  # (Closing::Held), with why. One that may not be named on GitHub is listed
+  # only under "session_only". The positions name boxes facts counted, whose
   # digest is D. When the body's boxes no longer have it, or a line of the
   # body or the ledger reads like a box Checklist can't place, nothing
   # closes, and the issue is held open for it rather than the run stopped.
   # The issue closes only once no sub-issue is still open, here or in
-  # another repository, other than those the PR closes beside it; a
-  # sub-issue here that waits to be built never closes. Both are read as
+  # another repository, other than those the PR closes beside it, or closed
+  # but not settled (IssueView#settled?) with its box unverified; a
+  # sub-issue here that waits to be built never closes. All are read as
   # GitHub tells them now rather than as facts did.
   # Beside them it gives the Copilot signal for B (CopilotSignal), whether
   # B has CI (CiSignal), and whether /do opens its PR as a draft by default.

@@ -617,6 +617,8 @@ RSpec.describe Do::Facts do
       [blocked_node(31, labels: ['Discovery']), blocked_node(32, open: 1),
        blocked_node(33, states: ['OPEN'], labels: ['discovery']), blocked_node(34),
        blocked_node(35, labels: ['discovery'], open: 1).merge('state' => 'CLOSED'),
+       blocked_node(36, labels: ['discovery'], by: authored_by('example-stranger', association: 'NONE'))
+         .merge('state' => 'CLOSED'),
        blocked_node(5, 'example-owner/upstream', labels: ['discovery'], open: 1)]
     end
 
@@ -628,22 +630,26 @@ RSpec.describe Do::Facts do
       end).last
     end
 
-    it 'names why each open one here waits on its sub_issues entry, its ledger item and in the summary' do
-      output = waiting_facts("- [ ] #31 A\n- [ ] #32 B\n- [ ] #33 C\n- [ ] #34 D\n- [ ] #35 E\n" \
+    it 'names why each one here that is not settled waits on its sub_issues entry, its ledger item and in the ' \
+       'summary' do
+      output = waiting_facts("- [ ] #31 A\n- [ ] #32 B\n- [ ] #33 C\n- [ ] #34 D\n- [ ] #35 E\n- [ ] #36 G\n" \
                              "- [ ] example-owner/upstream#5 F\n")
-      reasons = [['waiting_discovery'], ['waiting_blocked'], %w[waiting_discovery waiting_blocked], [], [], []]
+      reasons = [['waiting_discovery'], ['waiting_blocked'], %w[waiting_discovery waiting_blocked], [], [],
+                 ['waiting_discovery'], []]
 
       expect(output['status']).to eq('proceed')
       expect(output['sub_issues'].map { |sub_issue| sub_issue['waiting'] }).to eq(reasons)
       expect(output['ledger']['items'].map { |item| item['waiting'] }).to eq(reasons)
       expect(output['summary']['waiting_sub_issues'])
-        .to eq(['#31 (waiting_discovery)', '#32 (waiting_blocked)', '#33 (waiting_discovery, waiting_blocked)'])
+        .to eq(['#31 (waiting_discovery)', '#32 (waiting_blocked)', '#33 (waiting_discovery, waiting_blocked)',
+                '#36 (waiting_discovery)'])
     end
 
     it "resumes from the first item it can build, past a waiting or closed sub-issue's, and from none when only " \
        'those are left' do
-      past = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #35 E\n- [ ] **L2 Next.**\n- [ ] #34 D\n")
-      none = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #32 B\n- [x] #34 D\n- [ ] #35 E\n")
+      past = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #35 E\n- [ ] #36 G\n- [ ] **L2 Next.**\n" \
+                           "- [ ] #34 D\n")
+      none = waiting_facts("- [x] **L1 Done.**\n- [ ] #31 A\n- [ ] #32 B\n- [x] #34 D\n- [ ] #35 E\n- [ ] #36 G\n")
 
       expect([past, none].map { |output| [output['ledger']['first_unbuilt'], output['summary']['resume_point']] })
         .to eq([%w[L2 L2], [nil, nil]])

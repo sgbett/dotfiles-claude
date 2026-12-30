@@ -8,7 +8,7 @@ module Do
   # One issue's facts as /do's rules read them, for every script: who is
   # trusted, what GitHub text may name, which comment is the ledger,
   # whether the issue or its parent is a discovery, whether it waits on
-  # another and which of its sub-issues wait to be built.
+  # another, and which of its sub-issues are settled or wait to be built.
   class IssueView
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
@@ -53,16 +53,27 @@ module Do
       query.open_blockers.positive?
     end
 
+    # Whether +record+, a sub-issue in this repository, needs nothing more: it
+    # is closed and its author trusted. Anyone can close an issue they wrote,
+    # so a stranger's closing says nothing of the work (#66).
+    def settled?(record)
+      !record.open? && trust.issue(record).trusted
+    end
+
     # Why +record+, a sub-issue, waits to be built: :waiting_discovery when
     # it is labelled discovery, :waiting_blocked while it has an open
-    # "blocked by" link. Only an open sub-issue here waits, as one elsewhere
-    # is never built here.
+    # "blocked by" link. Only one here that isn't settled waits, as one
+    # elsewhere is never built here.
     def waiting(record)
       raise ArgumentError, "not a sub-issue's record" if record.open_blockers.nil?
-      return [] unless here?(record) && record.open?
+      return [] if !here?(record) || settled?(record)
 
       [(:waiting_discovery if discovery_label?(record.labels)),
        (:waiting_blocked if record.open_blockers.positive?)].compact
+    end
+
+    def waiting?(record)
+      !waiting(record).empty?
     end
 
     # Whether +record+, a sub-issue, has an open sub-issue of its own, so is
@@ -76,7 +87,7 @@ module Do
     # The ledger's first item this run builds, past any sub-issue that
     # waits; nil without a ledger.
     def first_unbuilt
-      waiting = query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
+      waiting = query.sub_issues.select { |sub_issue| waiting?(sub_issue) }.map(&:number)
       ledger&.first_unbuilt(except: waiting)
     end
 

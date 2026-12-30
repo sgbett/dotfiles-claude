@@ -7,6 +7,8 @@ require_relative 'support/issue_responses'
 RSpec.describe Do::IssueView do
   include Do::Testing::IssueResponses
 
+  let(:stranger) { authored_by('example-stranger', association: 'NONE') }
+
   # The view of the recorded issue with sub-issues +nodes+ and, if given,
   # a parent.
   def view(*nodes, parent: nil)
@@ -16,6 +18,19 @@ RSpec.describe Do::IssueView do
     end)
     described_class.new(Do::IssueQuery.new(SkillSupport::Gh.new(host: 'github.com', runner: fake_runner))
                                       .fetch(recorded_repository, 24))
+  end
+
+  describe '#settled?' do
+    it 'reads a sub-issue here as settled once it is closed, unless its author is untrusted or a deleted account' do
+      authors = [viewer_authored, authored_by('example-member', association: 'MEMBER'), stranger, authored_by(nil)]
+      nodes = authors.map { |by| blocked_node(31, by: by) }
+
+      [['OPEN', [false, false, false, false]], ['CLOSED', [true, true, false, false]]].each do |state, settled|
+        issue_view = view(*nodes.map { |node| node.merge('state' => state) })
+
+        expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.settled?(sub_issue) }).to eq(settled), state
+      end
+    end
   end
 
   describe '#waiting' do
@@ -36,12 +51,22 @@ RSpec.describe Do::IssueView do
       end
     end
 
-    it 'never reads a closed one as waiting, nor one whose only blockers are closed' do
+    it 'never reads a settled one as waiting, nor one whose only blockers are closed' do
       closed = blocked_node(31, labels: ['discovery'], open: 1).merge('state' => 'CLOSED')
       unblocked = blocked_node(32, states: ['CLOSED'])
       issue_view = view(closed, unblocked)
 
       expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.waiting(sub_issue) }).to eq([[], []])
+    end
+
+    it "still reads one closed but not settled, an untrusted author's or a deleted account's, as waiting" do
+      nodes = [stranger, authored_by(nil)].map do |by|
+        blocked_node(31, labels: ['discovery'], open: 1, by: by).merge('state' => 'CLOSED')
+      end
+      issue_view = view(*nodes)
+
+      expect(issue_view.query.sub_issues.map { |sub_issue| issue_view.waiting(sub_issue) })
+        .to all(eq(%i[waiting_discovery waiting_blocked]))
     end
 
     it 'never reads one in another repository as waiting, as it is never built here' do
