@@ -105,7 +105,7 @@ Patterns to scrub:
 
 ### Step 5: LOUD WARNING
 
-Display prominent warning:
+Display:
 
 ```
 ╔══════════════════════════════════════════════════════════════════╗
@@ -143,7 +143,7 @@ To proceed, type exactly: PURGE HISTORY
 
 Only continue if input matches exactly `PURGE HISTORY`.
 
-If user types anything else, abort:
+Otherwise, abort:
 ```
 Aborted. No changes made.
 
@@ -259,7 +259,8 @@ Purged from history:
    Once everything works, copy out, as plain files, what only
    the old checkout and its worktrees have (.env, security/, unpushed
    tags, Step 1's list and anything since). Never push or fetch from it.
-   Then re-clone, and delete (with no remote, keep the purge clone):
+   Then re-clone, and delete (with no remote, keep the purge clone and
+   .git/lfs, less purged files' objects):
 
    rm -rf <old checkout> <its worktrees> \
      ../repo-backup-20260118 ../repo-purge-20260118
