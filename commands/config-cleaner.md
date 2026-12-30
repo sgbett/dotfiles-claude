@@ -24,7 +24,8 @@ Instead of proper patterns like:
 1. Read the settings file at `.claude/settings.local.json`
 2. Parse the JSON and examine `permissions.allow` array
 3. Identify corrupted entries using these heuristics:
-   - Starts with a shell keyword as a whole word: `do`, `done`, `fi`, `for`, `if`, `then` (`docker *` and `git diff *` are fine)
+   - Contains a shell keyword as a word of its own: `do`, `done`, `fi`, `for`, `if`, `then`, `else`, `while`, `case` (`docker *`, `git diff *` and `done-script *` are fine)
+   - Runs a file under `/tmp/` or `/private/tmp/`, even with a wildcard: whatever is written there next could run too
    - Contains newlines or escaped quotes within the pattern
    - Contains heredoc markers: `<<`, `EOF`
    - Contains variable assignments: `VARIABLE=`
