@@ -53,8 +53,8 @@ module RepoConsistency
       (expected.rule_types - actual.rule_types).map { |type| "rule missing: #{type}" }
     end
 
-    # The lines on the first pull_request rule in force, by the parameter
-    # each reports.
+    # The lines on the pull_request rules in force, by the parameter each
+    # reports.
     def pull_request_findings(expected, actual)
       return {} if actual.merge_methods.nil?
 
@@ -68,11 +68,11 @@ module RepoConsistency
     end
 
     def approval_lines(expected, actual)
-      actual.approvals == expected.approvals ? [] : ["pull_request requires #{actual.approvals} approvals"]
+      (actual.approvals - expected.approvals).sort.map { |count| "pull_request requires #{count} approvals" }
     end
 
     def extra_approval_lines(expected, actual)
-      actual.extra_approval == true && expected.extra_approval == false ? [EXTRA_APPROVAL] : []
+      actual.extra_approval && expected.extra_approval == false ? [EXTRA_APPROVAL] : []
     end
 
     def linear_history_line(actual)

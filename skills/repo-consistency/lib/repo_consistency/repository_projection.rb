@@ -46,14 +46,19 @@ module RepoConsistency
 
     def rule_fields
       { rulesets_available: @state.rulesets_available, rule_types: @state.rules.map { |rule| rule['type'] },
-        **first_pull_request_fields }
+        **pull_request_fields }
     end
 
-    # Only the first rule's values are compared, but every one is checked,
-    # so a malformed rule can't read clean behind a sound one before it.
-    def first_pull_request_fields
-      pull_request_rules.map { |rule| pull_request_fields(rule) }.first ||
-        { merge_methods: nil, approvals: nil, extra_approval: nil }
+    # What any of the rules allows or asks for: several rulesets can each
+    # put one in force, and GitHub applies the most restrictive, which needn't
+    # be the first it lists.
+    def pull_request_fields
+      rules = pull_request_rules.map { |rule| pull_request_parameters(rule) }
+      return { merge_methods: nil, approvals: nil, extra_approval: nil } if rules.empty?
+
+      { merge_methods: rules.flat_map { |rule| rule[:merge_methods] }.uniq,
+        approvals: rules.map { |rule| rule[:approvals] }.uniq,
+        extra_approval: rules.any? { |rule| rule[:extra_approval] == true } }
     end
 
     # A personal repository is held only to having no pull_request rule, so
@@ -66,7 +71,7 @@ module RepoConsistency
 
     # A rule without parameters would leave every one unchecked, so it fails
     # rather than reading clean.
-    def pull_request_fields(rule)
+    def pull_request_parameters(rule)
       parameters = rule['parameters']
       raise SkillSupport::UnexpectedResponse, 'a pull_request rule carries no parameters' unless parameters.is_a?(Hash)
 
@@ -89,7 +94,7 @@ module RepoConsistency
       raise SkillSupport::UnexpectedResponse, 'merge methods are not a list' unless methods.is_a?(Array)
 
       methods.each do |method|
-        next if MERGE_METHOD.match?(method.to_s)
+        next if method.is_a?(String) && MERGE_METHOD.match?(method)
 
         raise SkillSupport::UnexpectedResponse, 'a merge method is not a plain name'
       end

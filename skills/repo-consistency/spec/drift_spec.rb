@@ -74,7 +74,7 @@ RSpec.describe RepoConsistency::Drift do
     expect(projection.rule_types).to eq(%w[deletion non_fast_forward pull_request])
     expect(projection.to_h.values_at(:merge_methods, :approvals, :extra_approval, :ruleset_bypasses, :default_branch,
                                      :tier))
-      .to eq([['merge'], 0, false, [], 'master', 'protected'])
+      .to eq([['merge'], [0], false, [], 'master', 'protected'])
     expect(projection.flags).to eq('allow_squash_merge' => false, 'allow_rebase_merge' => false,
                                    'allow_merge_commit' => true, 'allow_update_branch' => false)
   end
@@ -153,7 +153,8 @@ RSpec.describe RepoConsistency::Drift do
       expect(drift(state)).to eq(['rule present: required_linear_history', 'ruleset "Git workflow" differs: rules'])
     end
 
-    it "reports a default branch's ruleset requiring approvals once, whichever pull_request rule in force is first" do
+    it "reports a default branch's ruleset requiring approvals by the rules in force alone, whichever " \
+       'pull_request rule is first' do
       default_branch, protected_branches, tags = scratch_details
       compliant = default_branch['rules'][2]
       strict = Marshal.load(Marshal.dump(compliant))
@@ -161,11 +162,11 @@ RSpec.describe RepoConsistency::Drift do
       default_branch['rules'][2] = strict
       state = applied(real_template, rulesets: [default_branch, protected_branches, tags])
 
-      state.rules = default_branch['rules'][0, 2] + [compliant, strict]
-      expect(drift(state)).to eq(['ruleset "Git workflow" differs: rules'])
+      [[compliant, strict], [strict, compliant]].each do |rules|
+        state.rules = default_branch['rules'][0, 2] + rules
 
-      state.rules = default_branch['rules'][0, 2] + [strict, compliant]
-      expect(drift(state)).to eq(['pull_request requires 2 approvals'])
+        expect(drift(state)).to eq(['pull_request requires 2 approvals'])
+      end
     end
 
     it "reports a default branch's ruleset lacking a rule, or with malformed rules, that the rules in force carry " \
