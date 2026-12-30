@@ -216,9 +216,8 @@ validate_email(email)
 
 #### Recommendations
 
-1. Split `UserManager` into `UserService` and `UserRepository` (SRP - one class holds both business rules and storage)
-2. Extract `validate_email()` helper (DRY - affects 2 locations)
-3. Replace magic numbers with named constants (Self-Documenting - affects 4 locations)
+1. Extract `validate_email()` helper (DRY - affects 2 locations)
+2. Replace magic numbers with named constants (Self-Documenting - affects 4 locations)
 
 ## Coding Principles Reference
 
