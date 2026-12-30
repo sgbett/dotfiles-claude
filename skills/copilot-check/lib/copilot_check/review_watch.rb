@@ -7,7 +7,7 @@ require_relative 'stop'
 require_relative 'timestamp'
 
 module CopilotCheck
-  # `rereview watch --pr N --since TIMESTAMP`: Phase 5 step 3, which the
+  # `rereview watch --pr N --since TIMESTAMP`: Phase 5 step 2, which the
   # lead runs in the background. Polls Copilot's latest review (LatestReview)
   # until one newer than the high-water mark TIMESTAMP comes, giving its
   # submittedAt, or for 15 minutes, which stops as copilot_timeout. Copilot

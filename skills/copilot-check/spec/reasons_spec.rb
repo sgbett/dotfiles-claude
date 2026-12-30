@@ -29,9 +29,9 @@ RSpec.describe CopilotCheck::Reasons do
     end
   end
 
-  it "says on an unsafe push that the fixes the replies call in aren't pushed, and how the run resumes" do
+  it "says on an unsafe push that nothing is answered, that the fixes aren't pushed, and how the run resumes" do
     expect(described_class::MESSAGES[:push_unsafe])
-      .to include("committed in the checkout only, though Phase 4's replies say they are in")
+      .to include("Don't push, reply or resolve: any fixes this round made are committed in the checkout only.")
       .and include('gh pr merge --disable-auto turns it off, and /copilot-check resumes once the branch is pushed')
   end
 

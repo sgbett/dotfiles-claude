@@ -7,7 +7,7 @@ require_relative 'threads'
 require_relative 'todo_selection'
 
 module CopilotCheck
-  # `threads resolve --pr N [--dry-run]`: Phase 4 step 4, once the lead has
+  # `threads resolve --pr N [--dry-run]`: Phase 4 step 5, once the lead has
   # replied. From one fresh fetch with 2a's stops, it resolves each thread
   # Copilot started that is unresolved and last answered by us
   # (TodoSelection.resolvable?). Each is read again just before its

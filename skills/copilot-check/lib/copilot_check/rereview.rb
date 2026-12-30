@@ -6,7 +6,7 @@ require_relative 'review_request'
 require_relative 'review_watch'
 
 module CopilotCheck
-  # skills/copilot-check/bin/rereview: Phase 5, from the push to Copilot's
+  # skills/copilot-check/bin/rereview: from the round's push to Copilot's
   # next review. `push-check` says whether the fixes may be pushed; `request`
   # asks Copilot for a review; `watch` waits for it.
   module Rereview

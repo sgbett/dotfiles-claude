@@ -5,7 +5,7 @@ require_relative 'pull_request_view'
 require_relative 'reasons'
 
 module CopilotCheck
-  # `rereview push-check --pr N`: Phase 5 step 1, just before each push.
+  # `rereview push-check --pr N`: Phase 4 step 2, just before each push.
   # setup's own check holds only for the moment it ran: with auto-merge
   # turned on since, the push would merge on green with nobody looking. One
   # that has already merged the pull request reads as off again, so the pull
