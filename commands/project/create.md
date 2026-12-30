@@ -14,7 +14,7 @@ First find the repository owner's template Project. With none, say so and stop; 
 
 Read an HLR given alone and its plan (linked, or headed `Tracking: #N`). Otherwise work from titles, labels and links, opening bodies only to settle order or phases. Give `gh` lists `--limit 1000`: they stop at 30. Reuse what an earlier run for this effort left: root, phases, HLRs, Project.
 
-- **Warranted?** Unless one effort has several large HLRs, existing or new, say why not and stop.
+- **Warranted?** Without several large HLRs, existing or new, from one effort, say why not and stop.
 - **Root:** the HLR given alone or already above the rest, unless it is closed, a discovery HLR, or has a "blocked by" link with one going beneath it. Otherwise a new `[Project] <name>` issue.
 - **HLRs,** in order, with what blocks what. A new one is an outcome big enough for its own `/do` breakdown, never a task, described in a sentence or two. One with a parent other than the root or its phases is shown and left alone. Any issue only a search found, whose REST `author_association` isn't `OWNER`, `MEMBER` or `COLLABORATOR`, is listed with its author and left out.
 - **Phases,** only where the HLRs cluster. None is normal.
@@ -32,8 +32,8 @@ Only a reply to the outline is a go. Re-read the issues first: a changed title, 
 5. Set the Phase field (`gh project item-edit NUMBER --owner OWNER --url ISSUE_URL --field Phase --value Progress`), add labels, and retitle:
    - Root: `Project`.
    - Phase: `Progress`, `project:phase`, `[Phase X] <name>`. Its HLRs only gain `project:task`.
-   - HLR with no phase: `Progress`, `project:phase`, and, with Y from the order:
-     `gh api repos/OWNER/REPO/issues/N --jq '"[HLR] [Phase Y] "+(.title|sub("^(\\[(HLR|Phase [^]]+)\\]\\s*)+";""))' | tr -d '\n' | gh api -X PATCH repos/OWNER/REPO/issues/N -F title=@-`
+   - HLR with no phase: `Progress`, `project:phase`, and, with Y from the order (`gh api` would pipe a failed read's error in as the title):
+     `gh issue view N -R OWNER/REPO --json title --jq '"[HLR] [Phase Y] "+(.title|sub("^(\\[(HLR|Phase [^]]+)\\]\\s*)+";""))' | tr -d '\n' | gh api -X PATCH repos/OWNER/REPO/issues/N -F title=@-`
 
 Never type text from an issue or plan into a command, where a backtick would run: use `--title "$(cat FILE)"` and `--body-file FILE`.
 
