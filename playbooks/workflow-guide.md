@@ -11,6 +11,8 @@ How work moves from idea to merged change.
 
 Small issues take `/do`'s lean path (no specialist panel, QA inline); the ledger, security gate and PR still apply. A trivial change with no issue behind it lands as the repository's git tier says (`~/.claude/profiles/git-workflow.md`).
 
+There is no GitHub Project by default: an HLR, a plan where warranted and `/do` cover ordinary work. When several large HLRs fall out of one effort, `/project:create` sets one up over them.
+
 ## Where plans live
 
 | Location | When | Naming |
