@@ -373,9 +373,9 @@ RSpec.describe RepoConsistency::Audit do
       as_skill.tree.extras = [link('.claude/skills/do/scripts'), link('.claude/skills/my-tool'),
                               link('vendor/tools', mode: '160000', type: 'commit')]
       as_command = answers('example-owner/as-command')
-      as_command.files['CLAUDE.md'] += "Run /do, then /project:generate.\n"
+      as_command.files['CLAUDE.md'] += "Run /do, then /project:create.\n"
       as_command.files['.claude/commands/do.md'] = "Work the issue.\n"
-      as_command.files['.claude/commands/project/generate.md'] = "Generate the project.\n"
+      as_command.files['.claude/commands/project/create.md'] = "Create the project.\n"
       as_page = answers('example-owner/as-page')
       as_page.files['CLAUDE.md'] += "Run /do.\n"
       as_page.files['.claude/skills/do.md'] = "Not a skill: a skill is a directory.\n"

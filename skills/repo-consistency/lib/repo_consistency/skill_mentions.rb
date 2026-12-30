@@ -10,7 +10,7 @@ module RepoConsistency
   # another command named with a colon, or a longer word in any script, so
   # skills/do/, ~/.claude/skills/do, https://x/do, x:/do,
   # adr.md#create-adr, /docs, /doé, /do-thing, /do:preview,
-  # /project:generate:preview, create-adr.md and create-adr-template name
+  # /project:create:preview, create-adr.md and create-adr-template name
   # nothing, while "run /do: then" does.
   module SkillMentions
     BEFORE = '(?<![\p{Word}./~#:-])'
