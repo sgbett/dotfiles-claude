@@ -52,13 +52,13 @@ module Do
     end
 
     def labels
-      Array(@repository.dig('labels', 'nodes')).map { |label| Label.new(id: label['id'], name: label['name']) }
+      Array(@repository.dig('labels', 'nodes')).map { |label| Label.from_node(label) }
     end
 
     # A cut-off list could hide the discovery label, and an issue holds at
     # most 100 labels, so one page is the whole list.
     def label_names(issue)
-      nodes(issue, 'labels').map { |label| label['name'] }
+      nodes(issue, 'labels').map { |label| Label.from_node(label).name }
     end
 
     def sub_issues

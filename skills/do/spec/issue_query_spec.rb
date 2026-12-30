@@ -106,6 +106,20 @@ RSpec.describe Do::IssueQuery do
     expect { fetch }.to raise_error(SkillSupport::IncompleteResults)
   end
 
+  it 'raises UnexpectedResponse on a label with no name, or a null one, on the issue, a relative or the repository' do
+    holders = { issue: ->(issue, _data, node) { issue['labels'] = node['labels'] },
+                parent: ->(issue, _data, node) { issue['parent'] = node },
+                sub_issue: ->(issue, _data, node) { issue['subIssues'] = connection([node]) },
+                repository: ->(_issue, data, node) { data['repository']['labels'] = node['labels'] } }
+
+    holders.to_a.product([{ 'name' => nil }, nil]).each do |(holder, change), label|
+      node = issue_node(31, recorded_repository).merge('labels' => connection([{ 'name' => 'project:hlr' }, label]))
+      expect_issue_query(issue_response { |issue, data| change.call(issue, data, node) })
+
+      expect { fetch }.to raise_error(SkillSupport::UnexpectedResponse, /a label without a name/), holder.to_s
+    end
+  end
+
   it "reads each sub-issue's label names and open blockers, raised to the open ones it lists" do
     nodes = [blocked_node(31, open: 1, states: ['CLOSED'], labels: %w[discovery x]),
              blocked_node(32, states: %w[OPEN OPEN CLOSED])]

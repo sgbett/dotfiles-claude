@@ -53,7 +53,18 @@ module Do
   # A comment on the issue. The body is GitHub text.
   Comment = Struct.new(:id, :database_id, :author, :body, keyword_init: true)
 
-  Label = Struct.new(:id, :name, keyword_init: true)
+  Label = Struct.new(:id, :name, keyword_init: true) do
+    # From a GraphQL node carrying name and, where the query asks for it, id.
+    # A nameless one could be any label, discovery included, so it is an
+    # error rather than skipped.
+    def self.from_node(node)
+      name = node['name'] if node.is_a?(Hash)
+      return new(id: node['id'], name: name) if name.is_a?(String)
+
+      raise SkillSupport::UnexpectedResponse, 'the issue query returned a label without a name'
+    end
+  end
+
   # +head_repository+ is the nameWithOwner of the repository its branch
   # lives in, nil when GitHub gives none (a deleted fork) or wasn't asked.
   PullRequest = Struct.new(:number, :author, :head_repository, keyword_init: true)
