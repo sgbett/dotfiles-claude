@@ -286,7 +286,7 @@ main() {
 
             if [[ -n "$field_value" ]] && [[ "$field_value" != "null" ]]; then
                 has_values=true
-                custom_output="${custom_output}  Field ${field_id}: ${field_value}\n"
+                custom_output="${custom_output}  Field ${field_id}: ${field_value}"$'\n'
             fi
             j=$((j + 1))
         done
@@ -294,7 +294,7 @@ main() {
         if [[ "$has_values" == "true" ]]; then
             echo ""
             echo "Custom Fields:"
-            echo -e "$custom_output"
+            echo "$custom_output"
         fi
     fi
 

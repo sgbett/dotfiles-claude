@@ -1,21 +1,15 @@
 # frozen_string_literal: true
 
 require_relative 'support/fake_zendesk'
+require_relative 'support/installed_skill'
 
 RSpec.describe 'skills/zendesk/bin/sample-export' do
+  include_context 'with the zendesk skill installed'
+
   let(:script) { File.join(repository_root, 'skills', 'zendesk', 'bin', 'sample-export') }
   let(:no_credentials) { %w[ZENDESK_SUBDOMAIN ZENDESK_CLIENT_ID ZENDESK_CLIENT_SECRET].to_h { |name| [name, nil] } }
 
-  # The script loads its library from ~/.claude, so HOME holds a link to this
-  # checkout's copy. With no credentials it stops before making a request.
-  let(:home) do
-    sandbox.path('home').tap do |path|
-      skills = File.join(path, '.claude', 'skills')
-      FileUtils.mkdir_p(skills)
-      FileUtils.ln_s(File.join(repository_root, 'skills', 'zendesk'), skills)
-    end
-  end
-
+  # With no credentials the script stops before making a request.
   def run_with_limit(*limit)
     Open3.capture2e(no_credentials.merge('HOME' => home), script, '--limit', *limit)
   end

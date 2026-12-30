@@ -15,6 +15,7 @@ module Zendesk
           */oauth/tokens) printf '%s\n200' "$FAKE_TOKEN" ;;
           */incremental/*) printf '%s\n200' "$FAKE_TICKETS" ;;
           */comments.json) printf '%s\n200' "$FAKE_COMMENTS" ;;
+          */tickets/*) printf '%s\n200' "$FAKE_TICKET" ;;
           *) printf '%s' "$FAKE_ATTACHMENT_STATUS" ;;
         esac
       SH
@@ -23,11 +24,12 @@ module Zendesk
       TICKETS = { tickets: [{ id: 1, updated_at: '2026-01-01T00:00:00Z', custom_fields: [{ id: 9, value: 'x' }] }],
                   end_of_stream: true }.freeze
 
-      def initialize(sandbox, expires_in: 7200, attachments: [], attachment_status: 200)
+      def initialize(sandbox, expires_in: 7200, ticket: {}, attachments: [], attachment_status: 200)
         @sandbox = sandbox
         @attachment_status = attachment_status.to_s
         @answers = { 'FAKE_TOKEN' => { access_token: 'example-token', expires_in: expires_in },
-                     'FAKE_TICKETS' => TICKETS, 'FAKE_COMMENTS' => { comments: [{ attachments: attachments }] } }
+                     'FAKE_TICKETS' => TICKETS, 'FAKE_TICKET' => { ticket: ticket },
+                     'FAKE_COMMENTS' => { comments: [{ attachments: attachments }] } }
         install_curl
       end
 
