@@ -23,6 +23,16 @@ RSpec.describe "/repo-consistency's prose and git-settings' reasons" do
     expect(skill).not_to match(/quarterly/i)
   end
 
+  it "lists an estate past gh's default page of 30, leaving out only advisories' temporary private forks" do
+    listing = skill[/`gh repo list <owner> [^`]+`/]
+    fork = Regexp.new(listing[/select\(test\("([^"]+)"\) \| not\)/, 1])
+
+    expect(listing).to include('--source --no-archived --limit 1000 ')
+    expect(%w[example-owner/app-ghsa-2x4f-9qrv-w3cm example-owner/a.b-ghsa-abcd-1234-wxyz]).to all(match(fork))
+    expect(%w[example-owner/app example-owner/ghsa-tools example-owner/app-ghsa-2x4f-9qrv
+              example-owner/app-ghsa-2x4f-9qrv-w3cm-notes].grep(fork)).to eq([])
+  end
+
   it 'stays within 19,000 characters' do
     expect(skill.length).to be <= 19_000
   end

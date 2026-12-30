@@ -138,9 +138,36 @@ RSpec.describe RepoConsistency::Audit do
                'rule present: required_linear_history']])
   end
 
+  it 'compares every pull_request rule in force, whichever comes first, reporting each difference once' do
+    sound = answers.rules[2]
+    { { 'allowed_merge_methods' => %w[merge squash] } => ['pull_request allows squash'],
+      { 'required_approving_review_count' => 2 } => ['pull_request requires 2 approvals'],
+      { 'require_extra_approval_for_unattributed_changes' => true } =>
+        ['pull_request requires extra approval for unattributed changes'] }.each do |changed, lines|
+      differing = sound.merge('parameters' => sound['parameters'].merge(changed))
+      [[sound, differing], [differing, sound], [differing, differing]].each do |rules|
+        repository = answers
+        repository.rules = repository.rules.first(2) + rules
+
+        expect(drift_of(repository)).to eq([lines]), "#{changed}: #{rules.index(differing)}"
+      end
+    end
+  end
+
+  it 'reports each approval count that differs when several pull_request rules ask for their own' do
+    repository = answers
+    [3, 1].each do |count|
+      rule = repository.rules[2]
+      parameters = rule['parameters'].merge('required_approving_review_count' => count)
+      repository.rules << rule.merge('parameters' => parameters)
+    end
+
+    expect(drift_of(repository)).to eq([['pull_request requires 1 approvals', 'pull_request requires 3 approvals']])
+  end
+
   it 'fails on a pull_request rule in force on a protected repository with no parameters, an approval count ' \
-     "that isn't a whole number or merge methods that aren't a list, rather than leaving them unchecked, " \
-     'whether it is the only one or follows a sound one' do
+     "that isn't a whole number or merge methods that aren't a list of names, rather than leaving them " \
+     'unchecked, naming the repository, whether it is the only one or follows a sound one' do
     parameters = RepoConsistency::Testing::TemplateFixture::PULL_REQUEST_PARAMETERS
     count = 'required_approving_review_count'
     methods = 'allowed_merge_methods'
@@ -148,15 +175,16 @@ RSpec.describe RepoConsistency::Audit do
       parameters.except(count) => 'an approval count is not a whole number',
       parameters.merge(count => 'two') => 'an approval count is not a whole number',
       parameters.merge(count => 0.9) => 'an approval count is not a whole number',
-      parameters.merge(methods => 'merge') => 'merge methods are not a list' }.each do |given, message|
+      parameters.merge(methods => 'merge') => 'merge methods are not a list',
+      parameters.merge(methods => ['Merge!']) => 'a merge method is not a plain name' }.each do |given, message|
       %i[only second].each do |placement|
         repository = answers
         malformed = { 'type' => 'pull_request', 'parameters' => given }
         placement == :only ? repository.rules[2] = malformed : repository.rules << malformed
         expect_audit(repository)
 
-        expect { run_audit(repository.repository) }.to raise_error(SkillSupport::UnexpectedResponse, message),
-                                                       "#{placement}: #{given.inspect}"
+        expect { run_audit(repository.repository) }
+          .to raise_error(SkillSupport::Error, "example-owner/app: #{message}"), "#{placement}: #{given.inspect}"
       end
     end
   end
@@ -167,7 +195,7 @@ RSpec.describe RepoConsistency::Audit do
     expect_audit(repository)
 
     expect { run_audit(repository.repository) }
-      .to raise_error(SkillSupport::UnexpectedResponse, 'a pull_request rule carries no parameters')
+      .to raise_error(SkillSupport::Error, 'example-owner/app: a pull_request rule carries no parameters')
   end
 
   it 'reads a pull_request rule that leaves out its merge methods, which GitHub allows, as allowing all three' do
@@ -568,6 +596,19 @@ RSpec.describe RepoConsistency::Audit do
       expect { run_audit(repository.repository) }.to raise_error(SkillSupport::GhError, /HTTP 404/)
     end
 
+    it 'fails on an entry among the rules in force that is not a rule, rather than skipping it' do
+      [nil, 'deletion'].each do |entry|
+        repository = answers
+        repository.rules << entry
+        expect_gh_login
+        expect_entries(repository.entries.first(2))
+
+        expect { run_audit(repository.repository) }
+          .to raise_error(SkillSupport::UnexpectedResponse, 'repos/example-owner/app/rules/branches/master lists ' \
+                                                            'something other than a rule'), entry.inspect
+      end
+    end
+
     it 'fails on a ruleset list that fills a page, rather than reporting the rulesets it saw' do
       repository = answers
       entries = repository.entries
@@ -625,13 +666,15 @@ RSpec.describe RepoConsistency::Audit do
                                                           'valid object id')
     end
 
-    it 'fails on a default branch whose name is not safe in an API path, before reading anything on it' do
+    it 'fails on a default branch whose name is not safe in an API path, before reading anything on it, naming ' \
+       'the repository' do
       repository = answers
       repository.branch = "release'1"
       expect_gh_login
       expect_entries(repository.entries.first(1))
 
-      expect { run_audit(repository.repository) }.to raise_error(SkillSupport::InvalidIdentifier, 'invalid branch')
+      expect { run_audit(repository.repository) }
+        .to raise_error(SkillSupport::Error, 'example-owner/app: invalid branch')
     end
   end
 end

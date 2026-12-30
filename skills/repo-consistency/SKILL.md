@@ -167,7 +167,7 @@ done
 
 The git profile, `profiles/git-workflow.md`, is enforced by three ruleset templates under `profiles/git-workflow/`. A repository carrying the vendored profile, `.claude/rules/git-workflow.md`, on its default branch is protected; any other is personal. A `CLAUDE.md` line `Git tier: <tier>; <difference>` only states a difference. This check reports every disagreement between a repository's live settings on GitHub, its vendored copy and the profile, and each user-level skill its instructions name but it doesn't ship. It is audit only: the script writes nothing anywhere, and applying the template is a person's job (below).
 
-**Discover the estate.** The authenticated user is `gh api user --jq .login`, and their organisations are `gh api user/orgs --jq '.[].login'`. For the user and for each organisation, `gh repo list <owner> --source --no-archived --json nameWithOwner` lists the repositories; collect every `nameWithOwner`.
+**Discover the estate.** The authenticated user is `gh api user --jq .login`, and their organisations are `gh api user/orgs --jq '.[].login'`. For the user and for each organisation, `gh repo list <owner> --source --no-archived --limit 1000 --json nameWithOwner --jq '.[].nameWithOwner | select(test("-ghsa(-[0-9a-z]{4}){3}$") | not)'` lists the repositories, bar a security advisory's temporary private fork, whose rules GitHub answers 404; collect them all.
 
 **Run the audit** once, with every name, each single-quoted:
 
@@ -185,8 +185,8 @@ Run it exactly as written, unpiped. It prints one JSON object. On `proceed`, `su
 |---|---|
 | `rulesets unavailable on this plan` | GitHub answered 403 naming the plan: rulesets and branch protection on a private repository need a paid plan |
 | `rule missing: <type>` | The template's `deletion`, `non_fast_forward` or `pull_request` rule is not in force on the default branch |
-| `pull_request allows <method>` | The rule allows a merge method beyond `merge` |
-| `pull_request requires <n> approvals` | The approval count differs from the template's |
+| `pull_request allows <method>` | A rule in force allows a merge method beyond `merge` |
+| `pull_request requires <n> approvals` | A rule's approval count differs from the template's |
 | `pull_request requires extra approval for unattributed changes` | The rule demands an approval for changes without a GitHub author, which with no required approvals and a sole owner nobody can give; GitHub fills it in as true when a request omits it, so the template pins it false |
 | `rule present: required_linear_history` | In force on the default branch, where it bans merge commits |
 | `ruleset "<template>" missing` | No ruleset carries a template's name (`Git workflow`, `Project and release branches`, `Tags`): applying creates one; otherwise it updates the existing one |

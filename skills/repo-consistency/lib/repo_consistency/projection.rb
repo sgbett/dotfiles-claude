@@ -9,9 +9,10 @@ module RepoConsistency
   #
   # tier is Tier's, from the rules file; tier_word and difference are the
   # tier line's, nil without one; rule_types are the rules in force on the
-  # default branch; merge_methods, approvals and extra_approval (for
-  # unattributed changes) are the pull_request rule's, nil when there is
-  # none; rulesets maps each ruleset's name to its RulesetShape, the first
+  # default branch; merge_methods lists what any pull_request rule in force
+  # allows, approvals each count one requires, and extra_approval is whether
+  # one asks for it (for unattributed changes), all nil when there is no
+  # such rule; rulesets maps each ruleset's name to its RulesetShape, the first
   # of a name standing for it; ruleset_bypasses lists, by id and name, each
   # ruleset whose bypass actors are granted or unreadable, and which of the
   # two; protection_additions is nil without a classic protection, else

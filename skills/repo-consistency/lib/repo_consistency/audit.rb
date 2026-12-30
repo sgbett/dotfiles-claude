@@ -49,10 +49,23 @@ module RepoConsistency
 
     def report(expected)
       @options.repositories.each_with_object(Report.new) do |repository, report|
-        state = RepositoryReader.read(github, repository, flags: expected.flags.keys)
-        actual = RepositoryProjection.call(state)
+        actual = naming(repository) { project(repository, expected) }
         report.add(repository, actual, Drift.lines(expected, actual))
       end
+    end
+
+    def project(repository, expected)
+      RepositoryProjection.call(RepositoryReader.read(github, repository, flags: expected.flags.keys))
+    end
+
+    # A failure ends the whole run, so its message has to say which of the
+    # repositories it was on.
+    def naming(repository)
+      yield
+    rescue SkillSupport::Error => e
+      raise if e.message.include?(repository)
+
+      raise SkillSupport::Error, "#{repository}: #{e.message}"
     end
 
     def github
