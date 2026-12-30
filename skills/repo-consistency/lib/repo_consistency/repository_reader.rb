@@ -30,6 +30,7 @@ module RepoConsistency
     # public to enable this feature."
     PLAN_MESSAGE = /upgrade to/i
     UNREADABLE_STATUSES = [403, 404].freeze
+    RULE_TYPE = /\A\w+\z/
 
     # +flags+ are the repository fields the template sets, read with the
     # repository.
@@ -81,9 +82,13 @@ module RepoConsistency
     def effective_rules
       path = "#{@path}/rules/branches/#{SkillSupport::Gh.path_segment(@branch)}"
       rules = unless_plan_forbids([]) { complete_list(path) }
-      return rules if rules.all? { |rule| rule.is_a?(Hash) && rule['type'].is_a?(String) }
+      return rules if rules.all? { |rule| rule?(rule) }
 
       raise SkillSupport::UnexpectedResponse, "#{path} lists something other than a rule"
+    end
+
+    def rule?(entry)
+      entry.is_a?(Hash) && entry['type'].is_a?(String) && RULE_TYPE.match?(entry['type'])
     end
 
     def ruleset_details
