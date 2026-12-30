@@ -68,14 +68,13 @@ Scan the mirror, since the checkout may lack some of its refs: run `/repo-securi
 
 Build the purge list from the report's findings: files, secret patterns, and the commits that introduced them.
 
-**If no history findings:**
+**If no history findings, stop:**
 ```
 No secrets found in git history.
 
 Current file issues (if any) can be fixed with /repo-security-clean.
 Nothing to purge from history.
 ```
-Exit gracefully.
 
 ### Step 4: Identify Items to Purge
 
@@ -96,8 +95,8 @@ Present findings:
 Secrets found in git history:
 
 Files to remove:
-  - certs/server.key (added in abc123, 15 commits ago)
-  - config/.env (added in def456, 42 commits ago)
+  - certs/server.key (added in abc123)
+  - config/.env (added in def456)
 
 Patterns to scrub:
   - API key "sk-abc123..." found in 3 commits
@@ -105,8 +104,6 @@ Patterns to scrub:
 ```
 
 ### Step 5: LOUD WARNING
-
-Display:
 
 ```
 ╔══════════════════════════════════════════════════════════════════╗
@@ -138,13 +135,9 @@ Display:
 
 ```
 To proceed, type exactly: PURGE HISTORY
-
-> _
 ```
 
-Only continue on exactly `PURGE HISTORY`.
-
-Otherwise, abort:
+On anything but exactly `PURGE HISTORY`, abort:
 ```
 Aborted. No changes made.
 
@@ -197,7 +190,7 @@ git cat-file --batch --batch-all-objects --buffer | LC_ALL=C grep -aoF -e 'sk-ab
 git log --all --full-history --oneline --name-only -- certs/server.key config/.env
 ```
 
-Run both in the backup first, where each secret and file must turn up. Here both must print nothing, not even an error; neither sees inside compressed, encoded or UTF-16 files. Then scan this clone as in Step 2, in a new report, and take anything found back to Step 8.
+Run both in the backup first, where each secret and file must turn up. Here both must print nothing, not even an error, though a short hex one may match a hash: drop `-o` to see; neither sees inside compressed, encoded or UTF-16 files. Then scan this clone as in Step 2, in a new report, and take anything found back to Step 8.
 
 ### Step 10: Post-Purge Instructions
 
@@ -264,8 +257,6 @@ Purged from history:
      ../repo-backup-20260118 ../repo-purge-20260118
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Report saved: security/YYYYMMDD-purge.md
 ```
 
 ### Step 11: Generate Report

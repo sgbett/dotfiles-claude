@@ -176,7 +176,7 @@ If installed, run comprehensive scan:
 REPORT_DIR=$(mktemp -d)
 gitleaks git --redact --log-opts="--all --diff-merges=first-parent" --report-format json --report-path "$REPORT_DIR/gitleaks-report.json" .
 
-# Commit and tag messages, which the scan above doesn't read: StartLine is the line of this output
+# Commit and tag messages: StartLine counts lines of this output
 { git log --all --format='%H%n%B'; git for-each-ref --format='%(refname)%0a%(contents)' refs/tags; } |
   gitleaks stdin --redact --report-format json --report-path "$REPORT_DIR/messages-report.json"
 
@@ -213,8 +213,12 @@ If no dedicated tools installed, use git directly (slower, less comprehensive):
 git log -p --all --diff-merges=first-parent -S 'password' | head -500
 git log -p --all --diff-merges=first-parent --pickaxe-regex -S 'sk-[A-Za-z0-9]{20,}' | head -500
 
-# Search for specific patterns, in commit and tag messages too
-{ git log -p --all --diff-merges=first-parent; git for-each-ref --format='%(refname)%0a%(contents)' refs/tags; } | grep -E "(api[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]" | head -100
+# Search for specific patterns
+git log -p --all --diff-merges=first-parent | grep -aE "(api[_-]?key|secret[_-]?key|password)\s*[:=]\s*['\"][^'\"]{8,}['\"]" | head -100
+
+# Search commit and tag messages, which -S doesn't read
+{ git for-each-ref --format='%(refname)%0a%(contents)' refs/tags; git log --all --format='%H%n%B'; } |
+  grep -aniE "password|(api|secret|access)[[:space:]_-]?key|AKIA|bearer[[:space:]]|://[^/[:space:]]+:[^@[:space:]]+@|github_pat_|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-|PRIVATE KEY" | head -500
 
 # Find commits that touched sensitive files
 git log --all --full-history --source -- "*.pem" "*.key" ".env" "*credentials*" "*.p12"
