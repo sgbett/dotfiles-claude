@@ -5,7 +5,7 @@ require_relative 'pull_request_query'
 require_relative 'reasons'
 
 module CopilotCheck
-  # `rereview request --pr N [--dry-run]`: Phase 5 step 2. Asks for Copilot's
+  # `rereview request --pr N [--dry-run]`: Phase 5 step 1. Asks for Copilot's
   # review through GraphQL's requestCopilotCodeReview rather than
   # requestReviews: a ruleset that reviews every push requests one moments
   # after the push, racing ours, and requestReviews then refuses ours with an

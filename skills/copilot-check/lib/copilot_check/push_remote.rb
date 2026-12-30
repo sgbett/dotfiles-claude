@@ -2,7 +2,7 @@
 
 module CopilotCheck
   # Whether a push to a remote of the pull request's checkout goes to the
-  # pull request's head repository alone, as Phase 5's push must: every URL
+  # pull request's head repository alone, as Phase 4's push must: every URL
   # git pushes to for the remote, its pushurls or else its url, as git
   # rewrites them, must be on the repository's host and resolve, through
   # GitHub, to the head repository. Which repository a URL is comes from

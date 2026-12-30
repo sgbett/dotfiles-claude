@@ -21,7 +21,7 @@ Per finding, after verification:
 
 Loop control:
 
-- A **round** = fetch → verify+scan → decide → act → push → re-request → watch.
+- A **round** = fetch → verify+scan → decide → act → re-request → watch.
 - **Unattended rounds** are those of this run after the last pause the human answered (Phase 3): after **10** without convergence, **stop and flag** "this is getting out of hand" (thrash — fixes not sticking).
 - **Convergence** = Copilot's review of the head returns zero new confirmed-actionable findings → done.
 
@@ -43,7 +43,7 @@ Loop control:
 
 **Work in `{checkout}`**: commands and agents start in the session's directory, so edit only under `{checkout}`, run git as `git -C '{checkout}'`, specs and linters after `cd '{checkout}' &&` in the same command, and give every agent `{checkout}` as the code it reads.
 
-**The rubric** is the base branch's `.github/copilot-instructions.md`, which `setup` saves to `{scratch}/rubric.md`, empty when `rubric_found` is false. Copilot reads the head's copy, but the PR can't change the base's, so every use reads that file, never the checkout's. Use it three ways: (a) its `## Do not flag` section is a **false-positive filter**; (b) its flag-lists are the **pattern checklist** for the sibling scan; (c) fixes must **conform** to it so our new code doesn't trip the reviewer.
+**The rubric** is the base branch's `.github/copilot-instructions.md`, which `setup` saves to `{scratch}/rubric.md`, empty when `rubric_found` is false. Copilot reads the head's copy, but the PR can't change the base's, so every use reads that file, never the checkout's. Its `## Do not flag` section is a **false-positive filter**, its flag-lists are the **pattern checklist** for the sibling scan, and fixes must **conform** to it.
 
 ### Copilot's identity — match the account id, never the login
 
@@ -58,8 +58,6 @@ One `Bot` account, whose login varies by surface: the bare GraphQL login is also
 ---
 
 ## Phase 1 — Front-load (first round only)
-
-Two cheap passes on the PR's diff:
 
 1. **Semantic-ripple grep (always, deterministic).** For every change in the diff that widened/tightened/renamed a **regex, identifier, constant, or user-visible string**, `git -C '{checkout}' grep -n` the old *and* related terms across the whole repo and fix every stale reference, for Phase 4 step 1 to check and commit.
 2. **`/code-review` (first round, if the diff is non-trivial).** Run `Skill(skill: "code-review", args: "high https://{host}/{repo}/pull/{pr}")`, with no flags; it reviews the PR from GitHub. Take its findings as *input* to the Phase-3 gate; its subjective (simplification/altitude) findings pause for the human.
@@ -110,11 +108,12 @@ If empty, proceed autonomously, halting at 10 unattended rounds: the `{scratch}/
 ## Phase 4 — Act
 
 1. **Fixes** — batched by class, conforming to the rubric. Apply the semantic-ripple grep again for any string/identifier the fixes themselves touch. Then run the specs the fixes touch and the project's linter on the changed files, and, when the fixes' diff matches the triggers in `${CLAUDE_SKILL_DIR}/../_support/references/security-gate.md`, with `{scratch}/security-focus.md` as the focus, brief the white-hat agent as it says; on a draft this is the only test run before the PR is ready, because a draft's CI may skip the suite. Test before posting anything, so that no reply, answered marker or resolved thread claims a fix that hasn't passed: a fix that won't pass, or one with a Critical or High gate finding, is undone and goes to the human, as in Phase 3, not into a `Fixed` reply, and nothing on GitHub describes the gate finding; if the human leaves that finding, end the run with outcome `stop`, so promotion holds. Each line of both paths files below is `./` followed by a path from `{checkout}`'s top, so git never unquotes a name starting with `"`; a path with a line break or carriage return goes to the human, not into either file. To undo a fix, write its paths with the Write tool to `{scratch}/pr-{pr}-undo.txt`, run `git -C '{checkout}' --literal-pathspecs add --pathspec-from-file='{scratch}/pr-{pr}-undo.txt'` then `git -C '{checkout}' --literal-pathspecs restore --staged --worktree --pathspec-from-file='{scratch}/pr-{pr}-undo.txt'`, and rerun the specs, linter and gate on exactly what will be committed. Once all pass, commit by path, so nothing rejected is swept in: write the paths to `{scratch}/pr-{pr}-paths.txt` and the message (a Conventional Commit referencing the PR) to `{scratch}/pr-{pr}-commit.txt`, both with the Write tool, then run `git -C '{checkout}' --literal-pathspecs add --pathspec-from-file='{scratch}/pr-{pr}-paths.txt'` and `git -C '{checkout}' --literal-pathspecs commit -F '{scratch}/pr-{pr}-commit.txt' --pathspec-from-file='{scratch}/pr-{pr}-paths.txt'`.
-2. **Tracking** — for tracked items, create the issue (task) or `[HLR]` + `project:hlr` (big); reference it in both the PR and the Copilot reply. A suspected security flaw in code the PR didn't change goes to the human, never onto GitHub, which would disclose it unfixed. Write the title and body to files in `{scratch}` first and pass them as below, never inline, since they quote Copilot's text:
+2. **Push** before answering, so no reply claims a fix GitHub lacks and no resolved thread lets auto-merge take the head without it. Run `"${CLAUDE_SKILL_DIR}/bin/rereview" push-check --pr {pr}` and, only once it gives `proceed`, `git -C '{checkout}' push '{remote}' 'HEAD:refs/heads/{branch}'`. If either fails, stop and report that the fixes are only in the checkout.
+3. **Tracking** — for tracked items, create the issue (task) or `[HLR]` + `project:hlr` (big); reference it in both the PR and the Copilot reply. A suspected security flaw in code the PR didn't change goes to the human, never onto GitHub, which would disclose it unfixed. Write the title and body to files in `{scratch}` first and pass them as below, never inline, since they quote Copilot's text:
    ```bash
    gh issue create -R '{host}/{repo}' --title "$(cat {scratch}/issue-title.txt)" --body-file {scratch}/issue-body.md   # HLR: add --label project:hlr
    ```
-3. **Reply to every thread** with `in_reply_to` set to 2a's `comment_id`. Write each body to a file in `{scratch}` first and post it with `-F body=@…`, since Copilot's text quoted back can contain quotes:
+4. **Reply to every thread** with `in_reply_to` set to 2a's `comment_id`. Write each body to a file in `{scratch}` first and post it with `-F body=@…`, since Copilot's text quoted back can contain quotes:
    ```bash
    gh api --hostname '{host}' repos/{repo}/pulls/{pr}/comments -F body=@{scratch}/reply.md -F in_reply_to={comment_id}
    ```
@@ -122,15 +121,14 @@ If empty, proceed autonomously, halting at 10 unattended rounds: the `{scratch}/
    - Reply categories: `Fixed in {sha} — {what changed}.` · `Refuted — {why it doesn't apply}.` · `Valid — tracked in #{n}.` · `Duplicate — see {other thread}.`
    - **Body findings** have no thread: answer them all in one PR comment, `gh pr comment {pr} -R '{host}/{repo}' --body-file {scratch}/body-findings.md`, each in the same categories, ending with a line `<!-- copilot-check:answered {review_id} -->` for every to-do review read this round, those without findings included, so they drop out of 2a.
    - **Batch duplicates:** reply substantively once; on the rest, post `See reply on {other}.` the same way.
-4. **Resolve replied threads** with `"${CLAUDE_SKILL_DIR}/bin/threads" resolve --pr {pr}`. It resolves only the threads Copilot started whose last comment is **ours**, reading each again just before; `changed` lists those it left, for the next round.
+5. **Resolve replied threads** with `"${CLAUDE_SKILL_DIR}/bin/threads" resolve --pr {pr}`. It resolves only the threads Copilot started whose last comment is **ours**, reading each again just before; `changed` lists those it left, for the next round.
 
 ---
 
-## Phase 5 — Push, re-request, watch, loop
+## Phase 5 — Re-request, watch, loop
 
-1. **Push** with `git -C '{checkout}' push '{remote}' 'HEAD:refs/heads/{branch}'`. If the push fails, stop and report it, because Phase 4's replies already say the fixes are in.
-2. **Re-request Copilot's review** with `"${CLAUDE_SKILL_DIR}/bin/rereview" request --pr {pr}`. A `review_request` of `underway` means one is already running: go on to the watcher.
-3. **Watch** for the new review: run `"${CLAUDE_SKILL_DIR}/bin/rereview" watch --pr {pr} --since '{mark}'` with `run_in_background: true`; the harness re-invokes you when it exits. Copilot's review lands with all its comments at once. On `proceed`, set `{mark}` to its `submitted_at` and **loop back to Phase 2**.
+1. **Re-request Copilot's review** with `"${CLAUDE_SKILL_DIR}/bin/rereview" request --pr {pr}`. A `review_request` of `underway` means one is already running: go on to the watcher.
+2. **Watch** for the new review: run `"${CLAUDE_SKILL_DIR}/bin/rereview" watch --pr {pr} --since '{mark}'` with `run_in_background: true`; the harness re-invokes you when it exits. On `proceed`, set `{mark}` to its `submitted_at` and **loop back to Phase 2**.
 
 ---
 
@@ -141,17 +139,15 @@ When converged (or halted/timed-out), summarise the whole run:
 | Round | Findings | Confirmed | Refuted | Fixed | Tracked (issue/HLR) | Resolved |
 |-------|----------|-----------|---------|-------|---------------------|----------|
 
-Note rounds run, whether it converged, any items paused for the human, and any tracking issues/HLRs opened. Stop any running watcher.
+Note whether it converged, items paused for the human, and issues opened. Stop any running watcher.
 
 **Promotion.** The rules are the files `setup` gave as `rules_sources`, which `{scratch}/pr0.json` also records, each read from the base branch through GitHub, never the checkout's, which the PR can change: `gh api --hostname '{host}' -X GET -H 'Accept: application/vnd.github.raw+json' 'repos/{repo}/contents/<path>' -f ref='{base}'`, where only a 404 `Not Found` means absent. Write what they say with the Write tool to `{scratch}/pr-{pr}-rules.json`: `{"draft_flow": <PRs open as drafts>, "merge_is_owners_step": <merging is a later step the owner takes>, "expected_failures": [{"name": "<check>", "text": "<an annotation's text, verbatim>"}]}`, one entry for each annotation text the rules document a check as failing with by design, such as a required aggregate that stays red on every draft, and no other: `check` holds a failure with an annotation not listed, bar the runner's exit-code line. Then run `"${CLAUDE_SKILL_DIR}/bin/promote-check" check --pr {pr} --rules-file '{scratch}/pr-{pr}-rules.json' --start-file '{scratch}/pr0.json' --outcome {outcome} [--reviews-without-findings {review_ids} --bodies-dir '{scratch}/pr-{pr}-round-{n}']`, where `{outcome}` is `converged` on convergence, else `halted`, `timeout`, `stop` or `push-failed`, and `{review_ids}`, left out with the bodies directory when there are none, are the comma-separated `review_id`s of the to-do reviews whose body files from the last round's `threads fetch`, round `{n}`, you read and found no finding in, and no others; `check` holds any whose file there isn't its body now.
 
-**Checks.** Report each of its `checks` by `bucket`. A failure with `documented` true is expected on a draft; on one since marked ready, it's left over: report the suite as still to come, not as a failure. Any other failure is real.
+**Checks.** Report each of its `checks` by `bucket`. A failure with `documented` true is expected on a draft; on one since marked ready, it's left over: report the suite as still to come, not as a failure. On a PR that opened ready it's real, as any other failure is.
 
 **On `PROMOTE`**, run `gh pr ready {pr} -R '{repository.host}/{repository.name_with_owner}'`, and nothing else the rules list, then `"${CLAUDE_SKILL_DIR}/bin/promote-check" verify --pr {pr} --head {pull_request.head}`. On anything but `proceed`, run `gh pr ready --undo {pr}` with the same `-R` and report that instead (jobs the ready event started keep running). Otherwise report that the PR is ready (CI that skips drafts starts now), `gh pr ready --undo {pr}` reverses it, merging, with the rules' remaining steps, is the owner's call, and Copilot may review it again, which nothing here acts on: read it before merging.
 
-**On `HOLD`**, leave the PR as it is: the verdict is final for the run, so never run `check` again. Held for `not_draft_at_start`, it opened ready: say nothing was to promote, then the rest bar `not_a_draft`. Otherwise, on a draft (`pull_request.is_draft`), end with the promotion steps from the rules (typically: update the branch, `gh pr ready`, `gh pr merge --auto --merge`), then each of its `reasons`' messages.
-
-Never turn on auto-merge: it merges.
+**On `HOLD`**, leave the PR as it is: the verdict is final for the run, so never run `check` again. Held for `not_draft_at_start`, it opened ready: say nothing was to promote, then the rest bar `not_a_draft`. Otherwise, on a draft (`pull_request.is_draft`), end the report with the rules' promotion steps, the owner's to take (typically: update the branch, `gh pr ready`, `gh pr merge --auto --merge`), then each of its `reasons`' messages.
 
 ---
 

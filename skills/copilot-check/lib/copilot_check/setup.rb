@@ -96,8 +96,7 @@ module CopilotCheck
 
     # A stop before anything is read or written, or nil: a pull request that
     # isn't open, or one that auto-merge would merge on green with nobody
-    # looking at the first push, after Phase 4's replies had said the fixes
-    # were in.
+    # looking at the first push. push-check looks again before each one.
     def unworkable
       return stop_on(Reasons::PULL_REQUEST_NOT_OPEN, state: @pull_request.state) unless @pull_request.open?
 

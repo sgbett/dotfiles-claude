@@ -40,8 +40,24 @@ RSpec.describe "/copilot-check's calls of its scripts" do
   it 'calls each subcommand once, in the order the run takes them, as the script takes its arguments' do
     commands = calls.map { |script, call| [script, parsers.fetch(script).parse(arguments(call)).to_h[:command]] }
 
-    expect(commands).to eq([['setup', nil], %w[threads fetch], %w[threads resolve], %w[rereview request],
-                            %w[rereview watch], %w[promote-check check], %w[promote-check verify]])
+    expect(commands).to eq([['setup', nil], %w[threads fetch], %w[rereview push-check], %w[threads resolve],
+                            %w[rereview request], %w[rereview watch], %w[promote-check check],
+                            %w[promote-check verify]])
+  end
+
+  it 'makes one push, only once push-check says it may, and before it replies to or resolves anything' do
+    push = "git -C '{checkout}' push "
+
+    expect(skill.scan(push).length).to eq(1)
+    expect(skill).to include("push-check --pr {pr}` and, only once it gives `proceed`, `#{push}")
+    expect(skill.index(push)).to be < skill.index('**Reply to every thread**')
+  end
+
+  it 'reads a documented failure as expected on a draft, left over on one since marked ready, and real on one that ' \
+     'opened ready' do
+    expect(skill).to include('A failure with `documented` true is expected on a draft; on one since marked ready, ' \
+                             "it's left over: report the suite as still to come, not as a failure. On a PR that " \
+                             "opened ready it's real, as any other failure is.")
   end
 
   it 'puts $ARGUMENTS on no call, nor a name made from it: setup reads it from the file the lead writes it to' do

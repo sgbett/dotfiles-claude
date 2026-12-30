@@ -131,6 +131,15 @@ RSpec.describe CopilotCheck::Verdict do
     end
   end
 
+  it 'holds a pull request that opened ready for that alone when /do chained the run, a documented failure ' \
+     'adding nothing' do
+    opened_ready = { rules: rules(draft_flow: false, merge_is_owners_step: false), chained: true,
+                     started_as_draft: false, pull_request: pull_request(draft: false),
+                     checks: [check('fail', documented: true)] }
+
+    expect(verdict(**opened_ready).reasons).to eq(%i[not_a_draft not_draft_at_start])
+  end
+
   it 'holds for every outcome but converged' do
     %w[halted timeout stop push-failed].each do |outcome|
       expect(verdict(outcome: outcome).reasons).to eq([:not_converged]), outcome

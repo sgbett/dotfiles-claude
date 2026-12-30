@@ -41,7 +41,8 @@ module CopilotCheck
   # rereview was called with arguments it doesn't take.
   class RereviewUsageError < UsageError
     USAGE = [
-      'usage: rereview request --pr <number> [--dry-run]',
+      'usage: rereview push-check --pr <number>',
+      '       rereview request --pr <number> [--dry-run]',
       '       rereview watch --pr <number> --since <timestamp>',
       "where <timestamp> is the high-water mark, the submittedAt of Copilot's latest review when the",
       'round began, in ISO 8601 UTC'

@@ -80,7 +80,9 @@ RSpec.describe 'The arguments of setup, threads and rereview' do
   end
 
   describe CopilotCheck::RereviewArguments do
-    it 'takes request with or without --dry-run, and watch with the high-water mark' do
+    it 'takes push-check, request with or without --dry-run, and watch with the high-water mark' do
+      expect(described_class.parse(%w[push-check --pr 18]).to_h)
+        .to eq(command: 'push-check', pr: 18, since: nil, dry_run: false)
       expect(described_class.parse(%w[request --dry-run --pr 18]).to_h)
         .to eq(command: 'request', pr: 18, since: nil, dry_run: true)
       expect(described_class.parse(%w[watch --since 2026-11-12T20:23:51Z --pr 18]).to_h)
@@ -88,9 +90,10 @@ RSpec.describe 'The arguments of setup, threads and rereview' do
     end
 
     it 'refuses an unknown subcommand, a flag it lacks or does not take, and a mark that is no UTC timestamp' do
-      [%w[watch --pr 18], %w[watch --pr 18 --since 2026-11-12T20:23:51Z --dry-run], %w[request]].each do |arguments|
+      [%w[watch --pr 18], %w[watch --pr 18 --since 2026-11-12T20:23:51Z --dry-run], %w[request], %w[push-check],
+       %w[push-check --pr 18 --dry-run]].each do |arguments|
         expect { described_class.parse(arguments) }
-          .to raise_error(CopilotCheck::RereviewUsageError, /\Ausage: rereview request/), arguments.inspect
+          .to raise_error(CopilotCheck::RereviewUsageError, /\Ausage: rereview push-check/), arguments.inspect
       end
       %w[2026-11-12 2026-11-12T20:23:51+01:00 2026-13-12T20:23:51Z -1].each do |since|
         expect { described_class.parse(['watch', '--pr', '18', '--since', since]) }
