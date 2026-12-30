@@ -30,7 +30,7 @@ Create a confidential OAuth client at: Zendesk Admin > Apps and integrations > A
 
 ## Scripts
 
-Each is a script to run, not a slash command: `/zendesk read 12345` is a request for `read`. Single-quote any value taken from the request.
+Each is a script to run, not a slash command: `/zendesk read 12345` is a request for `read`. Single-quote any value taken from the request, writing each `'` in it as `'\''`.
 
 ### test
 
