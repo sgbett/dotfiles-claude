@@ -16,6 +16,8 @@ module Zendesk
           */incremental/*) printf '%s\n200' "$FAKE_TICKETS" ;;
           */comments.json) printf '%s\n200' "$FAKE_COMMENTS" ;;
           */tickets/*) printf '%s\n200' "$FAKE_TICKET" ;;
+          */users/*) id=${address##*/}
+            printf '%s\n200' "$(printf '%s' "$FAKE_USERS" | jq --arg id "${id%.json}" '{user: .[$id]}')" ;;
           *) printf '%s' "$FAKE_ATTACHMENT_STATUS" ;;
         esac
       SH
@@ -24,12 +26,16 @@ module Zendesk
       TICKETS = { tickets: [{ id: 1, updated_at: '2026-01-01T00:00:00Z', custom_fields: [{ id: 9, value: 'x' }] }],
                   end_of_stream: true }.freeze
 
-      def initialize(sandbox, expires_in: 7200, ticket: {}, attachments: [], attachment_status: 200)
+      DEFAULTS = { expires_in: 7200, ticket: {}, users: {}, attachments: [], attachment_status: 200 }.freeze
+
+      def initialize(sandbox, **replies)
         @sandbox = sandbox
-        @attachment_status = attachment_status.to_s
-        @answers = { 'FAKE_TOKEN' => { access_token: 'example-token', expires_in: expires_in },
-                     'FAKE_TICKETS' => TICKETS, 'FAKE_TICKET' => { ticket: ticket },
-                     'FAKE_COMMENTS' => { comments: [{ attachments: attachments }] } }
+        replies = DEFAULTS.merge(replies)
+        @attachment_status = replies[:attachment_status].to_s
+        @answers = { 'FAKE_TOKEN' => { access_token: 'example-token', expires_in: replies[:expires_in] },
+                     'FAKE_TICKETS' => TICKETS, 'FAKE_TICKET' => { ticket: replies[:ticket] },
+                     'FAKE_USERS' => replies[:users],
+                     'FAKE_COMMENTS' => { comments: [{ author_id: 5, attachments: replies[:attachments] }] } }
         install_curl
       end
 

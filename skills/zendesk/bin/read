@@ -37,8 +37,8 @@ fetch_user() {
     local response
     if response=$(zendesk_get "/users/${user_id}.json" 2>/dev/null); then
         local name email role
-        name=$(echo "$response" | jq -r '.user.name // "Unknown"')
-        email=$(echo "$response" | jq -r '.user.email // ""')
+        name=$(echo "$response" | jq -r '.user.name // "Unknown" | gsub("[|[:cntrl:]]"; " ")')
+        email=$(echo "$response" | jq -r '.user.email // "" | gsub("[|[:cntrl:]]"; " ")')
         role=$(echo "$response" | jq -r '.user.role // "user"')
         echo "${user_id}|${name}|${email}|${role}" >> "$USER_CACHE_FILE"
     else
