@@ -10,7 +10,8 @@ RSpec.describe CopilotCheck::Reasons do
                 push_remote_not_head_repository checkout_not_at_head fork_pull_request scripts_unreviewed
                 rules_source_unsafe copilot_id_changed])
     expect(described_class::THREADS).to eq(%i[copilot_id_changed copilot_unrecognised threads_overflow])
-    expect(described_class::REREVIEW).to eq(%i[copilot_request_refused copilot_id_changed copilot_timeout])
+    expect(described_class::REREVIEW).to eq(%i[push_unsafe copilot_request_refused copilot_id_changed
+                                               copilot_timeout])
     expect(described_class::PROMOTE_CHECK)
       .to eq(%i[copilot_id_changed copilot_unrecognised threads_overflow head_changed head_unreadable
                 ready_state_unexpected])
@@ -26,6 +27,12 @@ RSpec.describe CopilotCheck::Reasons do
     %i[head_changed head_unreadable ready_state_unexpected].each do |reason|
       expect(described_class::MESSAGES[reason]).to include('Run gh pr ready --undo'), reason.to_s
     end
+  end
+
+  it "says on an unsafe push that the fixes the replies call in aren't pushed, and how the run resumes" do
+    expect(described_class::MESSAGES[:push_unsafe])
+      .to include("committed in the checkout only, though Phase 4's replies say they are in")
+      .and include('gh pr merge --disable-auto turns it off, and /copilot-check resumes once the branch is pushed')
   end
 
   it "says on a timeout that nothing else may notice a missed review, not that Copilot's can't be a required one" do

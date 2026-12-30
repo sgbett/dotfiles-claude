@@ -26,6 +26,7 @@ module CopilotCheck
     COPILOT_ID_CHANGED = :copilot_id_changed
     COPILOT_UNRECOGNISED = :copilot_unrecognised
     THREADS_OVERFLOW = :threads_overflow
+    PUSH_UNSAFE = :push_unsafe
     COPILOT_TIMEOUT = :copilot_timeout
     COPILOT_REQUEST_REFUSED = :copilot_request_refused
     HEAD_CHANGED = :head_changed
@@ -46,11 +47,11 @@ module CopilotCheck
              RULES_SOURCE_UNSAFE, COPILOT_ID_CHANGED].freeze
     # threads': `fetch` and `resolve` stop only where the thread fetch does.
     THREADS = THREAD_STOPS
-    # rereview's: `request` stops when GitHub refuses to request Copilot's
-    # review other than for one already pending, and `watch` stops on
-    # Copilot's latest review under another id, or on none newer within 15
-    # minutes.
-    REREVIEW = [COPILOT_REQUEST_REFUSED, COPILOT_ID_CHANGED, COPILOT_TIMEOUT].freeze
+    # rereview's: `push-check` stops on a pull request with auto-merge on or
+    # no longer open, `request` when GitHub refuses to request Copilot's
+    # review other than for one already pending, and `watch` on Copilot's
+    # latest review under another id, or on none newer within 15 minutes.
+    REREVIEW = [PUSH_UNSAFE, COPILOT_REQUEST_REFUSED, COPILOT_ID_CHANGED, COPILOT_TIMEOUT].freeze
     # promote-check's whole enum of stops: `check` stops only where the
     # thread fetch does, and `verify` on anything but the head it was given,
     # open, ready and without auto-merge.

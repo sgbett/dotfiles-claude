@@ -9,6 +9,7 @@ module CopilotCheck
   # runs: the subcommand, then its flags, each with its value, in any order.
   module RereviewArguments
     SUBCOMMANDS = {
+      'push-check' => { required: %w[--pr] },
       'request' => { required: %w[--pr], dry_run: true },
       'watch' => { required: %w[--pr --since] }
     }.freeze

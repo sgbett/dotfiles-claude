@@ -72,6 +72,11 @@ module CopilotCheck
       copilot_id_changed: "A review or thread under Copilot's login carries an id other than the identity table's " \
                           "BOT_kgDOCnlnWA: Copilot's account id has changed. Stop and tell the user to update the " \
                           'identity table and CopilotCheck::Copilot::BOT_ID; never treat this as convergence.',
+      push_unsafe: 'The pull request now has auto-merge on, so a push would merge it on green with nobody looking, ' \
+                   "or it is no longer open (pull_request.auto_merge, state). Don't push: this round's fixes are " \
+                   "committed in the checkout only, though Phase 4's replies say they are in. Tell the user so. If " \
+                   'auto_merge is true, gh pr merge --disable-auto turns it off, and /copilot-check resumes once ' \
+                   'the branch is pushed; if the pull request has merged or closed, the fixes need a new one.',
       copilot_timeout: 'No new Copilot review came within 15 minutes (failed_polls counts the polls that could not ' \
                        "read GitHub, and session_only.error holds the last one's error). Copilot occasionally does " \
                        'not review, and nothing else may notice: say so plainly in the report.',
