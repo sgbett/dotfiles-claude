@@ -44,13 +44,14 @@ git-filter-repo --version
 # Check we're in a git repo
 git rev-parse --is-inside-work-tree
 
-# Check for uncommitted, stashed or unpushed work
+# Check for uncommitted, stashed or unpushed work, here and in other worktrees
+git worktree list
 git status --porcelain
 git stash list
-git fetch --prune origin && git log --oneline HEAD --branches --not --remotes
+git fetch --prune origin && git log --oneline HEAD --branches --not --remotes=origin
 ```
 
-**If any exists:** Stop and ask user to commit and push it first, since the purge works on a fresh clone of the remote. Check those commits for secrets before they do: one the remote hasn't seen is rewritten locally, never pushed.
+**If any exists:** Stop and ask user to commit and push it first, leaving out `security/`, since the purge works on a fresh clone of the remote. Check those commits for secrets before they do: one the remote hasn't seen is rewritten locally, never pushed.
 
 **If git-filter-repo not installed:** Provide installation instructions and stop.
 
@@ -157,18 +158,11 @@ From the top of the checkout, mirror the remote, check the mirror and clone it f
 ```bash
 URL=$(git remote get-url origin) &&
   git clone --mirror "$URL" ../repo-backup-20260118 &&
-  git -C ../repo-backup-20260118 fsck --full &&
+  git -C ../repo-backup-20260118 fsck --connectivity-only &&
   git clone --no-local ../repo-backup-20260118 ../repo-purge-20260118
 ```
 
-If that fails, stop: nothing has changed yet. With no `origin`, nothing was published: use `.` as the URL, and the purged clone replaces the checkout.
-
-Inform user:
-```
-Backup created: ../repo-backup-20260118
-
-If something goes wrong, you can restore from this backup.
-```
+If that fails, stop: nothing has changed yet. A remote with another name takes the place of `origin` throughout. With no remote at all, use `.` as the URL and skip Step 10's push: the purged clone replaces the checkout, so don't delete it.
 
 ### Step 8: Execute Purge
 
@@ -188,7 +182,7 @@ git-filter-repo --invert-paths --path-glob '*.pem' --path-glob '*.key'
 
 #### Scrub Sensitive Content
 
-The replacements file lists the secrets in plain text, so keep it out of the working tree: write it to a directory only you can read, apply it and delete it, all in one command:
+This skips binary files: remove those entirely instead. The replacements file lists the secrets in plain text, so keep it out of the working tree: write it to a directory only you can read, apply it and delete it, all in one command:
 ```bash
 cd ../repo-purge-20260118 || exit 1
 REPL_DIR=$(mktemp -d)
@@ -215,12 +209,12 @@ git-filter-repo --strip-blobs-bigger-than 10M
 cd ../repo-purge-20260118 || exit 1
 
 # Verify secrets are gone
-git log -p --all | grep -E "(sk-abc123|hunter2)" || echo "✓ Secrets removed"
+git log -p --text --all | grep -E "(sk-abc123|hunter2)" || echo "✓ Secrets removed"
 
 # Check file is gone from all history
 [ -n "$(git log --all --full-history --oneline -- certs/server.key)" ] || echo "✓ File purged"
 
-# Run security scan again
+# Run security scan again, in this clone
 # (invoke /repo-security-scan --history)
 ```
 
@@ -256,19 +250,20 @@ Backup location: ../repo-backup-20260118
    re-enables them straight after, as profiles/git-workflow/setup.md
    ("Coverage") in sgbett/dotfiles-claude describes.
 
-   cd ../repo-purge-20260118
-   git remote add origin "$(git -C <old checkout> remote get-url origin)"
+   git -C ../repo-purge-20260118 remote add origin \
+     "$(git -C <old checkout> remote get-url origin)"
 
-   # Pushes only if nobody has pushed since the backup. If this prints
-   # a difference, delete both clones and start again from Step 7.
-   diff <(git ls-remote --heads --tags origin) \
-        <(git ls-remote --heads --tags ../repo-backup-20260118) &&
-     git push --force --all origin && git push --force --tags origin
+   cd ../repo-purge-20260118 &&
+     diff <(git ls-remote --heads --tags origin) \
+          <(git ls-remote --heads --tags ../repo-backup-20260118) &&
+     git push --force --all origin && git push --force --tags origin &&
+     diff <(git ls-remote --heads --tags origin) \
+          <(git ls-remote --heads --tags .) && echo "✓ Remote matches"
 
-   # Prints nothing once the remote matches. A line starting "<" is a
-   # branch or tag still holding the old history: delete it there.
-   diff <(git ls-remote --heads --tags origin) \
-        <(git ls-remote --heads --tags .)
+   A difference with no push: the remote has moved since the backup, so
+   delete both clones and start again from Step 7. A difference after
+   the push: each branch or tag listed still has the old history, so
+   delete it on the remote.
 
 3. ASK GITHUB SUPPORT TO REMOVE THE OLD COMMITS
    Pull requests and cached pages still show them.
@@ -278,8 +273,8 @@ Backup location: ../repo-backup-20260118
    from an old one puts the secrets back.
 
 5. DELETE YOUR OLD COPIES, WHICH STILL HOLD THE SECRETS
-   After verifying everything works, copy any untracked files you need
-   (.env, security/) out of the old checkout, delete it and re-clone:
+   After verifying everything works, copy out what only the old checkout
+   has (.env, security/, unpushed tags), delete it and re-clone:
 
    rm -rf ../repo-backup-20260118 ../repo-purge-20260118
 
@@ -343,12 +338,9 @@ Location: `../repo-backup-20260118`
 
 | Error | Resolution |
 |-------|------------|
-| git-filter-repo not installed | Provide installation instructions |
-| Uncommitted, stashed or unpushed work | Ask user to commit and push it |
 | Not a git repository | Abort with message |
 | Protected branch on remote | Warn about force push restrictions |
-| Confirmation not matched | Abort, no changes made |
-| Push needs undoing | In the backup, never fetching there: `git push --force <URL> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'` |
+| Push needs undoing | Only before anyone pushes again, as it restores the secrets; never fetch in the backup: `git -C ../repo-backup-20260118 push --force <URL> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'` |
 
 ## Safety Notes
 
