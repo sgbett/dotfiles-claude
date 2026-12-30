@@ -6,7 +6,7 @@ argument-hint: "<issue# | owner/repo#N | URL>"
 
 # Do an issue
 
-Take a GitHub issue to a merge-ready PR, orchestrated by **you (the lead)** with sub-agents; small issues take the lean path. **Issue:** `$ARGUMENTS`. **This repository** always means the issue's.
+Take a GitHub issue to a merge-ready PR, orchestrated by **you (the lead)** with sub-agents; small issues take the lean path. It runs only on the owner's machine (Remote Control included), never in a cloud session. **Issue:** `$ARGUMENTS`. **This repository** always means the issue's.
 
 ## Invariants
 
@@ -18,6 +18,7 @@ These hold for the whole run.
 - **Git.** All work via PR; never `git revert`, skip hooks or `git add -f`. Rewrite (rebase or force-push) only the work branch, never a base branch, and never while a developer sub-agent is mid-task: a branch with more than one active committer is shared for the duration and the lead's again once they're done. Force-push with `--force-with-lease --force-if-includes` (`references/resume.md` gives the form for a resumed branch). The rest of git policy is the profile's — the repository's vendored `.claude/rules/git-workflow.md` where it has one, else `~/.claude/profiles/git-workflow.md` — not this skill's.
 - **The owner's calls.** Never mark a draft ready (`gh pr ready`) or turn on auto-merge (`gh pr merge --auto`), even when the repository's rules list them as next steps; only step 7's `/copilot-check` marks one ready, on its `PROMOTE`.
 - **Whose call.** A call that shapes what is delivered is the user's unless the conventions settle it, or the issue does, as a trusted author wrote it or the user adopted it. One that overrides what the issue says (its approach, scope or an acceptance criterion), or that only the user can settle, waits: record it as open in the ledger, leave the issue's text alone, build what doesn't depend on it, then stop and ask. One that fills a gap the issue left is built on your recommendation and recorded as open the same way: step 7 then opens the PR as a draft whatever the conventions say, with each open call at the top of its description within the Visibility rule, puts them to the user, and goes no further until each is answered. Put each as a choice still open: the options with why and why not, your recommendation and its criterion, and which one the branch holds, as a fact and never as a reason.
+- **Test runs.** A check the repository's rules ask for first, such as that a shared database is free, gates the run, in one command you write yourself: `if <clear>; then <tests>; fi`.
 - **Scripts.** Run each `bin/` call exactly as written here, unpiped, one `record` call at a time. It prints one JSON object: on `proceed`, go on; on `stop`, tell the user its `message` and end the run; on `ask`, put each `asks[].message` to the user and, on a yes, run the same call again with that ask's `accept_with` added (an ask without one is settled as its message says). Any other exit code, or output that isn't JSON, is a tool failure: stop, quote stderr and name the fix; never retry with other arguments or do the step by hand.
 
 ## Definitions
@@ -47,9 +48,9 @@ Before the step it governs, read each file a call's `read` lists.
 
 ### 1. First cut (lead)
 
-Break the issue and the plan into line items — independently deliverable units, each with scope and acceptance — and post them as a checklist comment beginning `<!-- do:breakdown -->`.
+Break the issue and the plan into line items — independently deliverable units, each with scope and acceptance — and post them as a checklist comment beginning `<!-- do:breakdown -->`. On the full path, end it with the line `Awaiting specialists`, which step 2's update removes: a re-run reads it.
 
-**Path selection.** The full pipeline is the default. Take the lean off-ramp (no specialists or sub-issues, QA inline) only when the first cut scopes the issue as genuinely small: bounded change, no architectural choices, no security surface, one or two items — a typo, a single-file rename, a contained bug fix in well-understood code, a small additive change with obvious acceptance. Clearly trivial: off-ramp, noting what you skipped and why. Clearly substantial: full path, without asking. In between, analyse it (the issue, the touched code, blast radius, security surface) and decide; if anything makes you reach — cross-module impact, ambiguous acceptance, anything security-adjacent — take the full path. If it still isn't clear, take the full path.
+**Path selection.** The full pipeline is the default. Take the lean off-ramp (no specialists or sub-issues, QA inline) only when the first cut scopes the issue as genuinely small: bounded change, no architectural choices, no security surface, one or two items — a typo, a contained bug fix, a small addition with obvious acceptance. Clearly trivial: off-ramp, noting what you skipped and why. Clearly substantial: full path. In between, analyse it (the issue, the touched code, blast radius, security surface) and decide; if anything makes you reach — cross-module impact, ambiguous acceptance, anything security-adjacent — or it still isn't clear, take the full path.
 
 ### 2. Specialist co-production (full path)
 
@@ -67,7 +68,7 @@ Spawn a developer per item, or per sub-issue in this repository — in parallel 
 
 A QA sub-agent (or you, on the lean path) **verifies, never assumes**:
 
-- each acceptance criterion against what was delivered: a box is verified only when **every** clause is. Evidence may be another repository's PR or a machine-local path: give it, for step 7 to link within the Visibility rule;
+- each acceptance criterion against what was delivered: a box is verified only when **every** clause is. A closed sub-issue here whose author isn't `trusted` needs its ledger box verified too. Evidence may be another repository's PR or a machine-local path: give it, for step 7 to link within the Visibility rule;
 - that the test suite and linter are green, and docs were updated where public surface changed;
 - the word budget: it reports each changed skill's net change in words against the base (`wc -w`), for its `SKILL.md` alone and with every reference it names, and an increase over 100 in either needs offsetting cuts, or the owner's explicit agreement in the session.
 
@@ -93,7 +94,7 @@ When analysis changes scope, approach or a decision, or adds, drops or reorders 
 
 ## Sub-agents
 
-Spawn them with the `Agent` tool, in parallel (one message) for independent work. Every brief carries the invariants (the work branch is never rebased or force-pushed while any developer is mid-task) and passes issue content already marked trusted or untrusted. Most are one-shot, so no persistent team is needed. If a sub-agent is unreachable or fails, **take over its work directly**; never block the pipeline on a dead agent. Scripts are exempt: a failed script is a tool failure, handled as the invariants say, never redone by hand.
+Spawn them with the `Agent` tool, in parallel (one message) for independent work, and never with a `name`: its report would go to the session, even when the lead is itself a sub-agent. Every brief carries the invariants (the work branch is never rebased or force-pushed while any developer is mid-task) and passes issue content already marked trusted or untrusted. Nudge one that stalls (`SendMessage`, by its ID); failing that, stop it and respawn it with a tighter brief naming any uncommitted work it left. **Never take its work over**: your context has to last the run. If that fails too, tell the user and go on with the rest.
 
 ## Notes
 
