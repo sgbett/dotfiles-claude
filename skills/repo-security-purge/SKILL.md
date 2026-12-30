@@ -36,13 +36,13 @@ apt install git-filter-repo
 git-filter-repo --version
 git rev-parse --is-inside-work-tree
 
-# List commits the remote lacks, stashes, and uncommitted work in each worktree
+# List commits the remote lacks, stashes, and every worktree's uncommitted work
 git fetch --prune origin &&
   git log --oneline --ignore-missing --exclude='refs/remotes/*' --all --not \
     --remotes=origin $(git ls-remote --heads --tags origin | cut -f1)
 git stash list
-git worktree list
-git status --short
+git worktree list --porcelain | sed -n 's/^worktree //p' |
+  while IFS= read -r w; do echo "$w"; git -C "$w" status --short; done
 ```
 
 **If the remote lacks any of it:** Show it to the user: the purge works on a fresh clone of the remote, so leaves it out. Stop until they've pushed whatever should be purged with the rest, never `security/`. Check it for secrets first: one the remote hasn't seen is rewritten locally, never pushed. With no remote, have them commit it all, stashes included, and go on.
@@ -58,7 +58,7 @@ URL=$(git remote get-url origin) &&
   git -C ../repo-backup-20260118 fsck --connectivity-only
 ```
 
-If that fails, stop. A remote with another name takes the place of `origin` in the checkout. With no remote at all, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
+If that fails, stop. A remote with another name takes the place of `origin` in the checkout. With no remote, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
 
 Scan the mirror, since the checkout may lack some of its refs: run `/repo-security-scan --history` there, Step 7 only as it has no files checked out, with the report in the checkout's `security/` and its `.gitleaks.toml`, if any, as `--config`. If the run ends before Step 7 below, delete the mirror.
 
@@ -195,7 +195,7 @@ cd ../repo-purge-20260118 || exit 1
 # Search every object for each secret, in full as in the replacements file
 git cat-file --batch --batch-all-objects --buffer | LC_ALL=C grep -aoF -e 'sk-abc123def456ghi789jkl012mno345pqr678' -e 'hunter2' -e 'mongodb://user:pass@host:27017/db'
 
-# Look for the files
+# Files
 git log --all --full-history --oneline -- certs/server.key config/.env
 ```
 
@@ -213,8 +213,6 @@ Purged from history:
   ✓ config/.env
   ✓ 2 secret patterns scrubbed
 
-Backup location: ../repo-backup-20260118
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ⚠️  REQUIRED NEXT STEPS:
@@ -223,7 +221,6 @@ Backup location: ../repo-backup-20260118
    The secrets were public. Assume they are compromised.
    - [ ] Rotate API key sk-abc123...
    - [ ] Change password for database
-   - [ ] Revoke and regenerate any tokens
 
 2. FORCE PUSH TO REMOTE
    On a repository with the git-workflow rulesets, the push is
@@ -237,7 +234,7 @@ Backup location: ../repo-backup-20260118
          --format='--force-with-lease=%(refname):%(objectname)' \
          refs/heads refs/tags refs/notes) \
        "$URL" 'refs/heads/*' 'refs/tags/*' 'refs/notes/*' &&
-     git ls-remote --refs "$URL" | grep -vE 'refs/(pull|merge-requests)/' |
+     git ls-remote --refs "$URL" | grep -vE '[[:space:]]refs/(pull|merge-requests)/' |
        grep -vxFf <(git ls-remote --refs .)
 
    "stale info" means somebody has pushed since the backup and nothing
@@ -259,7 +256,7 @@ Backup location: ../repo-backup-20260118
    fork and make a new one: a push from an old one puts the secrets back.
 
 5. DELETE YOUR OLD COPIES, WHICH STILL HOLD THE SECRETS
-   After verifying everything works, copy out, as plain files, what only
+   Once everything works, copy out, as plain files, what only
    the old checkout and its worktrees have (.env, security/, unpushed
    tags, Step 1's list and anything since). Never push or fetch from it.
    Then re-clone, and delete (with no remote, keep the purge clone):
