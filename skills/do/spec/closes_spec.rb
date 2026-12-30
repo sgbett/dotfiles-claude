@@ -82,6 +82,15 @@ RSpec.describe Do::Closes do
       expect(closed['closes_lines']).to eq(['Closes #24'])
     end
 
+    it 'closes one with a discovery above it as any other, as only preflight facts stops on that' do
+      response = record_response do |issue|
+        issue['parent'] = beneath(issue_node(20, recorded_repository), ancestor_node(10, labels: ['discovery']))
+      end
+
+      expect(closes(response, boxes: '1,2,3').last.values_at('status', 'closes_lines'))
+        .to eq(['proceed', ['Closes #24']])
+    end
+
     it "takes the ledger's items, never reading the body, when the issue's author isn't trusted" do
       adopted = "- [ ] **L1 One.**\n### Adopted acceptance criteria\n- [ ] **L2 Two.**\n"
       response = record_response(ledger: adopted) do |issue|
@@ -209,25 +218,110 @@ RSpec.describe Do::Closes do
       end
     end
 
-    it "counts a closed one's unticked ledger box as settled, so the issue closes with every other item verified" do
-      delivered = sub_issue_node(31, state: 'CLOSED')
-      response = with_sub_issues(delivered, ledger: "- [ ] **L1 One.**\n- [ ] #31 Delivered\n")
-      _exit_code, output = closes(response, body: '', items: 'L1')
-
-      expect(output.values_at('criteria', 'closes_lines', 'held')).to eq(['ledger_items', ['Closes #24'], []])
-    end
-
-    it 'is not held for a closed one' do
-      in_both_modes(with_sub_issues(sub_issue_node(31, state: 'CLOSED'))).each do |output|
-        expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []])
-      end
-    end
-
     it 'leaves it off close_by_hand on a base other than the default branch' do
       in_both_modes(with_sub_issues(sub_issue_node(31)), base: 'feat/20-parent').each do |output|
         expect(output.values_at('closes_lines', 'close_by_hand', 'held'))
           .to eq([[], [], [open_held, { 'reference' => '#31', 'reasons' => ['not_in_ledger'] }]])
       end
+    end
+  end
+
+  # Whoever wrote an issue can close it, so only a trusted author's closing
+  # settles a sub-issue (IssueView#settled?); QA settles anyone else's.
+  describe "this repository's closed sub-issues" do
+    let(:untrusted) { [authored_by('example-stranger', association: 'NONE'), authored_by(nil)] }
+    let(:unverified_ledger) { "- [ ] **L1 One.**\n- [ ] #31 Closed\n" }
+    let(:closed_held) { %w[#24 #31].map { |reference| held(reference, 'sub_issue_closed_author_untrusted') } }
+
+    def closed(by: viewer_authored)
+      sub_issue_node(31, state: 'CLOSED', by: by)
+    end
+
+    def held(reference, *reasons, **fields)
+      { 'reference' => reference, 'reasons' => reasons, **fields }
+    end
+
+    it "closes the issue past a trusted author's, its ledger box unticked and unverified, or with none" do
+      ["- [ ] **L1 One.**\n", unverified_ledger].each do |ledger|
+        in_both_modes(with_sub_issues(closed, ledger: ledger)).each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []]), ledger
+        end
+      end
+    end
+
+    it "holds the issue open for an untrusted author's or a deleted account's whose ledger box is unverified, " \
+       'under a reason of its own' do
+      untrusted.each do |by|
+        boxes, items = in_both_modes(with_sub_issues(closed(by: by), ledger: unverified_ledger))
+
+        expect([boxes, items].map { |output| output['closes_lines'] }).to eq([[], []])
+        expect(boxes['held']).to eq(closed_held)
+        expect(items['held'])
+          .to eq([held('#24', 'unverified_items', 'sub_issue_closed_author_untrusted', 'unverified' => ['#31']),
+                  closed_held.last])
+      end
+    end
+
+    it 'holds the issue open for either with no ledger box, and by hand on a base other than the default branch' do
+      untrusted.each do |by|
+        response = with_sub_issues(closed(by: by))
+
+        [*in_both_modes(response), *in_both_modes(response, base: 'feat/20-parent')].each do |output|
+          expect(output.values_at('closes_lines', 'close_by_hand', 'held')).to eq([[], [], closed_held])
+        end
+      end
+    end
+
+    it 'closes the issue once QA has verified the ledger box, now or in an earlier run, whoever wrote it' do
+      ticked = unverified_ledger.sub('- [ ] #31', '- [x] #31')
+
+      [viewer_authored, *untrusted].product([[unverified_ledger, 'L1,#31'], [ticked, 'L1']]).each do |by, (ledger, ids)|
+        in_both_modes(with_sub_issues(closed(by: by), ledger: ledger), items: ids).each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([['Closes #31', 'Closes #24'], []])
+        end
+      end
+    end
+
+    it "holds the issue open for an untrusted author's, its box verified, while it is a discovery or has an open " \
+       'sub-issue of its own, as if it were open' do
+      discovery = blocked_node(31, labels: ['discovery'], by: untrusted.first).merge('state' => 'CLOSED')
+      nodes = { discovery => 'waiting_discovery',
+                with_own_sub_issues(closed(by: untrusted.first), ['OPEN']) => 'sub_issue_open' }
+
+      nodes.each do |node, reason|
+        in_both_modes(with_sub_issues(node, ledger: unverified_ledger), items: 'L1,#31').each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([[], [closed_held.first, held('#31', reason)]])
+        end
+      end
+    end
+
+    it "closes the issue past a trusted author's discovery, or one with an open sub-issue of its own" do
+      discovery = blocked_node(31, labels: ['discovery'], open: 1).merge('state' => 'CLOSED')
+
+      [discovery, with_own_sub_issues(closed, ['OPEN'])].each do |node|
+        in_both_modes(with_sub_issues(node)).each do |output|
+          expect(output.values_at('closes_lines', 'held')).to eq([['Closes #24'], []])
+        end
+      end
+    end
+
+    it 'gives the issue both reasons beside an open one' do
+      response = with_sub_issues(closed(by: untrusted.first), sub_issue_node(32))
+
+      in_both_modes(response).each do |output|
+        expect(output['held']).to eq([held('#24', 'sub_issue_open', 'sub_issue_closed_author_untrusted'),
+                                      closed_held.last, held('#32', 'not_in_ledger')])
+      end
+    end
+
+    it "holds an untrusted author's beside a ledger line it cannot place, and passes over a trusted author's" do
+      ledger = "- [x] #31 Closed\n[ ] **L2 No list marker.**\n"
+      reasons = [closed(by: untrusted.first), closed].map do |node|
+        closes(with_sub_issues(node, ledger: ledger), boxes: '1,2,3').last['held']
+      end
+
+      expect(reasons).to eq([[held('#24', 'boxes_ambiguous', 'sub_issue_closed_author_untrusted'),
+                              held('#31', 'boxes_ambiguous')], [held('#24', 'boxes_ambiguous')]])
     end
   end
 

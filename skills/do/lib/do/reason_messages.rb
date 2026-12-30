@@ -17,18 +17,23 @@ module Do
     # Each stop and ask reason's message, keyed by the reason.
     MESSAGES = {
       host_not_logged_in: "gh has no account logged in to the issue's host (the host field), and /do sends a " \
-                          'request only to a host the user has logged in to. Tell the user, who can log in with ' \
-                          'gh auth login --hostname <host> and run /do again.',
+                          'request only to a host the user has logged in to. Tell the user which case this is. ' \
+                          "/do runs only on the owner's own machine, a Remote Control session included, so in a " \
+                          'cloud session the run ends here, and logging in there is not the way on. On the ' \
+                          "owner's machine, the user logs in with gh auth login --hostname <host> and runs /do " \
+                          'again.',
       gate_advisory: 'An open security gate finding was answered advisory: the owner handles it through a ' \
                      'private security advisory, so this run stops. Push nothing.',
       discovery: 'The issue is labelled discovery: what to do is still open, and working that out with the owner ' \
                  "comes before /do. Tell the user, and change no label yourself. Once the issue's body states " \
                  'what was worked out and its acceptance criteria, the owner removing the discovery label is the ' \
                  'override; removed before then, /do would take the questions as its brief.',
-      parent_discovery: "The issue's parent is labelled discovery: what to do there is still open, and working " \
-                        'that out with the owner comes before /do builds any part of it. Tell the user, and ' \
-                        'change no label or sub-issue link yourself. The way on is the owner resolving the ' \
-                        "parent's discovery and removing its label, or moving this issue out from under it.",
+      parent_discovery: "The issue's parent, or an issue further up, is labelled discovery (the nearest is " \
+                        'discovery_above, or session_only.discovery_above for one that may not be named on ' \
+                        'GitHub): what to do there is still open, and working that out with the owner comes ' \
+                        'before /do builds any part of it. Tell the user, and change no label or sub-issue link ' \
+                        'yourself. The way on is the owner resolving that discovery and removing its label, or ' \
+                        'moving this issue out from under it.',
       blocked: 'The issue has an open "blocked by" link (blocked_by, and session_only.blocked_by for a blocker ' \
                'that may not be named on GitHub), and /do never delivers a blocked issue. Tell the user, and ' \
                'neither remove a link nor close a blocker yourself. The way on is the blocker closing, or the ' \

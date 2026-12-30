@@ -4,15 +4,17 @@ module Do
   # The owner's closing rule (sgbett/dotfiles-claude#24), which replaced two
   # that disagreed: the issue closes only when QA has verified every
   # acceptance box, and no sub-issue is still open, here or in another
-  # repository, one elsewhere whose author isn't trusted counting as open.
-  # Each of this repository's sub-issues in the ledger closes once its box
-  # is verified, beside the issue. A box already ticked was verified by an
-  # earlier run. A sub-issue here that waits to be built (IssueView#waiting)
-  # never closes, whatever its box says (sgbett/dotfiles-claude#46).
+  # repository. A closed one whose author isn't trusted counts as open: one
+  # elsewhere always, one here (IssueView#settled?) until QA has verified its
+  # ledger box (sgbett/dotfiles-claude#66). Each of this repository's
+  # sub-issues in the ledger closes once its box is verified, beside the
+  # issue. A box already ticked was verified by an earlier run. A sub-issue
+  # here that waits to be built (IssueView#waiting) never closes, whatever
+  # its box says (sgbett/dotfiles-claude#46).
   class Closing
-    # An issue left open: the issue itself, a sub-issue here, or one
-    # elsewhere. +unverified+, for the issue, lists the boxes (positions) or
-    # ledger items (ids) QA has yet to verify.
+    # An issue the PR doesn't close: the issue itself, or a sub-issue, here
+    # or elsewhere, that holds it open. +unverified+, for the issue, lists
+    # the boxes (positions) or ledger items (ids) QA has yet to verify.
     Held = Struct.new(:record, :reasons, :unverified, keyword_init: true)
 
     # +view+ is the issue's IssueView, which has a ledger. +boxes+ are the
@@ -21,7 +23,7 @@ module Do
     # the issue body's Boxes, QA verified. +unplaced+ are the reasons
     # (Reasons::HELD) the boxes QA verified can't be placed, if they can't:
     # then no box counts as verified or not, nothing closes, and the issue
-    # and this repository's open sub-issues are held open for them.
+    # and this repository's unsettled sub-issues are held for them.
     def initialize(view, boxes:, verified_items:, verified_boxes:, unplaced:)
       @view = view
       @boxes = boxes
@@ -60,12 +62,13 @@ module Do
     end
 
     def issue_reasons
-      @issue_reasons ||= [*@unplaced, criteria_reason, open_reason, *elsewhere_reasons(elsewhere)].compact
+      @issue_reasons ||= [*@unplaced, criteria_reason, *unsettled_reasons, *elsewhere_reasons(elsewhere)].compact
     end
 
-    # Whoever wrote it, whether it waits and whether it has a box.
-    def open_reason
-      :sub_issue_open unless left_open.empty?
+    # For a sub-issue here whether it waits or not, and has a box or not.
+    def unsettled_reasons
+      [(:sub_issue_open if left_unsettled.any?(&:open?)),
+       (:sub_issue_closed_author_untrusted unless left_unsettled.all?(&:open?))]
     end
 
     def criteria_reason
@@ -91,14 +94,14 @@ module Do
     end
 
     # A sub-issue elsewhere is never built here; the rule for those settles
-    # it instead. A closed one here is settled, though its box was never
-    # ticked, as when it was left waiting and delivered by its own run.
+    # it instead. A settled one here needs no tick, as when it was left
+    # waiting and delivered by its own run.
     def unverified_items
       @view.ledger.items.reject { |item| settled?(item) || verified?(item) }.map(&:id)
     end
 
     def settled?(item)
-      item.kind == :sub_issue_elsewhere || (item.kind == :sub_issue && !item.sub_issue.open?)
+      item.kind == :sub_issue_elsewhere || (item.kind == :sub_issue && @view.settled?(item.sub_issue))
     end
 
     def verified?(item)
@@ -116,38 +119,35 @@ module Do
     # A sub-issue with an open sub-issue of its own is a parent held open,
     # as the issue is.
     def closes?(item)
-      verified?(item) && !waiting?(item.sub_issue) && !@view.open_sub_issues?(item.sub_issue)
+      verified?(item) && !@view.waiting?(item.sub_issue) && !@view.open_sub_issues?(item.sub_issue)
     end
 
     def sub_issues_held
-      left_open.map { |sub_issue| Held.new(record: sub_issue, reasons: sub_issue_reasons(sub_issue)) }
+      left_unsettled.map { |sub_issue| Held.new(record: sub_issue, reasons: sub_issue_reasons(sub_issue)) }
     end
 
-    # This repository's open sub-issues the PR doesn't close, as QA hasn't
-    # verified them or they wait, in the ledger or not: every one, when its
-    # boxes can't be placed.
-    def left_open
-      return open_here unless @unplaced.empty?
+    # This repository's unsettled sub-issues the PR doesn't close, as QA
+    # hasn't verified them or they wait, in the ledger or not: every one, when
+    # its boxes can't be placed.
+    def left_unsettled
+      return unsettled_here unless @unplaced.empty?
 
-      @left_open ||= open_here.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) }
+      @left_unsettled ||= unsettled_here.reject { |sub_issue| verified_sub_issues.include?(sub_issue.number) }
     end
 
     # Why a sub-issue waits, or is a parent held open, stands in for its
-    # ledger box's reason.
+    # ledger box's reason or, for a closed one, its author's.
     def sub_issue_reasons(sub_issue)
       own = [*@view.waiting(sub_issue), (:sub_issue_open if @view.open_sub_issues?(sub_issue))].compact
       return [*@unplaced, *own] unless @unplaced.empty?
       return own unless own.empty?
+      return [:sub_issue_closed_author_untrusted] unless sub_issue.open?
 
       [in_ledger?(sub_issue) ? :unverified_items : :not_in_ledger]
     end
 
-    def waiting?(sub_issue)
-      !@view.waiting(sub_issue).empty?
-    end
-
-    def open_here
-      @view.query.sub_issues.select { |sub_issue| @view.here?(sub_issue) && sub_issue.open? }
+    def unsettled_here
+      @view.query.sub_issues.select { |sub_issue| @view.here?(sub_issue) && !@view.settled?(sub_issue) }
     end
 
     def in_ledger?(sub_issue)

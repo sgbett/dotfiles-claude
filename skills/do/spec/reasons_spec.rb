@@ -25,7 +25,7 @@ RSpec.describe Do::Reasons do
   it 'lists why record closes holds an issue open apart from any stop or ask' do
     expect(described_class::HELD)
       .to eq(%i[unverified_boxes unverified_items open_elsewhere untrusted_elsewhere not_in_ledger boxes_changed
-                boxes_ambiguous waiting_discovery waiting_blocked sub_issue_open])
+                boxes_ambiguous waiting_discovery waiting_blocked sub_issue_open sub_issue_closed_author_untrusted])
     expect(described_class::HELD & described_class::ALL).to be_empty
   end
 
@@ -59,6 +59,22 @@ RSpec.describe Do::Reasons do
 
     expect(described_class::PREFLIGHT_STOPS).to include(*stops)
     expect(described_class::PREFLIGHT_ASKS + described_class::RECORD).not_to include(*stops)
+  end
+
+  it "covers a cloud session, where /do doesn't run, and the owner's machine, where the user logs in, in the one " \
+     'message for a host gh is not logged in to' do
+    message = described_class::MESSAGES[:host_not_logged_in]
+
+    expect(message).to include("/do runs only on the owner's own machine, a Remote Control session included",
+                               'in a cloud session the run ends here, and logging in there is not the way on',
+                               "On the owner's machine, the user logs in with gh auth login --hostname <host>")
+    expect([described_class::PREFLIGHT_STOPS, described_class::RECORD_STOPS]).to all(include(:host_not_logged_in))
+  end
+
+  it 'says a discovery anywhere above the issue stops it, and which fields name the nearest' do
+    expect(described_class::MESSAGES[:parent_discovery])
+      .to start_with("The issue's parent, or an issue further up, is labelled discovery")
+      .and include('discovery_above', 'session_only.discovery_above')
   end
 
   it 'has the user run /do owner/repo#N when a bare number has no origin, as a run never changes its issue' do

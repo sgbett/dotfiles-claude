@@ -126,7 +126,7 @@ RSpec.describe 'skills/do/bin/record' do
 
     expect([exit_code, JSON.parse(stdout), shim.calls.length])
       .to eq([0, { 'status' => 'proceed', 'target' => 'ledger', 'flipped' => ['L1'], 'already' => [],
-                   'dry_run' => true }, 2])
+                   'waiting' => [], 'dry_run' => true }, 2])
   end
 
   it 'ticks the ledger in place: a fresh read, the write, then the read back' do

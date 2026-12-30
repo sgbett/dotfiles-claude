@@ -7,8 +7,8 @@ require_relative 'visibility'
 module Do
   # One issue's facts as /do's rules read them, for every script: who is
   # trusted, what GitHub text may name, which comment is the ledger,
-  # whether the issue or its parent is a discovery, whether it waits on
-  # another and which of its sub-issues wait to be built.
+  # whether the issue or one above it is a discovery, whether it waits on
+  # another, and which of its sub-issues are settled or wait to be built.
   class IssueView
     # GitHub compares label names ignoring case.
     DISCOVERY_LABEL = 'discovery'
@@ -22,7 +22,8 @@ module Do
       @ledger, @ignored_markers = locate_ledger
     end
 
-    # The issue's parent, a sub-issue or a blocker: may GitHub text name it?
+    # The issue's parent, one above it, a sub-issue or a blocker: may GitHub
+    # text name it?
     def nameable?(record)
       Visibility.nameable?(record.repository, query.repository)
     end
@@ -41,10 +42,18 @@ module Do
       discovery_label?(query.issue.labels)
     end
 
-    # Whether what the issue is part of is still open: a sub-issue made
-    # before its parent's question was reopened carries no label of its own.
+    # The parent alone, as facts reports it beside the parent's other fields;
+    # what stops a run is discovery_above.
     def parent_discovery?
       !query.parent.nil? && discovery_label?(query.parent.labels)
+    end
+
+    # The nearest issue above this one labelled discovery, its parent's
+    # record or an Ancestor, whatever its state; nil for none. What the issue
+    # is part of is then still open, though a sub-issue made before the
+    # question was reopened carries no label of its own.
+    def discovery_above
+      [query.parent, *query.ancestors].compact.find { |record| discovery_label?(record.labels) }
     end
 
     # Whether the issue has an open "blocked by" link. A closed one never
@@ -53,16 +62,27 @@ module Do
       query.open_blockers.positive?
     end
 
+    # Whether +record+, a sub-issue in this repository, needs nothing more: it
+    # is closed and its author trusted. Anyone can close an issue they wrote,
+    # so a stranger's closing says nothing of the work (#66).
+    def settled?(record)
+      !record.open? && trust.issue(record).trusted
+    end
+
     # Why +record+, a sub-issue, waits to be built: :waiting_discovery when
     # it is labelled discovery, :waiting_blocked while it has an open
-    # "blocked by" link. Only an open sub-issue here waits, as one elsewhere
-    # is never built here.
+    # "blocked by" link. Only one here that isn't settled waits, as one
+    # elsewhere is never built here.
     def waiting(record)
       raise ArgumentError, "not a sub-issue's record" if record.open_blockers.nil?
-      return [] unless here?(record) && record.open?
+      return [] if !here?(record) || settled?(record)
 
       [(:waiting_discovery if discovery_label?(record.labels)),
        (:waiting_blocked if record.open_blockers.positive?)].compact
+    end
+
+    def waiting?(record)
+      !waiting(record).empty?
     end
 
     # Whether +record+, a sub-issue, has an open sub-issue of its own, so is
@@ -76,7 +96,7 @@ module Do
     # The ledger's first item this run builds, past any sub-issue that
     # waits; nil without a ledger.
     def first_unbuilt
-      waiting = query.sub_issues.reject { |sub_issue| waiting(sub_issue).empty? }.map(&:number)
+      waiting = query.sub_issues.select { |sub_issue| waiting?(sub_issue) }.map(&:number)
       ledger&.first_unbuilt(except: waiting)
     end
 

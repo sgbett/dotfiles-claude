@@ -45,7 +45,7 @@ RSpec.describe Do::Tick do
       exit_code, output = tick_ledger('L1,L3') { expect_edit(ledger_path, before, after) }
 
       expect([exit_code, output]).to eq([0, { 'status' => 'proceed', 'target' => 'ledger', 'flipped' => %w[L1 L3],
-                                              'already' => [], 'dry_run' => false }])
+                                              'already' => [], 'waiting' => [], 'dry_run' => false }])
       expect(after.lines - before.lines).to eq(["- [x] **L1 One.**\n", "- [x] **L3 Three.**\n"])
     end
 
@@ -93,6 +93,85 @@ RSpec.describe Do::Tick do
       expect([exit_code, output.values_at('reason', 'target', 'lines')])
         .to eq([2, ['ambiguous_checkbox', 'ledger', [10]]])
       expect(gh_writes).to eq([])
+    end
+  end
+
+  describe 'a ledger box whose sub-issue waits to be built' do
+    let(:upstream) { 'example-owner/upstream' }
+
+    # The recorded issue with sub-issues +nodes+ and a ledger of L1 and a box
+    # for each, #31's marked +mark+.
+    def waiting_response(*nodes, mark: ' ')
+      record_response(ledger: "- [ ] **L1 One.**\n- [#{mark}] #31 A\n- [ ] #32 B\n- [ ] #{upstream}#5 C\n") do |issue|
+        issue['subIssues'] = connection(nodes)
+      end
+    end
+
+    # Ticks +ids+ in +response+'s ledger, expecting one write that ticks only
+    # the boxes starting with each of +ticked+, or no write for none.
+    def tick_past(response, ids, ticked: [])
+      before = ledger_text(response)
+      after = ticked.reduce(before) { |text, start| text.sub("- [ ] #{start}", "- [x] #{start}") }
+      tick_ledger(ids, response) { expect_edit(ledger_path, before, after) unless after == before }
+    end
+
+    def waiting(*reasons, ticked: false)
+      [{ 'reference' => '#31', 'reasons' => reasons, 'ticked' => ticked }]
+    end
+
+    it 'is left unticked, the others ticked and it named with why: a discovery, one with an open blocker, or ' \
+       "an untrusted author's, though closed" do
+      stranger = authored_by('example-stranger', association: 'NONE')
+      nodes = { blocked_node(31, labels: ['discovery']) => %w[waiting_discovery],
+                blocked_node(31, open: 1) => %w[waiting_blocked],
+                blocked_node(31, labels: ['discovery'], states: ['OPEN']) => %w[waiting_discovery waiting_blocked],
+                blocked_node(31, open: 1, by: stranger).merge('state' => 'CLOSED') => %w[waiting_blocked] }
+
+      nodes.each do |node, reasons|
+        exit_code, output = tick_past(waiting_response(node, blocked_node(32)), 'L1,#31,#32', ticked: ['**L1', '#32'])
+
+        expect([exit_code, output]).to eq([0, { 'status' => 'proceed', 'target' => 'ledger', 'flipped' => %w[L1 #32],
+                                                'already' => [], 'waiting' => waiting(*reasons), 'dry_run' => false }])
+      end
+    end
+
+    it 'is named as ticked, and left so, when it is ticked already' do
+      response = waiting_response(blocked_node(31, open: 1), mark: 'x')
+      exit_code, output = tick_past(response, '#31,L1', ticked: ['**L1'])
+
+      expect([exit_code, output.values_at('flipped', 'already', 'waiting')])
+        .to eq([0, [['L1'], [], waiting('waiting_blocked', ticked: true)]])
+    end
+
+    it 'goes on, writing nothing, when every box named waits' do
+      exit_code, output = tick_past(waiting_response(blocked_node(31, open: 1)), '#31')
+
+      expect([exit_code, output.values_at('status', 'flipped', 'waiting'), gh_writes])
+        .to eq([0, ['proceed', [], waiting('waiting_blocked')], []])
+    end
+
+    it 'is named on a dry run too' do
+      exit_code, output = tick_ledger('L1,#31', waiting_response(blocked_node(31, open: 1)), dry_run: true)
+
+      expect([exit_code, output.values_at('flipped', 'waiting', 'dry_run')])
+        .to eq([0, [['L1'], waiting('waiting_blocked'), true]])
+    end
+
+    it "is ticked once it no longer waits: its label gone, its blockers closed, or closed itself, a trusted author's" do
+      closed = blocked_node(31, labels: ['discovery'], open: 1).merge('state' => 'CLOSED')
+
+      [blocked_node(31, labels: ['project:hlr']), blocked_node(31, states: ['CLOSED']), closed].each do |node|
+        output = tick_past(waiting_response(node), '#31', ticked: ['#31']).last
+
+        expect(output.values_at('flipped', 'waiting')).to eq([['#31'], []])
+      end
+    end
+
+    it 'is ticked as any other for one in another repository, which is never built here' do
+      elsewhere = blocked_node(5, upstream, labels: ['discovery'], open: 1)
+      output = tick_past(waiting_response(elsewhere), "#{upstream}#5", ticked: ["#{upstream}#5"]).last
+
+      expect(output.values_at('flipped', 'waiting')).to eq([["#{upstream}#5"], []])
     end
   end
 
@@ -179,10 +258,13 @@ RSpec.describe Do::Tick do
   # Only preflight facts stops on what the issue is; a record call runs
   # inside a run facts has cleared, and stopping it could strand pushed work.
   describe 'an issue preflight facts would stop on' do
-    it 'ticks a discovery-labelled or blocked issue as any other' do
+    it 'ticks a discovery-labelled or blocked issue, or one with a discovery above it, as any other' do
+      parent = issue_node(20, recorded_repository)
       before = "#{Do::Testing::RecordCalls::MARKER}#{ledger}"
       after = before.sub('- [ ] **L1 One.**', '- [x] **L1 One.**')
       changes = [->(issue) { issue['labels'] = connection([{ 'name' => 'discovery' }]) },
+                 ->(issue) { issue['parent'] = issue_node(20, recorded_repository, labels: ['discovery']) },
+                 ->(issue) { issue['parent'] = beneath(parent, ancestor_node(10, labels: ['discovery'])) },
                  ->(issue) { block!(issue, 1, [blocker_node(30)]) }]
 
       changes.each do |change|
