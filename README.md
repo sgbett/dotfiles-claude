@@ -10,7 +10,7 @@ Personal configuration for [Claude Code](https://claude.ai/code).
 - `mcp/` - Custom MCP servers
   - `ruby-fetch/` - Ruby-based web fetch server
 - `commands/` - Custom slash commands
-  - `project/` - `/project:generate`
+  - `project/` - `/project:create`
   - Standalone: `/transcript`, `/dotfiles-setup`, `/deslop`, `/config-cleaner`
 - `vendor/` - Vendored repos (gitignored)
   - `ai-software-architect/` - [bettison-org/ai-software-architect](https://github.com/bettison-org/ai-software-architect), a fork of [codenamev/ai-software-architect](https://github.com/codenamev/ai-software-architect), pinned by `scripts/vendor-setup.sh` (to review and bump the pin, see [SETUP.md](SETUP.md#reviewing-and-bumping-the-pin))
