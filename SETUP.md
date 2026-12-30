@@ -23,7 +23,7 @@ Then, from `~/.claude` and before you stage anything:
 
 1. Install the skills' Ruby with mise, as the [prerequisites of `/dotfiles-setup`](commands/dotfiles-setup.md#prerequisites) say.
 2. Run `./scripts/vendor-setup.sh` (see [Vendor dependencies](#vendor-dependencies)).
-3. Register the `ruby-fetch` MCP server: `claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb`.
+3. Register the `ruby-fetch` MCP server: `claude mcp add --scope user ruby-fetch -- mise -C ~/.claude exec -- ruby ~/.claude/mcp/ruby-fetch/server.rb`.
 4. Link the non-code project conventions, as [Step 7](commands/dotfiles-setup.md#step-7-link-non-code-project-conventions) does.
 5. Configure the settings filter and install the hook, as [Step 9](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) does.
 

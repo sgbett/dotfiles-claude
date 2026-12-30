@@ -7,7 +7,7 @@ A Ruby MCP (Model Context Protocol) server providing flexible web fetching with 
 Register it for every project, then restart Claude Code:
 
 ```bash
-claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb
+claude mcp add --scope user ruby-fetch -- mise -C ~/.claude exec -- ruby ~/.claude/mcp/ruby-fetch/server.rb
 ```
 
 ## Tool: fetch_url

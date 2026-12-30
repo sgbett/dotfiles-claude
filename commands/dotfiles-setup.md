@@ -15,7 +15,7 @@ The user must have already cloned the repository to a location other than `~/.cl
 git clone https://github.com/sgbett/dotfiles-claude ~/repos/dotfiles-claude
 ```
 
-The Skills component needs [mise](https://mise.jdx.dev) and the Ruby in the clone's `.ruby-version`, since most skills' scripts are Ruby. mise reads that file only when its `idiomatic_version_file_enable_tools` setting includes `ruby`. From the clone:
+The Skills and MCP servers components need [mise](https://mise.jdx.dev) and the Ruby in the clone's `.ruby-version`, which their scripts run on. mise reads that file only when its `idiomatic_version_file_enable_tools` setting includes `ruby`. From the clone:
 
 ```bash
 mise settings get idiomatic_version_file_enable_tools
@@ -105,8 +105,10 @@ Use `-RP`, never `-r`: `-P` copies symlinks as symlinks, whereas macOS `cp -r` f
 **MCP servers** also need registering. Unless `claude mcp get ruby-fetch` finds it already:
 
 ```bash
-claude mcp add --scope user ruby-fetch -- ruby ~/.claude/mcp/ruby-fetch/server.rb
+claude mcp add --scope user ruby-fetch -- mise -C ~/.claude exec -- ruby ~/.claude/mcp/ruby-fetch/server.rb
 ```
+
+Through mise, the server runs on `~/.claude`'s Ruby rather than whichever `ruby` the current project chooses.
 
 ### Step 6: Set Up Vendored Skills
 
@@ -168,9 +170,19 @@ Would you like to set up git tracking for ~/.claude?
 This lets you sync changes with the dotfiles-claude repo.
 ```
 
-If `~/.claude/.git` already exists, go to Step 9: the reset below would move that clone's branch and drop any commits it hasn't pushed.
+If `~/.claude/.git` already exists, don't run the block below: its reset would move that clone's branch and drop any commits it hasn't pushed. An install made before this step restored `.gitignore` may lack it, so run `[ -e .gitignore ] || git restore -- .gitignore` from `~/.claude`, then only the check in 3. If it lists missing files, show them to the user, who may have left them out on purpose. Then go to Step 9.
 
-Otherwise, if yes:
+Otherwise, if yes, first look for links and files of the user's own where the repository has a folder:
+
+```bash
+git -C <source> ls-tree -rd --name-only HEAD | while IFS= read -r d; do
+  p="$HOME/.claude/$d"
+  [ -L "$p" ] || { [ -e "$p" ] && [ ! -d "$p" ]; } && echo "$p"
+done
+```
+
+If it prints any, don't set up git tracking: git can't hold both, so staging the user's would delete the repository's files under that path. Show them the paths; tracking has to wait until they move them. If it prints nothing:
+
 ```bash
 cd ~/.claude
 git init
@@ -183,7 +195,7 @@ git branch --set-upstream-to=origin/master master
 
 The index now holds the whole repository, so every file Step 5 didn't copy counts as deleted, and `git add -A` or `git commit -a` would delete it from the repository. Before anything is staged:
 
-**1. Leave out the components the user left out.** Skip this when they installed everything. A sparse checkout keeps those paths out of the working tree, including files added to them later, and doesn't touch the user's own files there. Pass one `'!/<path>'` for each path in the table's row for that component, with a trailing `/` on a directory, but never `.gitignore`, which keeps private files out of the repository. Without Skills, add `'!/scripts/hooks/'` too: the hook needs `skills/` and would stop every commit. Without Agents and Skills, for example:
+**1. Leave out the components the user left out in Step 3 or chose to Skip in Step 4.** With none, go to 2. A sparse checkout keeps those paths out of the working tree, including files added to them later. Where the user already has files in one, ask first: git keeps a file that differs from the repository's, but removes one that is identical, now or at a later pull. Pass one `'!/<path>'` for each path in the table's row for that component, with a trailing `/` on a directory, but never `.gitignore`, which keeps private files out of the repository. Without Skills, add `'!/scripts/hooks/'` too: the hook needs `skills/` and would stop every commit. Without Agents and Skills, for example:
 
 ```bash
 git sparse-checkout set --no-cone '/*' '!/agents/' '!/skills/' '!/.ruby-version' '!/scripts/vendor-setup.sh' '!/scripts/hooks/'
@@ -191,21 +203,22 @@ git sparse-checkout set --no-cone '/*' '!/agents/' '!/skills/' '!/.ruby-version'
 
 It warns about paths "not up to date" where the user has their own version of a file; those are left as they are.
 
-**2. Restore the rest,** such as `.gitignore`, `.gitattributes` and `scripts/hooks/pre-commit`, which belong to no component or weren't copied. It restores only missing files, never one that is there:
+**2. Restore the rest,** such as `.gitignore`, `.gitattributes` and `scripts/hooks/pre-commit`, which belong to no component or weren't copied. `checkout-index` never replaces what is there, where `git restore` would swap a linked folder for a real one:
 
 ```bash
-git ls-files -d -z | git restore --pathspec-from-file=- --pathspec-file-nul
+git ls-files -d -z | git checkout-index -u -z --stdin
 ```
 
-**3. Check.** The first two lines print nothing when all is well:
+**3. Check.** Only the last line prints anything when all is well:
 
 ```bash
 git ls-files -d
 for f in .credentials.json history.jsonl projects/x; do git check-ignore -q "$f" || echo "$f isn't ignored"; done
+git show origin/master:.gitignore | grep -vE '^(#|$)' | grep -vxFf .gitignore
 git status --short
 ```
 
-If a private file isn't ignored, the user kept a `.gitignore` of their own: stop, and ask them to add the repository's entries before anything is staged. Show them the status: it should list only files they kept or added themselves. Anything else means the source clone is behind `origin/master`, so pull it and copy those files again.
+If the second or third line prints anything, the user kept a `.gitignore` of their own, and private files could be staged: stop, and ask them to add the entries it lacks before anything is staged. Show them the status: it should list only files they kept or added themselves. A `settings.json` of their own is among them, and any key it holds under `env` would be committed with it. Anything else means the source clone is behind `origin/master`, so pull it and copy those files again.
 
 ### Step 9: Configure the Settings Filter and the Hook
 
