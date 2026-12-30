@@ -36,6 +36,10 @@ tmp/
 # Session transcripts (exported conversations)
 transcripts/
 
+# /zendesk sample-export's default output (customer tickets), wherever it was run
+sample-export-*.json
+sample-export-*.cursor
+
 # Local applications/tools
 apps/
 
