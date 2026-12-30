@@ -30,6 +30,8 @@ apt install git-filter-repo
 
 ## Workflow
 
+Stop at any error: later steps may not notice it.
+
 ### Step 1: Verify Prerequisites
 
 ```bash
@@ -45,7 +47,7 @@ git worktree list --porcelain | sed -n 's/^worktree //p' |
   while IFS= read -r w; do echo "$w"; git -C "$w" status --short; done
 ```
 
-**If the remote lacks any of it:** Show it to the user: the purge works on a fresh clone of the remote, so leaves it out. Stop until they've pushed whatever should be purged with the rest, never `security/`. Check it for secrets first: one the remote hasn't seen is rewritten locally, never pushed. With no remote, have them commit it all, stashes included, and go on.
+**If the remote lacks any of it:** Show it to the user: the purge works on a fresh clone of the remote, so leaves it out. Stop until they've pushed whatever should be purged with the rest, never `security/`. Check it for secrets first: one the remote hasn't seen is rewritten locally, never pushed. With no remote, the fetch fails: have them commit it all, stashes included, and go on.
 
 ### Step 2: Back Up the Remote and Scan Its History
 
@@ -58,7 +60,7 @@ URL=$(git remote get-url --push origin) &&
   git -C ../repo-backup-20260118 fsck --connectivity-only
 ```
 
-If that fails, stop. A separate fetch repository needs its own purge. A remote with another name takes the place of `origin` in the checkout. With no remote, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
+A separate fetch repository needs its own purge. A remote with another name takes the place of `origin` in the checkout. With no remote, use `.` as the URL and skip Step 10's push: the purge clone becomes the remote.
 
 Scan the mirror, since the checkout may lack some of its refs: run `/repo-security-scan --history` there, Step 7 only as it has no files checked out, with the report in the checkout's `security/` and its `.gitleaks.toml`, if any, as `--config`. If the run ends before Step 7 below, delete the mirror.
 
@@ -96,7 +98,6 @@ Secrets found in git history:
 Files to remove:
   - certs/server.key (added in abc123, 15 commits ago)
   - config/.env (added in def456, 42 commits ago)
-  - secrets/credentials.json (removed in ghi789, but still in history)
 
 Patterns to scrub:
   - API key "sk-abc123..." found in 3 commits
@@ -166,10 +167,7 @@ git clone --mirror --no-local --ref-format=reftable -c remote.origin.pushurl=non
 ```bash
 cd ../repo-purge-20260118 || exit 1
 
-# Specific files
 git-filter-repo --invert-paths --path certs/server.key --path config/.env
-
-# By pattern
 git-filter-repo --invert-paths --path-glob '*.pem' --path-glob '*.key'
 ```
 
@@ -196,10 +194,10 @@ cd ../repo-purge-20260118 || exit 1
 git cat-file --batch --batch-all-objects --buffer | LC_ALL=C grep -aoF -e 'sk-abc123def456ghi789jkl012mno345pqr678' -e 'hunter2' -e 'mongodb://user:pass@host:27017/db'
 
 # Files
-git log --all --full-history --oneline -- certs/server.key config/.env
+git log --all --full-history --oneline --name-only -- certs/server.key config/.env
 ```
 
-Both must print nothing, not even an error; neither sees inside compressed, encoded or UTF-16 files. Then scan this clone as in Step 2, in a new report, and take anything found back to Step 8.
+Run both in the backup first, where each secret and file must turn up. Here both must print nothing, not even an error; neither sees inside compressed, encoded or UTF-16 files. Then scan this clone as in Step 2, in a new report, and take anything found back to Step 8.
 
 ### Step 10: Post-Purge Instructions
 
@@ -218,7 +216,7 @@ Purged from history:
 ⚠️  REQUIRED NEXT STEPS:
 
 1. ROTATE ALL EXPOSED CREDENTIALS
-   The secrets were public. Assume they are compromised.
+   Assume the secrets are compromised.
    - [ ] Rotate API key sk-abc123...
    - [ ] Change password for database
 
@@ -240,9 +238,9 @@ Purged from history:
    "stale info" means somebody has pushed since the backup and nothing
    was replaced: delete both clones and start again from Step 2.
 
-   Each ref printed after the push still has the old history; none means
-   done. If the backup has it at that hash and the purge clone lacks it,
-   delete it:
+   Each ref printed after the push still has the old history; none, and
+   no error, means done. If the backup has it at that hash and the purge
+   clone lacks it, delete it:
 
    git push --force-with-lease=<ref>:<hash> "$URL" :<ref>
 
@@ -295,10 +293,6 @@ Write to `security/YYYYMMDD-purge.md`:
 |---------|-------------|-------------|
 | sk-abc123... | [REDACTED_API_KEY] | 3 |
 | Database password | [REDACTED_PASSWORD] | 2 |
-
-## Statistics
-
-- Rewritten: 847 commits, 5 branches, 12 tags
 
 ## Backup
 
