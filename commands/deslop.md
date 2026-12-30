@@ -216,9 +216,9 @@ validate_email(email)
 
 #### Recommendations
 
-1. Extract `validate_email()` helper (DRY - affects 2 locations)
-2. Replace magic numbers with named constants (Self-Documenting - affects 4 locations)
-3. Consider splitting `UserManager` into `UserService` and `UserRepository` (SRP - optional, low priority)
+1. Split `UserManager` into `UserService` and `UserRepository` (SRP - one class holds both business rules and storage)
+2. Extract `validate_email()` helper (DRY - affects 2 locations)
+3. Replace magic numbers with named constants (Self-Documenting - affects 4 locations)
 
 ## Coding Principles Reference
 
@@ -1797,7 +1797,7 @@ logger = Logger(FileWriter(), [EncryptionFilter(), CompressionFilter()])
 2. **Prototyping**: Flexibility over structure
 3. **Performance-critical paths**: Abstractions add indirection
 4. **Single implementations**: Don't create interfaces for classes that won't have alternatives
-5. **Early development**: Wait for patterns to emerge (Rule of Three)
+5. **Early development**: Separate distinct responsibilities from the start, but let abstractions wait for patterns to emerge (Rule of Three)
 
 ### Detection Checklist
 
@@ -2898,13 +2898,11 @@ Clean the campground, not the entire forest.
 
 # ✅ Correct - Cleaned up the file you're actually working in
 def process_order(order_id: int) -> Order:
-    # While adding this method, noticed and fixed:
-    # - Renamed 'o' to 'order'
-    # - Removed unused import
-    # - Fixed inconsistent indentation
     order = self.repository.get(order_id)
     return self.apply_discount(order)
 ```
+
+Here `o` became `order`, an unused import went and the indentation was fixed: the commit message says so, not a comment.
 
 Scope cleanup to files you're already touching. Issues elsewhere? Create a ticket.
 
@@ -2945,9 +2943,6 @@ def add_discount(order):
 
 # ✅ Correct - Boy Scout approach
 def add_discount(order: Order) -> Order:
-    # Cleaned up while adding feature:
-    # - Renamed variables for clarity
-    # - Extracted magic number to constant
     DISCOUNT_RATE = 0.1
     discount = order.total * DISCOUNT_RATE
     order.total = order.total - discount
