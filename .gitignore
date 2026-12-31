@@ -81,7 +81,8 @@ state/
 /jobs/
 
 # Other private or machine-local state (code.claude.com/docs/en/claude-directory):
-# attachments, logs, transcripts to send, organisation policy, account details
+# attachments, logs, transcripts to send, organisation policy, account details,
+# and the tokens channels, Desktop SSH and editor connections use
 /uploads/
 /image-cache/
 /child-logs/
@@ -92,3 +93,7 @@ state/
 /remote-settings*.json
 /policy-limits.json*
 /.claude.json*
+/.config.json*
+/channels/
+/ide/
+/remote/
