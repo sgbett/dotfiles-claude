@@ -1,10 +1,10 @@
 # Claude Code Configuration
 
-Personal configuration for [Claude Code](https://claude.ai/code).
+Personal configuration for [Claude Code](https://claude.ai/code), laid out as the `~/.claude` folder it is cloned to. Read it and borrow from it; it isn't packaged for anyone else to install.
 
 ## Contents
 
-- `settings.json` - MCP server configuration
+- `settings.json` - Permissions, model and other settings
 - `profiles/` - Shareable practice bundles: `git-workflow.md`, `work-organisation.md` and `fork-and-pull.md`, imported by `CLAUDE.md`; `open-university.md`, imported by OU study projects; `profiles/git-workflow/` holds the git profile's enforcement assets (ruleset templates, setup runbook)
 - `agents/` - Sub-agent definitions (`white-hat`, `technical-analyst`)
 - `mcp/` - Custom MCP servers
@@ -18,6 +18,9 @@ Personal configuration for [Claude Code](https://claude.ai/code).
   - Architecture skills → ai-software-architect (`/setup-architect`, `/architecture-review`, `/specialist-review`, etc.)
   - Custom skills: `/new-project-rails`, `/repo-security-*`, etc.
 - `playbooks/` - Formalised procedures
+- `docs/` - Reference guides and design records
+- `scripts/` - The vendor setup, the settings filter and the commit hook
+- `security/` - Where `/repo-security-scan` writes its reports (gitignored)
 
 ## What Claude Code Auto-Loads
 
@@ -42,10 +45,7 @@ Everything else requires explicit action:
 
 ## Setup
 
-See **[SETUP.md](SETUP.md)** for installation options:
-
-- **Option A:** Clone directly to `~/.claude` (for contributors)
-- **Option B:** Use `/dotfiles-setup` command (for users) — selective installation with collision handling
+Clone it to `~/.claude`, then run `/dotfiles-setup` for what the clone can't carry. See **[SETUP.md](SETUP.md)**.
 
 ## What's NOT Tracked
 

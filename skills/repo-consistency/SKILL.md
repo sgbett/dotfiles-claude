@@ -105,28 +105,18 @@ find commands -name "*.md" -type f | sed 's|commands/||;s|\.md$||'
 
 ### 4. Setup Documentation Accuracy
 
-Verify `SETUP.md` accurately reflects repo contents:
-
-```bash
-# What SETUP.md says gets installed
-grep -A 20 "What gets installed" SETUP.md
-
-# What actually exists
-ls -la *.md
-ls -d */ 2>/dev/null
-```
+Verify `SETUP.md` and `commands/dotfiles-setup.md` against the repository:
 
 **Check:**
-- All items listed in "What gets installed" exist
-- No major items missing from the list
-- `.gitignore` entries match "What gets preserved"
+- Every path, script and command they name exists
+- `/dotfiles-setup` has a step for everything a fresh clone needs that isn't tracked
 
 ### 5. README Accuracy
 
 Verify `README.md` is current:
 
 **Check:**
-- Directory structure matches description
+- Contents lists every top-level directory, and nothing that is gone or gitignored, bar `vendor/`
 - Setup instructions point to correct files
 - Links are valid
 
@@ -344,11 +334,11 @@ Checks documentation consistency across the repository.
 2. Update the reference to correct path
 3. Remove the reference if obsolete
 
-### Stale Setup Instructions
+### Stale Contents Entry
 
-**Found:** `SETUP.md` lists `specs/` in "What gets installed" but `specs/` is now gitignored
+**Found:** `README.md` lists `specs/` in its Contents but `specs/` is now gitignored
 
-**Fix:** Remove `specs/` from the "What gets installed" table
+**Fix:** Remove `specs/` from Contents
 
 ## Notes
 
