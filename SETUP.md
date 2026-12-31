@@ -163,7 +163,7 @@ It is there to catch drift made by accident, not to defeat a workaround: an edit
 | `mcp/` | Custom MCP servers (registered with `claude mcp add`) |
 | `playbooks/` | Formalised procedures |
 | `docs/` | Reference documentation |
-| `.ruby-version` | The Ruby the skills' scripts run on, which mise reads (installed with `skills/`) |
+| `.ruby-version` | The Ruby the skills' scripts and `ruby-fetch` run on, which mise reads (installed with `skills/` or `mcp/`) |
 
 ## What gets preserved
 

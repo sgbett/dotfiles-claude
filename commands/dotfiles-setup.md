@@ -57,7 +57,7 @@ Ask with AskUserQuestion whether to install everything (recommended) or choose. 
 | Agents | `agents/` | Sub-agent definitions (white-hat, technical-analyst) |
 | Skills | `skills/`, `.ruby-version`, `scripts/vendor-setup.sh` | User-level skills (/new-project-rails, etc.), the Ruby their scripts run on, and the script that clones the vendored architecture skills |
 | Commands | `commands/` | Custom slash commands |
-| MCP servers | `mcp/` | Custom MCP servers (ruby-fetch) |
+| MCP servers | `mcp/`, `.ruby-version` | Custom MCP servers (ruby-fetch) and the Ruby they run on |
 | Playbooks | `playbooks/` | Formalised procedures |
 | Documentation | `docs/`, `SKILLS.md`, `NEW-PROJECT-RAILS.md` | Reference docs |
 
@@ -80,7 +80,7 @@ For directories, offer these options. For individual files, Replace or Skip.
 
 ### Step 5: Install Components
 
-Copy selected components based on collision resolution:
+Copy selected components based on collision resolution. Write `<component>` without the table's trailing slash: with it, macOS `cp` spills the folder's contents into `~/.claude`, and `rm -rf` can follow a linked folder and empty it.
 
 ```bash
 # Replace - remove existing first
@@ -100,7 +100,7 @@ Use `-RP`, never `-r`: `-P` copies symlinks as symlinks, whereas macOS `cp -r` f
 - If exists and same: skip silently
 - If doesn't exist: copy
 
-`.ruby-version` and `scripts/vendor-setup.sh` (parts of Skills) are handled the same way, the script into `~/.claude/scripts/` (`mkdir -p` it first).
+`.ruby-version` (part of Skills and of MCP servers) and `scripts/vendor-setup.sh` (part of Skills) are handled the same way, the script into `~/.claude/scripts/` (`mkdir -p` it first).
 
 **MCP servers** also need registering. Unless `claude mcp get ruby-fetch` finds it already:
 
@@ -172,16 +172,20 @@ This lets you sync changes with the dotfiles-claude repo.
 
 If `~/.claude/.git` already exists, don't run the block below: its reset would move that clone's branch and drop any commits it hasn't pushed. An install made before this step restored `.gitignore` may lack it, so run `[ -e .gitignore ] || git restore -- .gitignore` from `~/.claude`, then only the check in 3. If it lists missing files, show them to the user, who may have left them out on purpose. Then go to Step 9.
 
-Otherwise, if yes, first look for links and files of the user's own where the repository has a folder:
+Otherwise, if yes, first look for links and files of the user's own where the repository has a folder, and folders of theirs where it has a file or a link:
 
 ```bash
-git -C <source> ls-tree -rd --name-only HEAD | while IFS= read -r d; do
-  p="$HOME/.claude/$d"
-  [ -L "$p" ] || { [ -e "$p" ] && [ ! -d "$p" ]; } && echo "$p"
+git -C <source> fetch -q origin
+git -C <source> ls-tree -rt origin/master | while read -r mode type hash name; do
+  p="$HOME/.claude/$name"
+  case $type in
+    tree) [ -L "$p" ] || { [ -e "$p" ] && [ ! -d "$p" ]; } ;;
+    *) [ -d "$p" ] && [ ! -L "$p" ] ;;
+  esac && echo "$p"
 done
 ```
 
-If it prints any, don't set up git tracking: git can't hold both, so staging the user's would delete the repository's files under that path. Show them the paths; tracking has to wait until they move them. If it prints nothing:
+If it prints any, don't set up git tracking: git can't hold both, so staging the user's would delete the repository's files at that path. Show them the paths; tracking has to wait until they move them. If it prints nothing:
 
 ```bash
 cd ~/.claude
@@ -195,10 +199,10 @@ git branch --set-upstream-to=origin/master master
 
 The index now holds the whole repository, so every file Step 5 didn't copy counts as deleted, and `git add -A` or `git commit -a` would delete it from the repository. Before anything is staged:
 
-**1. Leave out the components the user left out in Step 3 or chose to Skip in Step 4.** With none, go to 2. A sparse checkout keeps those paths out of the working tree, including files added to them later. Where the user already has files in one, ask first: git keeps a file that differs from the repository's, but removes one that is identical, now or at a later pull. Pass one `'!/<path>'` for each path in the table's row for that component, with a trailing `/` on a directory, but never `.gitignore`, which keeps private files out of the repository. Without Skills, add `'!/scripts/hooks/'` too: the hook needs `skills/` and would stop every commit. Without Agents and Skills, for example:
+**1. Leave out the components the user left out in Step 3 or chose to Skip in Step 4.** This means whole components: a single file of their own that they kept needs nothing. With none, go to 2. A sparse checkout keeps those paths out of the working tree, including files added to them later. Where the user already has files in one, ask first: git keeps a file that differs from the repository's, but removes one that is identical, now or at a later pull. Pass one `'!/<path>'` for each path in the table's row for that component, with a trailing `/` on a directory, but never `.gitignore`, which keeps private files out of the repository. Leave out `.ruby-version` only when both Skills and MCP servers are left out. Without Skills, add `'!/scripts/hooks/'` too: the hook needs `skills/` and would stop every commit. Without Agents and Skills, for example:
 
 ```bash
-git sparse-checkout set --no-cone '/*' '!/agents/' '!/skills/' '!/.ruby-version' '!/scripts/vendor-setup.sh' '!/scripts/hooks/'
+git sparse-checkout set --no-cone '/*' '!/agents/' '!/skills/' '!/scripts/vendor-setup.sh' '!/scripts/hooks/'
 ```
 
 It warns about paths "not up to date" where the user has their own version of a file; those are left as they are.
