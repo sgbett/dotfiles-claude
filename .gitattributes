@@ -4,7 +4,7 @@
 # checkout or a merge then writes the file back without it, so the filter also
 # puts it back, from the block it saves in .git/.
 # Warning: the filter's config and the copy of scripts/automode-filter it runs
-# live in .git/, which a fresh clone lacks; Step 9 of commands/dotfiles-setup.md
+# live in .git/, which a fresh clone lacks; step 6 of commands/dotfiles-setup.md
 # sets them up, and a change to the script takes effect only when it is re-run.
 # Warning: after an autoMode edit, git status shows settings.json modified with
 # an empty diff (git trusts the changed file size); git add settings.json clears

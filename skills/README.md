@@ -28,7 +28,7 @@ skills/
     spec/             specs, and fixtures/ with its README
 ```
 
-`bin/<name>` runs `ruby-launch`, which runs `lib/<name>.rb`. The stub finds `_support` beside the skill's real directory and reports a missing one as a tool failure; `/dotfiles-setup` installs `skills/` as one unit. After the preamble, an entry hands its code to the library, as `/do`'s `lib/record.rb` does:
+`bin/<name>` runs `ruby-launch`, which runs `lib/<name>.rb`. The stub finds `_support` beside the skill's real directory and reports a missing one as a tool failure; `skills/` is cloned as one unit. After the preamble, an entry hands its code to the library, as `/do`'s `lib/record.rb` does:
 
 ```ruby
 require_relative 'do/record'

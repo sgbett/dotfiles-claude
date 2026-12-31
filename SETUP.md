@@ -1,65 +1,23 @@
 # Setting up dotfiles-claude
 
-Two ways to install these dotfiles, depending on whether you want to manage them as a git repo.
+This is a personal `~/.claude`, laid out to be cloned there rather than installed from. On a new machine:
 
-## Option A: Clone directly into ~/.claude (recommended for contributors)
+1. Install git, [Claude Code](https://claude.ai/code), [mise](https://mise.jdx.dev) and `jq`, and for the skills that use GitHub, `gh`.
+2. Clone the repository to `~/.claude`. If that folder exists, close Claude Code and move it aside first, to a name not yet taken:
+   ```bash
+   mv ~/.claude ~/.claude.backup   # only if it exists
+   git clone https://github.com/sgbett/dotfiles-claude ~/.claude
+   ```
+3. Copy back what you want of your own from the old folder, such as `.credentials.json`, `history.jsonl` and `projects/`.
+4. Open Claude Code and run `/dotfiles-setup`, before you stage anything in `~/.claude`. It does what the clone can't: installs the skills' Ruby, clones the [vendored skills](#vendor-dependencies), registers the `ruby-fetch` MCP server, links the non-code project conventions, and sets up the settings filter and the [commit hook](#keeping-marked-documents-in-step).
 
-Clone the repository directly to `~/.claude`. This gives you a fully git-tracked configuration that you can push changes back to.
-
-```bash
-# Back up any existing config
-mv ~/.claude ~/.claude.backup
-
-# Clone directly
-git clone https://github.com/sgbett/dotfiles-claude ~/.claude
-
-# Restore any runtime data you want to keep
-cp ~/.claude.backup/.credentials.json ~/.claude/
-cp ~/.claude.backup/history.jsonl ~/.claude/
-cp -r ~/.claude.backup/projects ~/.claude/
-```
-
-Then, from `~/.claude` and before you stage anything:
-
-1. Install the skills' Ruby with mise, as the [prerequisites of `/dotfiles-setup`](commands/dotfiles-setup.md#prerequisites) say.
-2. Run `./scripts/vendor-setup.sh` (see [Vendor dependencies](#vendor-dependencies)).
-3. Register the `ruby-fetch` MCP server: `claude mcp add --scope user ruby-fetch -- mise -C ~/.claude exec -- ruby ~/.claude/mcp/ruby-fetch/server.rb`.
-4. Link the non-code project conventions, as [Step 7](commands/dotfiles-setup.md#step-7-link-non-code-project-conventions) does.
-5. Configure the settings filter and install the hook, as [Step 9](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) does.
-
-**Pros:** Full git integration, easy to contribute changes back
-**Cons:** Must back up/restore existing runtime data manually
-
----
-
-## Option B: Use /dotfiles-setup command (recommended for users)
-
-Clone the repository to your preferred location, then use the setup command to install components selectively.
-
-```bash
-# Clone to your repos folder
-git clone https://github.com/sgbett/dotfiles-claude ~/repos/dotfiles-claude
-
-# Open Claude Code and run the setup command
-claude
-/dotfiles-setup
-```
-
-The command will:
-1. Ask for your clone location
-2. Let you leave out components you don't want
-3. Handle collisions (replace/merge/skip)
-4. Clone the vendored architecture skills at their pin, when you install Skills (see [Vendor dependencies](#vendor-dependencies))
-5. Optionally set up git tracking, with the settings filter and the commit hook's dispatcher
-
-**Pros:** Selective installation, handles existing files gracefully, preserves runtime data
-**Cons:** Requires Claude Code to be running
+Sign-ins and secrets aren't in the repository: `gh auth login`, and what `/zendesk` and `/read-email` say they need.
 
 ---
 
 ## Vendor dependencies
 
-The architecture skills (`skills/architecture-review`, `skills/specialist-review` and the other symlinks into `vendor/`) come from [bettison-org/ai-software-architect](https://github.com/bettison-org/ai-software-architect), a fork of [codenamev/ai-software-architect](https://github.com/codenamev/ai-software-architect), at the commit pinned as `PIN` in `scripts/vendor-setup.sh`. The clone lives in `vendor/` (gitignored). After cloning, run:
+The architecture skills (`skills/architecture-review`, `skills/specialist-review` and the other symlinks into `vendor/`) come from [bettison-org/ai-software-architect](https://github.com/bettison-org/ai-software-architect), a fork of [codenamev/ai-software-architect](https://github.com/codenamev/ai-software-architect), at the commit pinned as `PIN` in `scripts/vendor-setup.sh`. The clone lives in `vendor/` (gitignored). `/dotfiles-setup` makes it with:
 
 ```bash
 ./scripts/vendor-setup.sh
@@ -119,7 +77,7 @@ chmod 755 "$hook"
 fi
 ```
 
-The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy. When that file is absent the commit goes ahead unchecked; when it is present but not executable the commit stops. Hooks and the settings filter run from copies in the git directory, except this in-step check, which is the committing worktree's own: every other hook stays in `.git/hooks` and keeps running, and the filter runs from the copy [Step 9 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-9-configure-the-settings-filter-and-the-hook) installs. That keeps a checkout from running a branch's hook or filter, but doesn't make an untrusted branch safe to check out in `~/.claude`, whose checked-out tree is the live configuration Claude Code loads, and committing on a branch runs that branch's check. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
+The dispatcher runs the committing worktree's own `scripts/hooks/pre-commit`, so each branch is checked by its own copy. When that file is absent the commit goes ahead unchecked; when it is present but not executable the commit stops. Hooks and the settings filter run from copies in the git directory, except this in-step check, which is the committing worktree's own: every other hook stays in `.git/hooks` and keeps running, and the filter runs from the copy [step 6 of `/dotfiles-setup`](commands/dotfiles-setup.md#step-6-configure-the-settings-filter-and-the-hook) installs. That keeps a checkout from running a branch's hook or filter, but doesn't make an untrusted branch safe to check out in `~/.claude`, whose checked-out tree is the live configuration Claude Code loads, and committing on a branch runs that branch's check. If the clone already has a `pre-commit` hook, merge the two by hand rather than overwrite it. Never set `core.hooksPath` for this: in the clone it would take every hook from the checked-out tree and stop `.git/hooks` being read, and with `--global` it would run this repository's hooks in every other one.
 
 **Markers.** Each copy is a block between two markers, each on a line of its own, that share a label of `a-z`, `0-9` and `-`. Markdown and Ruby files are read; no other kind is. A Markdown marker is indented three spaces at most, as a code fence is: one indented further is code, such as an example in a list item, and not a marker.
 
@@ -144,33 +102,3 @@ It is there to catch drift made by accident, not to defeat a workaround: an edit
 **Why it is built here** rather than taken from `slnc/ifchange`: there are two groups to keep, the repository already runs Ruby and `rspec`, and every commit would otherwise depend on an outside tool.
 
 **Limits.** It runs only locally, where it is installed: nothing checks a push or a pull request. It runs only when `git commit` makes the commit: a rebase, a cherry-pick and a clean `git merge` don't run pre-commit (a conflicted merge finished with `git commit` does), so a conflict resolved during a rebase lands unchecked. A branch older than the hook has no `scripts/hooks/`, so a worktree on one runs no check at all. An amend is judged against the commit it amends, so one that touches one side of a group fails, even when the amended commit changes both. A branch checked out from someone else's fork runs that branch's own check when you commit on it. It judges one commit at a time, so a block can leave its group in one commit and rejoin it in a later one with other text, and neither commit fails.
-
----
-
-## What gets installed
-
-| Item | Description |
-|------|-------------|
-| `CLAUDE.md` | Personal instructions loaded into every session |
-| `SKILLS.md` | Skills reference documentation |
-| `NEW-PROJECT-RAILS.md` | Rails project setup guide |
-| `settings.json` | Permissions, model and other settings |
-| `profiles/` | Practice bundles that `CLAUDE.md` imports |
-| `agents/` | Sub-agent definitions |
-| `skills/` | User-level skills (invoke with `/skill-name`) |
-| `scripts/vendor-setup.sh` | Clones the vendored architecture skills at their pin (installed and run with `skills/`) |
-| `commands/` | Custom slash commands |
-| `mcp/` | Custom MCP servers (registered with `claude mcp add`) |
-| `playbooks/` | Formalised procedures |
-| `docs/` | Reference documentation |
-| `.ruby-version` | The Ruby the skills' scripts and `ruby-fetch` run on, which mise reads (installed with `skills/` or `mcp/`) |
-
-## What gets preserved
-
-Your existing runtime data remains untouched (protected by `.gitignore`):
-- `.credentials.json` - Authentication credentials
-- `history.jsonl` - Command history
-- `cache/` - Cached data
-- `projects/` - Project-specific settings
-- `plugins/` - Installed plugins
-- `specs/` - Project specifications
