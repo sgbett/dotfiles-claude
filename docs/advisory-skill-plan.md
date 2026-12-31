@@ -1,7 +1,7 @@
 # Plan: `/advisory`, an embargoed security fix from draft advisory to fork PR
 
 **Date:** 2026-11-19, brought into line with #76 and `master`, and six gaps closed, on 2026-12-30
-**Status:** Agreed 19 Nov 2026. Delivered in one issue: the `skills/_support` moves first, then the skill. Worked after #66, which changes the same `/do` code (#78).
+**Status:** Agreed 19 Nov 2026. Delivered in one issue and two pull requests: the `skills/_support` moves first, then the skill. Revised on 31 Dec 2026 after the specialists' review: where [Revised after review](#revised-after-review) differs from another section, it wins.
 **Tracking:** [sgbett/dotfiles-claude#76](https://github.com/sgbett/dotfiles-claude/issues/76)
 **Target:** `~/.claude/skills/advisory/`, `skills/_support/`, `agents/white-hat-embargo.md`.
 
@@ -11,6 +11,7 @@ Design and implementation plan, settled with the owner on 2026-11-19. Example id
 
 - Problem
 - Decisions (made)
+- Revised after review
 - Name and argument
 - Stages
 - Records
@@ -66,6 +67,55 @@ The owner's decisions; the design works within them.
 - The owner agreed the word budget in the session on 2026-11-19: about 2,050 words for `/advisory`'s `SKILL.md`, about 3,260 with references under the counts-once clause, and about +20 for `/do`.
 
 **GitHub's behaviour** that the design relies on, which the live dry run (L18) confirms: a temporary private fork answers GraphQL and reports `isFork: false`, `parent: null`, `viewerPermission: ADMIN`; its PR has head and base inside the fork; `gh api repos/<o>/<r>/security-advisories/<GHSA>` returns `private_fork.full_name` and `state`, and also `summary`, `description`, `severity`, `cvss.vector_string`, `cve_id`, `cwe_ids`, `vulnerabilities[].{package, vulnerable_version_range, patched_versions, vulnerable_functions}`, `credits`, `submission`, `collaborating_users`; Actions don't run in the fork; GitHub refuses comments there. Untested: whether Copilot code review runs in a temporary fork. Merging and publishing are covered under Release integration.
+
+## Revised after review
+
+Eight specialists read the plan against `master` on 31 December 2026. This section holds what changed. Part 1's items below already carry it; Part 2's are brought into line before it is built, once the open calls at the end are answered.
+
+**Delivery**
+
+- **Two pull requests.** Part 1 changes only what `/do` already runs, and landing it alone means the next `/do` run tests the moved code before anything is built on it. Part 2 does nothing until it is invoked.
+- **Documentation goes with the code it describes,** so L17 is no longer an item.
+- **The main guard was checked first.** A commit made only in a temporary private fork isn't served through the public repository, by the API or the website, signed in or out (31 December 2026). L18 checks it again on its own fork.
+
+**What the scripts enforce**
+
+- **`record stage pr` runs before the push and the pull request.** Run afterwards, as first written, it would refuse only the record. It stops unless the branch's tip is the commit `qa` recorded and no finding is open. When `pr` is recorded and no pull request is open, a re-run opens it.
+- **Each stage from `poc` on records the branch and its tip.** `facts` gives them back with the stage to do next and the files to read for it, so a resume needs nothing from the conversation. `check` takes the recorded tip as known, or it would ask about the run's own unpushed commits.
+- **`record round` logs each review round and returns the count.** Otherwise the cap of five and the return to design are lost at compaction.
+- **`record` makes no network call,** as the reference already holds its key.
+- **`check` runs again immediately before every push,** and `SKILL.md` writes out the push and `gh pr create` in full, naming the fork.
+- **A note is fenced in the work file,** so a stage heading or an open fence inside one never reads as a stage.
+
+**Trust**
+
+- **The advisory's text is data always,** the working copy included, whoever wrote it: an invited collaborator can edit an owner's draft. `reporter_submitted` is no longer a switch; `facts` reports whether the advisory was submitted from outside (`submission` is present, or the author isn't the viewer) and whether it has collaborators. Package names, ranges and functions go under `github_text` too. The brief for stage 2 forbids running a reporter's code or opening its links.
+- **In the fork only the viewer is trusted.** An advisory's collaborators, who can include its reporter, can write to its fork. `check` stops on anyone else's pull request there, and asks when the branch's remote tip isn't the recorded one.
+- **No agent that sees the advisory is of a type with `memory:`,** so stage 1 uses a general-purpose agent, not `technical-analyst`. Dropping the line isn't enough, since any sub-agent can be given the project's memory: every brief carries the rule.
+- **`white-hat-embargo`** has its own name and description, `tools: Read, Bash`, and none of `white-hat.md`'s section on recording findings on GitHub.
+
+**Writes to GitHub**
+
+- **The advisory is updated by a script,** `record advisory --publish-text` or its like, which sends only the summary, description, severity or CVSS vector, CWE ids and vulnerabilities. The same endpoint accepts `state: published`, which can't be undone. It stops if GitHub's copy has changed since intake.
+- **Creating the fork and requesting a CVE are asynchronous.** Wait for the first (up to five minutes), and record the second, so that neither is asked for twice. A report still in `triage` is accepted by the owner first.
+- **The fork is brought up to date from the commit `check` names,** the public default branch's tip, never from `origin` or a local `master`.
+- **The pull request's title is held to the commit messages' rule,** as it can become public. Its description doesn't, because publishing deletes the fork.
+- **`cvss_severities` is read, not `cvss`,** which GitHub is retiring.
+
+**Simpler**
+
+- `fork_behind` covers any difference between the two tips. git refuses the push if the fork has moved on its own, so `fork_diverged` goes.
+- `--base` and `base_missing` go, since the base is always the fork's default branch. So do `--advisory-file`, as GitHub's text is written to the records directory, and `record stage`'s `--dry-run`.
+- `push_remote_not_this_repository`, which the shared code already returns, replaces `push_remote_not_private_fork`.
+- The `/copilot-check` route goes: it finds its repository from the checkout, so it can't reach the fork. L18 asks for Copilot's review on the fork's pull request directly. GitHub's documentation says integrations can't access these forks, so expect that it can't.
+- `Visibility` stays in `/do`, and the specs each skill would have copied become shared examples.
+
+**Open, for the owner.** Each would change a decision above, so none is taken here.
+
+1. **Stacked fixes.** Pushing a fix that builds on another puts the other's unpublished commits in this advisory's fork, where this advisory's collaborators can read them. (a) Leave stacking out until `/advisory-release` needs it: a dependent fix waits for the first to be published. (b) Keep it, and ask whenever the advisory has a collaborator or an outside reporter. Recommended: (a), as nothing in this skill reads the dependency.
+2. **Stage 7's second review.** It repeats two of stage 5's three reviewers on the same diff. (a) Count stage 5's last clean round when the commit hasn't changed since. (b) Always review again. Recommended: (a).
+3. **The word budget.** `/do`'s `SKILL.md` has grown since the budget was agreed, and most of what it gained applies here too. (a) About 2,500 words for `/advisory`'s, within the character ceiling. (b) Hold it to 2,050, moving more into references that every run reads anyway. Recommended: (a).
+4. **A second guard against a public push.** (a) None beyond `check`. (b) The worktree's own git config gives `origin` a push address that can't work, so a stray `git push origin` fails there. Recommended: (b), which costs one line and protects against a sub-agent that forgets its brief.
 
 ## Name and argument
 
@@ -230,21 +280,23 @@ What it covers, for the design that follows the live run:
 
 ## Implementation plan
 
-One issue, #76, in two parts, the shared code first; the release skill once this one has run live. Line items are in commit order; each is one commit and each leaves `rspec` from the repository root green and `rubocop` clean.
+One issue, #76, in two pull requests, the shared code first; the release skill once this one has run live. Line items are in commit order; each is one commit and each leaves `rspec` from the repository root green, each `/do` spec file passing when run alone, and `rubocop` with no new offence.
+
+"Unchanged" below allows one edit to a spec that stays in `/do`: the new name of a constant that moved. Fixtures that `/do`'s end-to-end specs read are copied, not moved.
 
 ### Part 1: `_support` takes `/do`'s gate storage, branch checks and shared invariants
 
-- [ ] **L1 Private local storage.** `PrivateFile`, `LocalRecords`, `RecordLock` move; `UnsafeGateFile` renamed; `LocalRecords` takes the skill's records directory name and a validated key; `Identifiers.ghsa_id!` added; `/do` passes `'do'`. Acceptance: `/do`'s `gate_record_spec`, `record_spec` and `record_scripts_spec` pass unchanged; `_support`'s `private_file_spec`, `record_lock_spec` and an `identifiers_spec` example for `ghsa_id!` pass; `skills/README.md` lists the three and says each skill names its own directory.
-- [ ] **L2 Gate file.** `GateState`, `GateFile`, `GateEdits`, `FindingFile` move; `gate_file_spec` builds its own `Gate` struct. Acceptance: `/do`'s end-to-end specs pass unchanged; no `Do::GateFile` remains; README rows.
-- [ ] **L3 Checkout.** `Checkout` moves with a generic `NotACheckout` message. Acceptance: `checkout_spec` in `_support`; `/do` names `SkillSupport::Checkout`.
-- [ ] **L4 Trust and records.** `Author`, `Repository`, `PullRequest`, `Trust`, `Visibility` move with the spec builders. Acceptance: `trust_spec`, `visibility_spec`, `branch_pull_requests_spec` pass from `_support`; `/do`'s `IssueRecord`, `Comment`, `Label`, `Branch` stay.
-- [ ] **L5 Push remote with an exact mode.** `PushRemote` moves with `forks: :writable | :none`. Acceptance: `push_remote_spec` covers both modes, with a fork and a fork-of-a-fork refused under `:none` and the exact repository accepted; `/do` passes `:writable` and its `check_spec` is unchanged.
-- [ ] **L6 Branch facts and assessment.** `RemoteTips`, `BranchFacts`, `BranchAssessment` (with `reasons:`), `BranchPullRequests` move; `git_repositories.rb` to `_support/spec/support/`. Acceptance: the four specs pass from `_support`; `/do`'s `scripts_checkout_spec` includes the helper from its new home.
-- [ ] **L7 Repository query.** `RepositoryQuery` split from `CheckQuery` with two `.graphql` files and fixtures. Acceptance: `check_query_spec` splits; `/do`'s `CheckQuery#issue` unchanged.
-- [ ] **L8 Housekeeping.** `do/git.rb`, `do/porcelain.rb` deleted; `git_spec` and `porcelain_spec` move to `_support/spec`. Acceptance: no `Do::Git` or `Do::Porcelain` reference remains; the two specs pass from `_support`.
-- [ ] **L9 Shared invariants.** `_support/references/invariants.md` holds the Trust, Shell text, Git and Scripts paragraphs, generalised as Shared invariants says; `/do`'s `SKILL.md` embeds them verbatim with the provenance sentence; `shared_invariants_spec` checks every `SKILL.md` naming the file contains each paragraph exactly; `shared_references_spec` lists the new file; `skills/README.md`'s Size section gains "an embedded shared reference counts once". Acceptance: both specs pass; `/do`'s `SKILL.md` changes by the one sentence and its word count by about 20; `skill_size_spec` passes.
+- [ ] **L1 Private local storage.** `PrivateFile`, `LocalRecords` and `RecordLock` move. The read that refuses a symlink, now inside `GateFile.read`, becomes `PrivateFile.read`. `LocalRecords` becomes an object holding the common directory, the skill's directory name and an already-validated key, giving `#path(suffix)`. `UnsafeGateFile` becomes `UnsafePrivatePath`. Acceptance: `/do`'s `gate_record_spec`, `record_spec` and `record_scripts_spec` pass unchanged; `PrivateFile.read` refuses a symlinked directory, a symlink and a FIFO; the gate file's path on disk is the same; `skills/README.md` lists the three and says each skill names its own directory.
+- [ ] **L2 Gate file.** `GateState`, `GateFile`, `GateEdits` and `FindingFile` move. `GateFile#status`, which reconciles the file with `/do`'s ledger, stays in `/do`; the shared class gives the ids of the open findings. Acceptance: `/do`'s end-to-end specs pass unchanged; no `Do::GateFile` remains; README rows.
+- [ ] **L3 Checkout and origin.** `Checkout` moves with a generic `NotACheckout` message. The half of `IssueLocator` that finds the host and repository through `origin` moves beside it, taking `reasons:`. Acceptance: `checkout_spec` in `_support`; `issue_locator`'s specs pass unchanged; an alias in `do/porcelain.rb` or `do/git.rb` goes with its last user.
+- [ ] **L4 Trust.** `Author`, and the half of `Trust` that judges what was written in this repository, move, taking the associations to trust; `Do::Trust` extends it with parents and sub-issues elsewhere. `Repository`, `Visibility` and the issue records stay. Acceptance: `/do`'s `trust_spec` passes unchanged; the shared half has its own examples, with an empty list trusting only the viewer.
+- [ ] **L5 Push remote with an exact mode.** `PushRemote` moves, taking `reasons:` and a required `forks: :writable | :none`. Acceptance: `push_remote_spec` covers both modes: under `:none` the exact repository is accepted, and a fork, a fork of a fork, and any remote whose `insteadOf`, `pushInsteadOf` or second `pushurl` leads elsewhere is refused; omitting `forks:` raises; both of `/do`'s callers pass `:writable`, and its `check_spec` and `closes_branch_spec` are unchanged.
+- [ ] **L6 Branch facts and assessment.** `RemoteTips`, `BranchFacts`, `BranchAssessment` (with `reasons:`) and `BranchPullRequests` move, with `PullRequest`; the `git_repositories.rb` helper goes to `_support/spec/support/`. Acceptance: the four specs pass from `_support`; `/do`'s `scripts_checkout_spec` includes the helper from its new home.
+- [ ] **L7 Repository query.** `RepositoryQuery` holds `base_commit` and `pull_requests` with their two `.graphql` files, and `Do::CheckQuery` inherits from it. Acceptance: `check_query_spec` splits; `preflight_spec` passes unchanged; `CheckQuery#issue` is unchanged.
+- [ ] **L8 Aliases.** Whatever is left of `do/git.rb` and `do/porcelain.rb` goes, and `git_spec` and `porcelain_spec` move to `_support/spec`. Acceptance: no `Do::Git` or `Do::Porcelain` remains.
+- [ ] **L9 Shared rules.** `_support/references/invariants.md` holds the Trust, Shell text, Git, Scripts and Test runs paragraphs as `/do` has them, save that Shell text says "GitHub text" for "Issue text"; `/do`'s `SKILL.md` embeds them verbatim and names the file in one sentence; `shared_invariants_spec` checks that each `SKILL.md` naming the file holds every paragraph exactly, and that `/do` names it; `shared_references_spec` lists it; `skills/README.md`'s Size section gains "an embedded shared reference counts once". Acceptance: the specs pass; `/do`'s `SKILL.md` grows by about 20 words; `skill_size_spec` passes.
 
-Before the skill is built on them: `/do preflight facts` and `check` run read-only against a public issue from the worktree's scripts, and `record tick --dry-run`, to show no behaviour change.
+`Identifiers.ghsa_id!` arrives with its first caller, in L12.
 
 ### Part 2: `/advisory`, an embargoed security fix to a fork PR
 
