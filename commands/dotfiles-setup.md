@@ -16,7 +16,7 @@ Each step changes only what isn't in place yet, so re-run it whenever the vendor
 cd ~/.claude && [ "$(git rev-parse --show-toplevel)" = "$(pwd -P)" ] || echo "~/.claude isn't a git clone"
 git config --get remote.origin.url
 git diff-index --name-only --diff-filter=DT HEAD --
-git status --short -- .gitignore .gitattributes
+git status --porcelain -- .gitignore .gitattributes
 for c in jq mise; do command -v "$c" >/dev/null || echo "$c isn't installed"; done
 ```
 
@@ -45,13 +45,20 @@ The architecture skills in `skills/` are symlinks into `vendor/`, which isn't tr
 cd ~/.claude
 ./scripts/vendor-setup.sh
 find skills -maxdepth 1 -type l ! -exec test -e {} \; -print
+git diff --raw HEAD -- skills | sed -n '/^:120000/p'
 ```
 
-The script clones the pinned fork, or checks the clone already there. If it exits 1, show its output, which names each failed check and the commands to fix it; running those is the user's call. The `find` lists any skill whose link doesn't resolve.
+The script clones the pinned fork, or checks the clone already there. If it exits 1, show its output, which names each failed check and the commands to fix it; running those is the user's call. The `find` lists any skill whose link doesn't resolve, and the `git diff` any link that isn't the repository's, which would load a skill from outside the pinned clone: show it, and leave it to the user.
 
 ## Step 4: Register the MCP Server
 
-If `claude mcp get ruby-fetch` finds nothing, run the `claude mcp add` command in `mcp/ruby-fetch/README.md`. If it finds a different command, show both and ask Replace/Keep; Replace runs `claude mcp remove --scope user ruby-fetch` first.
+Read the user-scope entry itself, since `claude mcp get` shows a project's own entry in its place:
+
+```bash
+jq -c '.mcpServers["ruby-fetch"] | del(.env)' ~/.claude.json
+```
+
+If that is `null`, run the `claude mcp add` command in `mcp/ruby-fetch/README.md`. If it is a different command, show both and ask Replace/Keep; Replace runs `claude mcp remove --scope user ruby-fetch` first.
 
 ## Step 5: Link the Non-code Project Conventions
 
@@ -107,7 +114,7 @@ git cat-file blob refs/heads/master:scripts/automode-filter | cmp -s - "$gd/auto
 [ ! -e scripts/hooks/pre-commit ] || [ -x scripts/hooks/pre-commit ] || echo "scripts/hooks/pre-commit isn't executable, so every commit stops"
 ```
 
-A staged `autoMode` block comes out of the index, and stays in the file, with `git add --renormalize settings.json`. A `core.hooksPath` set with `--global` belongs to the user's other repositories too, so unsetting it is their call.
+A staged `autoMode` block comes out of the index, and stays in the file, with `git add --renormalize settings.json`. A committed one stays in the history even once a later commit drops it: tell the user, and push nothing until they have dealt with it. A `core.hooksPath` set with `--global` belongs to the user's other repositories too, so unsetting it is their call.
 
 ## Step 7: Report
 
