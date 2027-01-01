@@ -44,6 +44,10 @@ gh api graphql --hostname github.com --input $F/graphql/partial-data-with-errors
 
 gh repo view https://github.com/bettison-org/ai-software-architect --json nameWithOwner,parent \
   > $F/repo-view/fork.json
+gh repo view https://github.com/sgbett/dotfiles-claude.git --json nameWithOwner,parent,viewerPermission \
+  > $F/repo-view/push-origin.json
+gh repo view https://github.com/bettison-org/ai-software-architect.git --json nameWithOwner,parent,viewerPermission \
+  > $F/repo-view/push-fork.json
 ```
 
 For GraphQL, write the request body to a `.request.json` file first and send it with `--input`; values go in `variables`, never into the query text.

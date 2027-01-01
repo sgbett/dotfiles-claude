@@ -1,18 +1,16 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/push_remote'
-
-RSpec.describe Do::PushRemote do
-  subject(:push_remote) do
-    described_class.new(checkout: SkillSupport::Checkout.new(fake_runner), github: github, host: 'github.com',
-                        repository: here)
-  end
+RSpec.describe SkillSupport::PushRemote do
+  subject(:push_remote) { remote_check }
 
   let(:github) { SkillSupport::Gh.new(host: 'github.com', runner: fake_runner) }
-
   let(:here) { 'sgbett/dotfiles-claude' }
   let(:origin_url) { 'https://github.com/sgbett/dotfiles-claude.git' }
   let(:fork_url) { 'https://github.com/bettison-org/ai-software-architect.git' }
+
+  def remote_check(checkout: SkillSupport::Checkout.new(fake_runner), repository: here, forks: :writable)
+    described_class.new(checkout: checkout, github: github, host: 'github.com', repository: repository, forks: forks)
+  end
 
   def view(name, parent = nil, permission: 'WRITE')
     { 'nameWithOwner' => name, 'parent' => parent && { 'name' => parent.split('/').last,
@@ -71,11 +69,9 @@ RSpec.describe Do::PushRemote do
     end
 
     it 'passes a fork of this repository, naming the fork' do
-      push_remote = described_class.new(checkout: SkillSupport::Checkout.new(fake_runner),
-                                        github: SkillSupport::Gh.new(host: 'github.com', runner: fake_runner),
-                                        host: 'github.com', repository: 'codenamev/ai-software-architect')
+      push_remote = remote_check(repository: 'codenamev/ai-software-architect')
       expect_remote([fork_url])
-      expect_view(fork_url, stdout: fixture('repo-view/fork.json'))
+      expect_view(fork_url, stdout: fixture('repo-view/push-fork.json'))
       verdict = push_remote.assess('origin')
 
       expect([verdict.stop_reason, verdict.forks, verdict.fork?])
@@ -155,14 +151,10 @@ RSpec.describe Do::PushRemote do
     end
 
     it "fails as a tool on an invalid identifier that isn't the URL's" do
-      github = instance_double(SkillSupport::Gh)
       allow(github).to receive(:repo_view).and_raise(SkillSupport::InvalidIdentifier.new(:host, 'x'))
       expect_remote([origin_url])
 
-      expect do
-        described_class.new(checkout: SkillSupport::Checkout.new(fake_runner), github: github, host: 'github.com',
-                            repository: here).assess('origin')
-      end
+      expect { push_remote.assess('origin') }
         .to raise_error(SkillSupport::InvalidIdentifier, 'invalid host')
     end
 
@@ -173,5 +165,70 @@ RSpec.describe Do::PushRemote do
 
       expect(push_remote.assess('origin').urls).to eq(['https://***@github.com/sgbett/dotfiles-claude.git'])
     end
+  end
+
+  describe 'with forks: :none' do
+    subject(:push_remote) { remote_check(forks: :none) }
+
+    it 'passes the exact repository alone, refusing a fork the user can write to, a fork of one, and any other' do
+      { view(here, 'example-owner/upstream') => nil,
+        view('example-fork-owner/dotfiles-claude', here, permission: 'ADMIN') => :push_remote_not_this_repository,
+        view('example-owner/fork-of-a-fork', 'example-fork-owner/dotfiles-claude') => :push_remote_not_this_repository,
+        view('example-owner/upstream') => :push_remote_not_this_repository }.each do |answer, stop_reason|
+        expect_remote([origin_url])
+        expect_view(origin_url, stdout: JSON.generate(answer))
+
+        expect(push_remote.assess('origin').stop_reason).to eq(stop_reason), answer.inspect
+      end
+    end
+
+    # Read by the real git, as it's git that rewrites the URL it pushes to.
+    describe 'on a remote whose own URL is the exact repository' do
+      subject(:push_remote) do
+        remote_check(checkout: SkillSupport::Checkout.new(SkillSupport::CommandRunner.new), forks: :none)
+      end
+
+      let(:elsewhere) { 'https://github.com/example-owner/dotfiles-claude.git' }
+
+      def git(*arguments)
+        system('git', *arguments, exception: true)
+      end
+
+      before { git('remote', 'add', 'origin', origin_url) }
+
+      it 'passes when git pushes there' do
+        expect_view(origin_url, stdout: fixture('repo-view/push-origin.json'))
+
+        expect(push_remote.assess('origin').to_h.values_at(:stop_reason, :checked_urls)).to eq([nil, [origin_url]])
+      end
+
+      %w[insteadOf pushInsteadOf].each do |rewrite|
+        it "refuses it when #{rewrite} leads the push elsewhere" do
+          git('config', "url.https://github.com/example-owner/.#{rewrite}", 'https://github.com/sgbett/')
+          expect_view(elsewhere, stdout: JSON.generate(view('example-owner/dotfiles-claude', here)))
+
+          expect(push_remote.assess('origin').to_h)
+            .to include(stop_reason: :push_remote_not_this_repository, urls: [elsewhere], checked_urls: [])
+        end
+      end
+
+      it 'refuses it when a second pushurl leads elsewhere' do
+        [origin_url, elsewhere].each { |url| git('config', '--add', 'remote.origin.pushurl', url) }
+        expect_view(origin_url, stdout: fixture('repo-view/push-origin.json'))
+        expect_view(elsewhere, stdout: JSON.generate(view('example-owner/dotfiles-claude', here)))
+
+        expect(push_remote.assess('origin').to_h)
+          .to include(stop_reason: :push_remote_not_this_repository, urls: [origin_url, elsewhere], checked_urls: [])
+      end
+    end
+  end
+
+  it 'takes no forks: but :writable and :none, and has no default' do
+    expect { remote_check(forks: :any) }.to raise_error(KeyError)
+    expect do
+      described_class.new(checkout: SkillSupport::Checkout.new(fake_runner), github: github, host: 'github.com',
+                          repository: here)
+    end
+      .to raise_error(ArgumentError, 'missing keyword: :forks')
   end
 end

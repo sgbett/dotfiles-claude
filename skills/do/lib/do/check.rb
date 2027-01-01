@@ -9,7 +9,6 @@ require_relative 'check_report'
 require_relative 'ci_signal'
 require_relative 'copilot_signal'
 require_relative 'issue_locator'
-require_relative 'push_remote'
 require_relative 'reasons'
 require_relative 'records'
 require_relative 'scripts_checkout'
@@ -72,8 +71,9 @@ module Do
     end
 
     def push_remote_stop
-      @remote = PushRemote.new(checkout: @checkout, github: @github, host: @host, repository: @issue.repository)
-                          .assess(@options.push_remote)
+      @remote = SkillSupport::PushRemote.new(checkout: @checkout, github: @github, host: @host,
+                                             repository: @issue.repository, forks: :writable)
+                                        .assess(@options.push_remote)
       @report.remote = @remote
       stop(@remote.stop_reason) if @remote.stop_reason
     end

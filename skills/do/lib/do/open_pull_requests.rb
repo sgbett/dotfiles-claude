@@ -36,7 +36,7 @@ module Do
 
     # Those open on +branch+ for the issue +view+ (IssueView) reads, through
     # +github+; +push_repositories+ are those the push remote's URLs
-    # resolved to (PushRemote). Raises IncompleteResults when they, or
+    # resolved to (SkillSupport::PushRemote). Raises IncompleteResults when they, or
     # either closing list of one on the branch, overflow a page.
     def self.read(github, view, branch, push_repositories:)
       data = github.graphql(QUERY, variables(view.query.repository.name_with_owner, branch))

@@ -32,7 +32,7 @@ module Do
       [false, false] => 'none'
     }.freeze
 
-    # Each is set once its step has run: the PushRemote::Verdict, the
+    # Each is set once its step has run: the SkillSupport::PushRemote::Verdict, the
     # BranchAssessment, the BranchPullRequests, the ScriptsCheckout's
     # Inspection, the SkillSupport::SecurityFocus::Result, the
     # CopilotSignal::Result, the CiSignal::Result and the working tree's
