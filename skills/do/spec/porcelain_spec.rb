@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/porcelain'
-
-RSpec.describe Do::Porcelain do
+RSpec.describe SkillSupport::Porcelain do
   it 'reads each entry of `git status --porcelain=v1 -z`, a rename with its original path' do
     entries = described_class.entries(" M README.md\0?? notes/a b.md\0R  new.md\0old.md\0A  added.md\0")
 

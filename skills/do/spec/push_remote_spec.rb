@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/checkout'
 require_relative '../lib/do/push_remote'
 
 RSpec.describe Do::PushRemote do
   subject(:push_remote) do
-    described_class.new(checkout: Do::Checkout.new(fake_runner), github: github, host: 'github.com', repository: here)
+    described_class.new(checkout: SkillSupport::Checkout.new(fake_runner), github: github, host: 'github.com',
+                        repository: here)
   end
 
   let(:github) { SkillSupport::Gh.new(host: 'github.com', runner: fake_runner) }
@@ -71,7 +71,7 @@ RSpec.describe Do::PushRemote do
     end
 
     it 'passes a fork of this repository, naming the fork' do
-      push_remote = described_class.new(checkout: Do::Checkout.new(fake_runner),
+      push_remote = described_class.new(checkout: SkillSupport::Checkout.new(fake_runner),
                                         github: SkillSupport::Gh.new(host: 'github.com', runner: fake_runner),
                                         host: 'github.com', repository: 'codenamev/ai-software-architect')
       expect_remote([fork_url])
@@ -160,7 +160,7 @@ RSpec.describe Do::PushRemote do
       expect_remote([origin_url])
 
       expect do
-        described_class.new(checkout: Do::Checkout.new(fake_runner), github: github, host: 'github.com',
+        described_class.new(checkout: SkillSupport::Checkout.new(fake_runner), github: github, host: 'github.com',
                             repository: here).assess('origin')
       end
         .to raise_error(SkillSupport::InvalidIdentifier, 'invalid host')

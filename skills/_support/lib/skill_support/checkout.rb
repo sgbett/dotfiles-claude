@@ -3,16 +3,16 @@
 require_relative 'git'
 require_relative 'porcelain'
 
-module Do
-  # preflight ran outside any git repository: /do works in a checkout, and
-  # the gate file lives in one.
-  class NotACheckout < SkillSupport::Error
+module SkillSupport
+  # A script ran outside any git repository: a skill works in a checkout, and
+  # its LocalRecords live in one.
+  class NotACheckout < Error
     def initialize
-      super('run /do from a checkout of the issue\'s repository, or of a fork of it')
+      super('run this from a checkout of the repository, or of a fork of it')
     end
   end
 
-  # The git checkout preflight runs in: the working directory.
+  # The git checkout a script runs in: the working directory.
   class Checkout
     def initialize(runner)
       @runner = runner

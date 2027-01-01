@@ -6,7 +6,6 @@ require_relative 'branch_pull_requests'
 require_relative 'check_arguments'
 require_relative 'check_query'
 require_relative 'check_report'
-require_relative 'checkout'
 require_relative 'ci_signal'
 require_relative 'copilot_signal'
 require_relative 'issue_locator'
@@ -31,7 +30,7 @@ module Do
       @arguments = arguments
       @runner = runner
       @skill_directory = skill_directory
-      @checkout = Checkout.new(runner)
+      @checkout = SkillSupport::Checkout.new(runner)
     end
 
     def call

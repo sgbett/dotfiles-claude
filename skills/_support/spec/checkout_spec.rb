@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/checkout'
-
-RSpec.describe Do::Checkout do
+RSpec.describe SkillSupport::Checkout do
   subject(:checkout) { described_class.new(SkillSupport::CommandRunner.new) }
 
   it "gives origin's URL, or nil when there is no origin" do
@@ -30,7 +28,7 @@ RSpec.describe Do::Checkout do
     Dir.chdir(outside) do
       expect(checkout.origin_url).to be_nil
       %i[common_directory top_level remote_names].each do |fact|
-        expect { checkout.public_send(fact) }.to raise_error(Do::NotACheckout, /from a checkout/), fact.to_s
+        expect { checkout.public_send(fact) }.to raise_error(SkillSupport::NotACheckout, /from a checkout/), fact.to_s
       end
     end
   end

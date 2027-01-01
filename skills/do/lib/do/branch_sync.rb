@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'checkout'
 require_relative 'open_pull_requests'
 require_relative 'pull_request_sync'
 require_relative 'push_remote'
@@ -39,7 +38,8 @@ module Do
 
     def push_remote(issue)
       github = issue.github
-      PushRemote.new(checkout: Checkout.new(@runner), github: github, host: github.host, repository: issue.repository)
+      checkout = SkillSupport::Checkout.new(@runner)
+      PushRemote.new(checkout: checkout, github: github, host: github.host, repository: issue.repository)
                 .assess(@options.push_remote)
     end
 

@@ -133,7 +133,7 @@ module Do
       # Both statuses' entries, once each, as a file that picks the Ruby can
       # be under the skill's directories too.
       def changes(checkout)
-        Do::Porcelain.entries(checkout[:status] + checkout[:ruby_status]).uniq
+        SkillSupport::Porcelain.entries(checkout[:status] + checkout[:ruby_status]).uniq
       end
 
       # The untracked and ignored files whose contents the digest holds.

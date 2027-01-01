@@ -3,7 +3,6 @@
 require_relative 'assessment'
 require_relative 'body_edit'
 require_relative 'checklist'
-require_relative 'checkout'
 require_relative 'facts_report'
 require_relative 'issue_file'
 require_relative 'issue_locator'
@@ -25,7 +24,7 @@ module Do
     def initialize(argument, runner: SkillSupport::CommandRunner.new)
       @argument = argument
       @runner = runner
-      @checkout = Checkout.new(runner)
+      @checkout = SkillSupport::Checkout.new(runner)
     end
 
     def call

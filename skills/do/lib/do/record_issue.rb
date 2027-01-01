@@ -2,7 +2,6 @@
 
 require_relative 'body_edit'
 require_relative 'checklist'
-require_relative 'checkout'
 require_relative 'issue_file'
 require_relative 'issue_locator'
 require_relative 'issue_query'
@@ -34,7 +33,7 @@ module Do
         result = IssueQuery.new(github).fetch(reference.repository, reference.number)
         next Reasons.not_an_issue(result.kind) unless result.kind == :issue
 
-        open_issue(result, github, Checkout.new(runner).common_directory, writes: writes, &block)
+        open_issue(result, github, SkillSupport::Checkout.new(runner).common_directory, writes: writes, &block)
       end
     end
 

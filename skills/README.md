@@ -65,6 +65,8 @@ What every script needs is in `_support/lib/`:
 | `RecordLock.hold` | One `record` call at a time on one thing: an exclusive lock on a file among its `LocalRecords`, held while the block runs |
 | `Git#run`, `#output`, `#line_or_nil` | git through the runner, raising `GitError` on an exit status the caller doesn't allow |
 | `Porcelain.entries` | `git status --porcelain=v1 -z` as entries |
+| `Checkout` | The working directory's git checkout: origin's URL, the git directory its worktrees share, its top level, its remotes, the URLs a push to one goes to, and its changes |
+| `RepositoryLocator#through_origin`, `#on_logged_in_host` | The host and repository origin resolves to, for an argument that names none, and whether `gh` is logged in to a host; else the `no_origin` ask or `host_not_logged_in` stop, in the skill's words |
 | `ScriptsCheckout#examine` | Whether the checkout a skill's scripts run from may hold unreviewed scripts, and the `scripts_unreviewed` ask, in the skill's words, whose yes `--accept-scripts <digest>` names that state |
 | `GateFile.read`, `.write`, `#findings`, `#open_ids` | The local record of the security gate's findings, each `G<k>` with its `GateState` and the owner's answer |
 | `GateEdits.add`, `.answer`, `.mark` | A `GateFile`'s text with one change made, once it reads back as asked |
