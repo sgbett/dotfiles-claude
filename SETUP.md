@@ -11,7 +11,7 @@ This is a personal `~/.claude`, laid out to be cloned there rather than installe
 3. Copy back what you want of your own from the old folder, such as `.credentials.json`, `history.jsonl` and `projects/`.
 4. Open Claude Code and run `/dotfiles-setup`, before you stage anything in `~/.claude`. It does what the clone can't: installs the skills' Ruby, clones the [vendored skills](#vendor-dependencies), registers the `ruby-fetch` MCP server, links the non-code project conventions, and sets up the settings filter and the [commit hook](#keeping-marked-documents-in-step).
 
-Sign-ins and secrets aren't in the repository: `gh auth login`, and what `/zendesk` and `/read-email` say they need.
+Sign-ins and secrets aren't in the repository: `gh auth login`, and what `/zendesk` says it needs.
 
 ---
 

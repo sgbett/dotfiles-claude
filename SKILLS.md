@@ -66,25 +66,6 @@ The always-on rule it serves is `CLAUDE.md`'s Concerns section.
 
 ---
 
-### `/read-email`
-
-Fetches and displays emails from Gmail using OAuth credentials.
-
-**Usage:**
-```
-/read-email                                    # Interactive
-"check emails from support@example.com"        # Filter by sender
-"find emails about invoice"                    # Search query
-```
-
-**Prerequisites:**
-- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` environment variables
-- OAuth token at `~/.claude/gmail_token.yaml`
-
-**Allowed tools:** Bash, Read
-
----
-
 ### `/zendesk`
 
 Reads tickets, lists macros and exports tickets through the Zendesk API.
