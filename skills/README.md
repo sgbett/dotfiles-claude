@@ -57,6 +57,8 @@ What every script needs is in `_support/lib/`:
 | `Outcome.proceed`, `.stop`, `.ask` | The JSON object; the only place exit codes are defined |
 | `CommandRunner#run(argv, stdin:)` | An argument array, never a shell, with `GH_REPO` and `GH_HOST` cleared and prompts off |
 | `Gh#api`, `#graphql`, `#repo_view`, `#logged_in?`, `.path_segment` | `gh` on one named host; GraphQL through `--input -` with variables, failing on `errors` even beside `data`; whether gh's active account there is logged in; a value percent-encoded as one segment of an API path |
+| `Author.from_node` | Who wrote something on GitHub, from a GraphQL node: login, association, and whether it was the viewer |
+| `Trust#here` | Whether the author of something written in this repository is trusted, and why: the viewer, or one with an association the skill gives it |
 | `Pagination.ensure_complete!` | Fails when a GraphQL connection has another page, or can't show it hasn't |
 | `RepositoryFiles#read` | A file at a ref through GitHub's contents API: `nil` only for a 404 "Not Found" |
 | `WrittenFile.read`, `.path!` | A file the lead wrote, read as a regular file, never through a symlink; and the check on the path a flag gives |

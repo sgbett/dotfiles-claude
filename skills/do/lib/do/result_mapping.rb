@@ -105,7 +105,7 @@ module Do
     end
 
     def author(node)
-      Author.from_node(node)
+      SkillSupport::Author.from_node(node)
     end
 
     def edits(node)

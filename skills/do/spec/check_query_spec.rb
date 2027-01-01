@@ -110,10 +110,10 @@ RSpec.describe Do::CheckQuery do
                                         pull_request_node(31, nil, association: 'NONE', head: nil)])
 
       expect(query.pull_requests(here, branch).map(&:to_h))
-        .to eq([{ number: 30, author: Do::Author.new(login: 'sgbett', association: 'OWNER', viewer_did_author: true),
-                  head_repository: here },
-                { number: 31, author: Do::Author.new(login: nil, association: 'NONE', viewer_did_author: false),
-                  head_repository: nil }])
+        .to eq([{ number: 30, head_repository: here,
+                  author: SkillSupport::Author.new(login: 'sgbett', association: 'OWNER', viewer_did_author: true) },
+                { number: 31, head_repository: nil,
+                  author: SkillSupport::Author.new(login: nil, association: 'NONE', viewer_did_author: false) }])
     end
 
     it 'fails as a tool when they overflow a page' do

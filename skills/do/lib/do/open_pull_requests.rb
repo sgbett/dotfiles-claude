@@ -73,7 +73,7 @@ module Do
     private
 
     def pull_request(number, node)
-      PullRequest.new(number: number, author: Author.from_node(node),
+      PullRequest.new(number: number, author: SkillSupport::Author.from_node(node),
                       head_repository: node.dig('headRepository', 'nameWithOwner'))
     end
 
