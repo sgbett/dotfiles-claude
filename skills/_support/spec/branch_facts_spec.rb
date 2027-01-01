@@ -1,16 +1,13 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/branch_facts'
-require_relative 'support/git_repositories'
-
-RSpec.describe Do::BranchFacts do
-  include Do::Testing::GitRepositories
+RSpec.describe SkillSupport::BranchFacts do
+  include SkillSupport::Testing::GitRepositories
 
   subject(:branch_facts) { described_class.new(SkillSupport::CommandRunner.new, urls: [push_url], base_commit: base) }
 
   let(:branch) { 'feat/24-x' }
   let(:push_url) { sandbox.path('remote.git') }
-  let(:remote_read) { ['git', *Do::Git::NO_HOOKS_OR_FSMONITOR] }
+  let(:remote_read) { ['git', *SkillSupport::Git::NO_HOOKS_OR_FSMONITOR] }
   # The base branch's commit as GitHub gives it: origin's master.
   let(:base) { git('rev-parse', 'master').chomp }
 
@@ -232,7 +229,7 @@ RSpec.describe Do::BranchFacts do
     fake_runner.expect_call(['git', 'rev-parse', '--verify', '--quiet', "#{gone}^{commit}"], exit_status: 1)
 
     expect { branch_facts.collect(branch) }
-      .to raise_error(Do::BranchMoved, "the push remote's #{ref} moved while check read it; run check again")
+      .to raise_error(SkillSupport::BranchMoved, "the push remote's #{ref} moved while check read it; run check again")
   end
 
   it 'runs neither hooks nor an fsmonitor the checkout configures when it reads the push URLs' do
@@ -272,6 +269,6 @@ RSpec.describe Do::BranchFacts do
     unreachable = described_class.new(SkillSupport::CommandRunner.new, urls: [nowhere], base_commit: base)
     call = [*remote_read, 'ls-remote', '--heads', nowhere].join(' ')
 
-    expect { unreachable.collect(branch) }.to raise_error(Do::GitError, /\A#{Regexp.escape(call)} exited 128/)
+    expect { unreachable.collect(branch) }.to raise_error(SkillSupport::GitError, /\A#{Regexp.escape(call)} exited 128/)
   end
 end

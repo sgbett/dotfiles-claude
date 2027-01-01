@@ -1,20 +1,18 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/branch_assessment'
-require_relative '../lib/do/branch_facts'
-
-RSpec.describe Do::BranchAssessment do
+RSpec.describe SkillSupport::BranchAssessment do
   let(:branch) { 'feat/24-x' }
   let(:local_tip) { 'a' * 40 }
   let(:remote_tip) { 'b' * 40 }
   let(:tracking) { { tracking_remote: 'origin', merge: "refs/heads/#{branch}" } }
 
   def facts(**fields)
-    Do::BranchFacts::Facts.new(more_lacking: false, **fields)
+    SkillSupport::BranchFacts::Facts.new(more_lacking: false, **fields)
   end
 
   def assess(accepted_tip: nil, **fields)
-    described_class.new(facts(**fields), branch: branch, remote: 'origin', accepted_tip: accepted_tip)
+    described_class.new(facts(**fields), branch: branch, remote: 'origin', accepted_tip: accepted_tip,
+                                         reasons: SkillSupport::Testing::ExampleReasons)
   end
 
   describe 'with no local branch' do
@@ -88,9 +86,9 @@ RSpec.describe Do::BranchAssessment do
         end
     end
 
-    it "asks with the flag a yes passes back, tied to the local branch's tip" do
+    it "asks in the skill's words, with the flag a yes passes back, tied to the local branch's tip" do
       expect(assess(local_tip: local_tip, lacking: []).ask)
-        .to eq(reason: :local_branch_unpushed, message: Do::Reasons::MESSAGES[:local_branch_unpushed],
+        .to eq(reason: :local_branch_unpushed, message: "local_branch_unpushed, in the skill's words",
                accept_with: ['--accept-local-branch', local_tip])
     end
 

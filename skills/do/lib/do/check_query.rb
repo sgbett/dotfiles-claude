@@ -71,8 +71,8 @@ module Do
     def pull_requests(repository, branch)
       data = @github.graphql(PULL_REQUESTS_QUERY, self.class.pull_request_variables(repository, branch))
       SkillSupport::Pagination.ensure_complete!(data, 'repository', 'pullRequests').fetch('nodes').map do |node|
-        PullRequest.new(number: node['number'], author: SkillSupport::Author.from_node(node),
-                        head_repository: node.dig('headRepository', 'nameWithOwner'))
+        SkillSupport::PullRequest.new(number: node['number'], author: SkillSupport::Author.from_node(node),
+                                      head_repository: node.dig('headRepository', 'nameWithOwner'))
       end
     end
 

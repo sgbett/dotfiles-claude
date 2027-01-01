@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'git'
+require_relative 'identifiers'
 require_relative 'remote_tips'
 
-module Do
+module SkillSupport
   # The push remote's copy of the branch moved between check's ls-remote and
   # its fetch, as a force-push mid-run would make it.
-  class BranchMoved < SkillSupport::Error
+  class BranchMoved < Error
     def initialize(ref)
       super("the push remote's #{ref} moved while check read it; run check again")
     end
@@ -79,7 +80,7 @@ module Do
       @urls.map do |url|
         @git.output(*Git::NO_HOOKS_OR_FSMONITOR, 'ls-remote', '--heads', url).lines(chomp: true).to_h do |line|
           sha, name = line.split("\t", 2)
-          [name, SkillSupport::Identifiers.commit_sha!(sha)]
+          [name, Identifiers.commit_sha!(sha)]
         end
       end
     end

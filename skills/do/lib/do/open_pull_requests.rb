@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 
-require_relative 'branch_pull_requests'
 require_relative 'reasons'
 require_relative 'records'
 
 module Do
   # The pull requests open into this repository from a branch of a given
   # name that `record closes --branch` may bring into line: those
-  # BranchPullRequests takes as on the branch, as `preflight check` does,
-  # each with its author's trust. Each also comes with its base, GitHub's
-  # closing list and the part of it linked by hand rather than through the
-  # body, read before any write, since GitHub updates them some time after
-  # an edit.
+  # SkillSupport::BranchPullRequests takes as on the branch, as `preflight
+  # check` does, each with its author's trust. Each also comes with its
+  # base, GitHub's closing list and the part of it linked by hand rather
+  # than through the body, read before any write, since GitHub updates them
+  # some time after an edit.
   class OpenPullRequests
     QUERY = File.read(File.join(__dir__, 'open_pull_requests.graphql'))
 
@@ -36,8 +35,8 @@ module Do
 
     # Those open on +branch+ for the issue +view+ (IssueView) reads, through
     # +github+; +push_repositories+ are those the push remote's URLs
-    # resolved to (SkillSupport::PushRemote). Raises IncompleteResults when they, or
-    # either closing list of one on the branch, overflow a page.
+    # resolved to (SkillSupport::PushRemote). Raises IncompleteResults when
+    # they, or either closing list of one on the branch, overflow a page.
     def self.read(github, view, branch, push_repositories:)
       data = github.graphql(QUERY, variables(view.query.repository.name_with_owner, branch))
       nodes = SkillSupport::Pagination.ensure_complete!(data, 'repository', 'pullRequests').fetch('nodes')
@@ -46,8 +45,9 @@ module Do
 
     def initialize(nodes, view, push_repositories:)
       @nodes = nodes.to_h { |node| [SkillSupport::Identifiers.issue_number!(node['number']), node] }
-      @on_branch = BranchPullRequests.new(@nodes.map { |number, node| pull_request(number, node) },
-                                          push_repositories: push_repositories, trust: view.trust)
+      pull_requests = @nodes.map { |number, node| pull_request(number, node) }
+      @on_branch = SkillSupport::BranchPullRequests.new(pull_requests, push_repositories: push_repositories,
+                                                                       trust: view.trust)
       @entries = @on_branch.pull_requests.map { |pull_request| entry(pull_request.number) }
     end
 
@@ -73,8 +73,8 @@ module Do
     private
 
     def pull_request(number, node)
-      PullRequest.new(number: number, author: SkillSupport::Author.from_node(node),
-                      head_repository: node.dig('headRepository', 'nameWithOwner'))
+      SkillSupport::PullRequest.new(number: number, author: SkillSupport::Author.from_node(node),
+                                    head_repository: node.dig('headRepository', 'nameWithOwner'))
     end
 
     # Only for one on the branch, so a namesake elsewhere can't fail the

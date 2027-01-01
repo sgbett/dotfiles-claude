@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/git'
-
-RSpec.describe Do::Git do
+RSpec.describe SkillSupport::Git do
   subject(:git) { described_class.new(fake_runner) }
 
   it 'runs git with the arguments given and returns what it printed' do
@@ -15,7 +13,7 @@ RSpec.describe Do::Git do
     fake_runner.expect_call(%w[git ls-remote origin], exit_status: 128, stderr: "fatal: could not read from remote\n")
 
     expect { git.output('ls-remote', 'origin') }
-      .to raise_error(Do::GitError, 'git ls-remote origin exited 128: fatal: could not read from remote')
+      .to raise_error(SkillSupport::GitError, 'git ls-remote origin exited 128: fatal: could not read from remote')
   end
 
   it 'masks the credentials of a URL among the arguments it names when it fails as a tool' do
@@ -23,7 +21,7 @@ RSpec.describe Do::Git do
     fake_runner.expect_call(['git', 'ls-remote', url, 'refs/heads/x'], exit_status: 128, stderr: "fatal: denied\n")
 
     expect { git.output('ls-remote', url, 'refs/heads/x') }
-      .to raise_error(Do::GitError,
+      .to raise_error(SkillSupport::GitError,
                       'git ls-remote https://***@github.com/sgbett/dotfiles-claude.git refs/heads/x exited 128: ' \
                       'fatal: denied')
   end

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'reasons'
-
-module Do
+module SkillSupport
   # `preflight check`'s judgement of the branch the conventions name, made
   # from its BranchFacts alone. Resume on it only if it is on the push remote,
   # or is local, tracks the same-named branch there and isn't ahead of it. A
@@ -19,18 +17,20 @@ module Do
     # `gh pr checkout` never sets up.
     THIS_REPOSITORY = '.'
     RESUMING = %i[resume_local resume_push_remote local_branch_unpushed].freeze
-    STOPS = { checked_out_pr: Reasons::CHECKED_OUT_PR, remote_tips_differ: Reasons::REMOTE_TIPS_DIFFER }.freeze
+    STOPS = %i[checked_out_pr remote_tips_differ].freeze
 
     # :new, :resume_local, :resume_push_remote, :local_branch_unpushed, or
-    # one of STOPS' keys.
+    # one of STOPS.
     attr_reader :state, :facts
 
     # +remote+ is the push remote's name; +accepted_tip+ the tip a yes to
-    # local_branch_unpushed was given for, if any.
-    def initialize(facts, branch:, remote:, accepted_tip: nil)
+    # local_branch_unpushed was given for, if any; +reasons+ the skill's
+    # Reasons, which words that ask.
+    def initialize(facts, branch:, remote:, reasons:, accepted_tip: nil)
       @facts = facts
       @branch = branch
       @remote = remote
+      @reasons = reasons
       @accepted_tip = accepted_tip
       @accepted = false
       @fresh_worktree = false
@@ -55,14 +55,14 @@ module Do
 
     # The reason the run stops on the branch, or nil.
     def stop_reason
-      STOPS[state]
+      state if STOPS.include?(state)
     end
 
     # The ask entry for local_branch_unpushed, or nil.
     def ask
       return unless state == :local_branch_unpushed
 
-      Reasons.ask(Reasons::LOCAL_BRANCH_UNPUSHED, accept_with: [ACCEPT_FLAG, facts.local_tip])
+      @reasons.ask(:local_branch_unpushed, accept_with: [ACCEPT_FLAG, facts.local_tip])
     end
 
     private

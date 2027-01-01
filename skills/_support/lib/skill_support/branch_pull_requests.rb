@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module Do
+module SkillSupport
   # The pull requests open on the branch, each with its author's trust: those
   # into this repository whose head is a branch of that name in a repository
   # the push remote pushes to, or in one GitHub no longer names (a deleted
@@ -9,9 +9,10 @@ module Do
   class BranchPullRequests
     Entry = Struct.new(:pull_request, :verdict, keyword_init: true)
 
-    # +pull_requests+ are CheckQuery's; +push_repositories+ the repositories
-    # the push remote's URLs resolved to; +trust+ the Trust rule for this
-    # repository, where these pull requests were written.
+    # +pull_requests+ are PullRequests into this repository;
+    # +push_repositories+ the repositories the push remote's URLs resolved
+    # to; +trust+ the Trust rule for this repository, where these pull
+    # requests were written.
     def initialize(pull_requests, push_repositories:, trust:)
       on_branch = pull_requests.select { |pull_request| on_branch?(pull_request, push_repositories) }
       @entries = on_branch.map do |pull_request|

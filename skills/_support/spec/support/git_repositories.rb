@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-module Do
+module SkillSupport
   module Testing
-    # Builds real git repositories inside the example's sandbox, for the
-    # specs of pre-flight's git layer.
+    # Builds real git repositories inside the example's sandbox.
     module GitRepositories
       # Runs git, failing the example if git fails, and returns its output.
       def git(*arguments, chdir: Dir.pwd)
@@ -19,7 +18,7 @@ module Do
         git('rev-parse', 'HEAD', chdir: chdir).chomp
       end
 
-      # The line git log prints for +commit+ in the form pre-flight lists.
+      # The line git log prints for +commit+ in the form BranchFacts lists.
       def log_line(commit, chdir: Dir.pwd)
         git('log', '-1', '--format=%h %an %s', commit, chdir: chdir).chomp
       end

@@ -2,7 +2,7 @@
 
 require_relative 'git'
 
-module Do
+module SkillSupport
   # Which of the push remote's branch tips are commits here, for log to
   # measure a local branch against. Those that aren't are fetched by name
   # through a push URL, as the base is, unless more than MAX_FETCHED are

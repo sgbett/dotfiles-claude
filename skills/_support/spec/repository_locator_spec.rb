@@ -6,18 +6,7 @@ RSpec.describe SkillSupport::RepositoryLocator do
   subject(:locator) { described_class.new(fake_runner, reasons: reasons) }
 
   let(:origin) { 'https://github.com/example-owner/old-name.git' }
-  # Words the stop and the ask as a skill's Reasons does.
-  let(:reasons) do
-    Module.new do
-      def self.stop(reason, **fields)
-        SkillSupport::Outcome.stop(reason, "#{reason}, in the skill's words", **fields)
-      end
-
-      def self.ask(reason)
-        { reason: reason, message: "#{reason}, in the skill's words" }
-      end
-    end
-  end
+  let(:reasons) { SkillSupport::Testing::ExampleReasons }
 
   def expect_origin
     fake_runner.expect_call(%w[git remote get-url origin], stdout: "#{origin}\n")
