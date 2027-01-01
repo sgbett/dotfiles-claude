@@ -128,7 +128,7 @@ Past three open concerns, or once one is mine, keep them in the task tools (bloc
 - **Work the ready ones.** Never stop while a ready concern is yours and within what I've authorised.
 - **Shrink mine before presenting them.** Investigate first, so that a decide becomes a confirm wherever the evidence can settle it, and stays a decide where it turns on what only I hold (Decision Protocol). End a turn that leaves ready concerns with me by listing them, numbered.
 - **A concern nothing else in the session waits on doesn't stay in it.** Propose its place on GitHub as it comes up: a line item on the issue covering its area, a new issue only where `~/.claude/profiles/work-organisation.md` calls for one.
-- **A session is finished when no concern is open:** each resolved, or recorded on GitHub with its links, since GitHub is all another session can see. A suspected security flaw is the exception, however minor: it stays off GitHub, and stays open as mine, until I decide what happens to it. One in a private repository may go on that repository's own issues, and nowhere else. `/concerns` rebuilds the list in a session that has lost track of it, and drains it.
+- **A session is finished when no concern is open:** each resolved, or recorded on GitHub with its links, since GitHub is all another session can see. A suspected security flaw is the exception, however minor: it goes on GitHub only in its own repository, and only if that is private. Any other stays off GitHub, and stays open as mine, until I decide what happens to it. `/concerns` rebuilds the list in a session that has lost track of it, and drains it.
 
 ## Web Fetching
 
