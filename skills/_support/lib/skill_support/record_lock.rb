@@ -1,19 +1,16 @@
 # frozen_string_literal: true
 
-require_relative 'local_records'
 require_relative 'private_file'
 
-module Do
-  # Another record call on the same issue held its lock for longer than
-  # record waits.
-  class LockTimeout < SkillSupport::Error; end
+module SkillSupport
+  # Another record call held the lock for longer than record waits.
+  class LockTimeout < Error; end
 
-  # One record call at a time on an issue: an exclusive flock on
-  # <git common dir>/do/<issue node id>.lock, held while the call reads and
-  # writes the issue's records, so that two calls never both read the gate
-  # file before either writes it. A body on GitHub needs no lock: BodyEdit
-  # writes only over the body it read. Closing the file releases the lock,
-  # as does the end of the process however it ends.
+  # One record call at a time on the thing a skill works on: an exclusive
+  # flock on a file among its LocalRecords, held while the call reads and
+  # writes the others, so that two calls never both read one before either
+  # writes it. Closing the file releases the lock, as does the end of the
+  # process however it ends.
   module RecordLock
     SUFFIX = '.lock'
     WAIT_SECONDS = 30
@@ -24,10 +21,6 @@ module Do
 
     module_function
 
-    def path(common_directory, node_id)
-      LocalRecords.path(common_directory, node_id, SUFFIX)
-    end
-
     # Yields with the lock at +path+ held, waiting up to +wait+ seconds for
     # it, and returns what the block returns. Raises LockTimeout once the
     # wait is over. The lock file is created 0600 in a directory only its
@@ -35,10 +28,10 @@ module Do
     # after the check still fails the open.
     def hold(path, wait: WAIT_SECONDS)
       PrivateFile.secure_directory(File.dirname(path))
-      raise UnsafeGateFile, "#{path} is a symlink; refusing to follow it" if File.symlink?(path)
+      raise UnsafePrivatePath, "#{path} is a symlink; refusing to follow it" if File.symlink?(path)
 
       File.open(path, OPEN_FLAGS, PrivateFile::FILE_MODE) do |file|
-        raise UnsafeGateFile, "#{path} is not a regular file" unless file.stat.file?
+        raise UnsafePrivatePath, "#{path} is not a regular file" unless file.stat.file?
 
         acquire(file, path, wait)
         yield

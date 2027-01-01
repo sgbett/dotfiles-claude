@@ -94,7 +94,8 @@ RSpec.describe Do::GateRecord do
       FileUtils.mkdir_p(decoy)
       File.symlink(decoy, File.dirname(gate_path))
 
-      expect { gate('add', '--finding-file', finding_path) }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+      expect { gate('add', '--finding-file', finding_path) }
+        .to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
       expect(Dir.children(decoy)).to be_empty
     end
 
@@ -149,15 +150,15 @@ RSpec.describe Do::GateRecord do
     end
 
     it 'fails as a tool when another call holds the lock past the wait' do
-      stub_const('Do::RecordLock::WAIT_SECONDS', 0.2)
-      lock = Do::RecordLock.path(File.join(sandbox.work_directory, '.git'), 'I_kwDOQzoXSs8AAAABfBUanQ')
+      stub_const('SkillSupport::RecordLock::WAIT_SECONDS', 0.2)
+      lock = Do::IssueFile::LOCK.path(File.join(sandbox.work_directory, '.git'), 'I_kwDOQzoXSs8AAAABfBUanQ')
       FileUtils.mkdir_p(File.dirname(lock))
       expect_located(record_response(ledger: ledger))
 
       File.open(lock, File::RDWR | File::CREAT, 0o600) do |file|
         file.flock(File::LOCK_EX)
         expect { record('gate', 'add', 'sgbett/dotfiles-claude#24', '--finding-file', finding_path) }
-          .to raise_error(Do::LockTimeout)
+          .to raise_error(SkillSupport::LockTimeout)
       end
       expect(File.exist?(gate_path)).to be(false)
     end

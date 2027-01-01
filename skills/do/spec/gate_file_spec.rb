@@ -54,7 +54,7 @@ RSpec.describe Do::GateFile do
       FileUtils.mkdir_p(directory)
       File.symlink(target, path)
 
-      expect { described_class.read(path) }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
     end
 
     it 'refuses to follow a symlink as its directory' do
@@ -62,14 +62,14 @@ RSpec.describe Do::GateFile do
       File.write(File.join(sandbox.path('decoy'), File.basename(path)), "## G1: fixed\n")
       File.symlink(sandbox.path('decoy'), directory)
 
-      expect { described_class.read(path) }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
     end
 
     it 'refuses anything but a regular file, without waiting on a FIFO' do
       FileUtils.mkdir_p(directory)
       File.mkfifo(path)
 
-      expect { described_class.read(path) }.to raise_error(Do::UnsafeGateFile, /not a regular file/)
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /not a regular file/)
     end
   end
 

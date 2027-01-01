@@ -1,12 +1,8 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/record_lock'
-
-RSpec.describe Do::RecordLock do
-  let(:node_id) { 'I_kwDOExample' }
-  let(:common_directory) { File.join(sandbox.work_directory, '.git') }
-  let(:directory) { File.join(File.realpath(common_directory), 'do') }
-  let(:path) { described_class.path(common_directory, node_id) }
+RSpec.describe SkillSupport::RecordLock do
+  let(:directory) { File.join(sandbox.work_directory, '.git', 'example-skill') }
+  let(:path) { File.join(directory, 'example.lock') }
 
   # Holds the lock at +path+ from another open file, as a second process
   # would, until the block returns.
@@ -15,15 +11,6 @@ RSpec.describe Do::RecordLock do
     File.open(path, File::RDWR | File::CREAT, 0o600) do |file|
       file.flock(File::LOCK_EX)
       yield
-    end
-  end
-
-  describe '.path' do
-    it 'is <git common dir>/do/<issue node id>.lock, refusing a node id that could leave that directory' do
-      expect(path).to eq(File.join(directory, "#{node_id}.lock"))
-      ['..', 'I_kw/../x', '-I_kw'].each do |unsafe|
-        expect { described_class.path(common_directory, unsafe) }.to raise_error(SkillSupport::InvalidIdentifier)
-      end
     end
   end
 
@@ -43,7 +30,7 @@ RSpec.describe Do::RecordLock do
 
       held_elsewhere do
         expect { described_class.hold(path, wait: 0.2) { ran = true } }
-          .to raise_error(Do::LockTimeout, /run one record call at a time/)
+          .to raise_error(SkillSupport::LockTimeout, /run one record call at a time/)
       end
       expect(ran).to be(false)
     end
@@ -54,18 +41,19 @@ RSpec.describe Do::RecordLock do
       expect(described_class.hold(path, wait: 0) { :again }).to eq(:again)
     end
 
-    it 'refuses a lock file that is a symlink or not a regular file, and a do directory that is a symlink' do
+    it 'refuses a lock file that is a symlink or not a regular file, and a directory that is a symlink' do
       FileUtils.mkdir_p(directory)
       File.symlink(sandbox.path('elsewhere'), path)
-      expect { described_class.hold(path) { nil } }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+      expect { described_class.hold(path) { nil } }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
 
       File.delete(path)
       File.mkfifo(path)
-      expect { described_class.hold(path) { nil } }.to raise_error(Do::UnsafeGateFile, /not a regular file/)
+      expect { described_class.hold(path) { nil } }
+        .to raise_error(SkillSupport::UnsafePrivatePath, /not a regular file/)
 
       FileUtils.rm_rf(directory)
       File.symlink(sandbox.path('decoy'), directory)
-      expect { described_class.hold(path) { nil } }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+      expect { described_class.hold(path) { nil } }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
       expect(File.exist?(sandbox.path('elsewhere'))).to be(false)
     end
   end

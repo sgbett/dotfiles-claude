@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/private_file'
-
-RSpec.describe Do::PrivateFile do
+RSpec.describe SkillSupport::PrivateFile do
   let(:directory) { sandbox.path('private') }
   let(:path) { File.join(directory, 'record.md') }
 
@@ -29,7 +27,7 @@ RSpec.describe Do::PrivateFile do
     FileUtils.mkdir_p(decoy)
     File.symlink(decoy, directory)
 
-    expect { described_class.write(path, 'text') }.to raise_error(Do::UnsafeGateFile, /is a symlink/)
+    expect { described_class.write(path, 'text') }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
     expect(Dir.children(decoy)).to be_empty
   end
 
@@ -50,5 +48,44 @@ RSpec.describe Do::PrivateFile do
 
     expect { described_class.write(path, 'new') }.to raise_error(Errno::EXDEV)
     expect([File.read(path), Dir.children(directory)]).to eq(['old', ['record.md']])
+  end
+
+  describe '.read' do
+    it 'gives the text as UTF-8, an invalid byte replaced' do
+      FileUtils.mkdir_p(directory)
+      File.binwrite(path, "caf\u00e9 \xFF\n")
+
+      expect(described_class.read(path)).to eq("caf\u00e9 \uFFFD\n")
+    end
+
+    it 'gives nil when the file, or its directory, is missing' do
+      expect(described_class.read(path)).to be_nil
+      FileUtils.mkdir_p(directory)
+      expect(described_class.read(path)).to be_nil
+    end
+
+    it 'refuses a directory that is a symlink' do
+      decoy = sandbox.path('decoy')
+      FileUtils.mkdir_p(decoy)
+      File.write(File.join(decoy, 'record.md'), 'text')
+      File.symlink(decoy, directory)
+
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /private is a symlink/)
+    end
+
+    it 'refuses a symlink as the file' do
+      File.write(sandbox.path('target.md'), 'text')
+      FileUtils.mkdir_p(directory)
+      File.symlink(sandbox.path('target.md'), path)
+
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /record.md is a symlink/)
+    end
+
+    it 'refuses anything but a regular file, without waiting on a FIFO' do
+      FileUtils.mkdir_p(directory)
+      File.mkfifo(path)
+
+      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /not a regular file/)
+    end
   end
 end

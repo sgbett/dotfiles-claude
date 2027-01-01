@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'gate_state'
-require_relative 'local_records'
-require_relative 'private_file'
+require_relative 'issue_file'
 
 module Do
   # The local record of an issue's security gate findings, kept in the
@@ -25,9 +24,6 @@ module Do
     HEADING = /\A## (?<id>G[1-9][0-9]*):(?<state>.*)\z/
     ANSWER = /\AAnswer: (?<answer>fix here|advisory)[ \t]*\z/
     ADVISORY = 'advisory'
-    # NOFOLLOW refuses a symlink as the file itself; NONBLOCK stops a FIFO
-    # from hanging the open until something writes to it.
-    OPEN_FLAGS = File::RDONLY | File::NOFOLLOW | File::NONBLOCK
 
     Finding = Struct.new(:id, :state, :answer, keyword_init: true)
     # G<k> ids, the ledger and the file taken together: +open+ in either;
@@ -40,29 +36,18 @@ module Do
 
     # Where the gate file of the issue with GraphQL node id +node_id+ lives.
     def self.path(common_directory, node_id)
-      LocalRecords.path(common_directory, node_id, SUFFIX)
+      IssueFile.new(SUFFIX).path(common_directory, node_id)
     end
 
     # The gate file at +path+, or an empty one when there is none.
     def self.read(path)
-      directory = File.dirname(path)
-      raise UnsafeGateFile, "#{directory} is a symlink; refusing to follow it" if File.symlink?(directory)
-
-      File.open(path, OPEN_FLAGS) do |file|
-        raise UnsafeGateFile, "#{path} is not a regular file" unless file.stat.file?
-
-        new(file.read.force_encoding(Encoding::UTF_8).scrub)
-      end
-    rescue Errno::ENOENT
-      new('')
-    rescue Errno::ELOOP, Errno::EMLINK
-      raise UnsafeGateFile, "#{path} is a symlink; refusing to follow it"
+      new(SkillSupport::PrivateFile.read(path) || '')
     end
 
     # Puts +text+ in place as the gate file at +path+, a path .path gave: the
     # directory 0700, the file 0600, never through a symlink.
     def self.write(path, text)
-      PrivateFile.write(path, text)
+      SkillSupport::PrivateFile.write(path, text)
     end
 
     def initialize(text)

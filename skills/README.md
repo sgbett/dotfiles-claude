@@ -60,6 +60,9 @@ What every script needs is in `_support/lib/`:
 | `Pagination.ensure_complete!` | Fails when a GraphQL connection has another page, or can't show it hasn't |
 | `RepositoryFiles#read` | A file at a ref through GitHub's contents API: `nil` only for a 404 "Not Found" |
 | `WrittenFile.read`, `.path!` | A file the lead wrote, read as a regular file, never through a symlink; and the check on the path a flag gives |
+| `PrivateFile.read`, `.write` | A file only its owner can read, in a directory only its owner can enter, written by rename and never through a symlink; `read` gives `nil` for no file |
+| `LocalRecords#path` | Where a skill keeps what only this checkout holds: `<git common dir>/<directory>/<key><suffix>`. Each skill names its own directory, as `/do` does `do/`, so none's files sit under another's name |
+| `RecordLock.hold` | One `record` call at a time on one thing: an exclusive lock on a file among its `LocalRecords`, held while the block runs |
 | `Git#run`, `#output`, `#line_or_nil` | git through the runner, raising `GitError` on an exit status the caller doesn't allow |
 | `Porcelain.entries` | `git status --porcelain=v1 -z` as entries |
 | `ScriptsCheckout#examine` | Whether the checkout a skill's scripts run from may hold unreviewed scripts, and the `scripts_unreviewed` ask, in the skill's words, whose yes `--accept-scripts <digest>` names that state |
