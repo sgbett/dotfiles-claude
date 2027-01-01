@@ -8,7 +8,6 @@ RSpec.describe Do::CheckQuery do
   subject(:query) { described_class.new(SkillSupport::Gh.new(host: 'github.com', runner: fake_runner)) }
 
   let(:here) { Do::Testing::CheckCalls::HERE }
-  let(:branch) { Do::Testing::CheckCalls::BRANCH }
 
   def issue_response(type: 'Issue', home: here, issue_home: here)
     node = { '__typename' => type }
@@ -17,16 +16,9 @@ RSpec.describe Do::CheckQuery do
                   'repository' => { 'nameWithOwner' => home, 'issueOrPullRequest' => node } } }
   end
 
-  it 'sends the queries and variables the fixtures were recorded with' do
-    { 'check-issue-24' => [described_class::ISSUE_QUERY, described_class.issue_variables(here, 24)],
-      'base-master' => [described_class::BASE_QUERY, described_class.base_variables(here, 'master')],
-      'base-missing' => [described_class::BASE_QUERY, described_class.base_variables(here, 'feat/#24+no-such-branch')],
-      'pull-requests-24' => [described_class::PULL_REQUESTS_QUERY,
-                             described_class.pull_request_variables(here, branch)] }
-      .each do |name, (query_text, variables)|
-        expect(JSON.parse(fixture("graphql/#{name}.request.json")))
-          .to eq('query' => query_text, 'variables' => variables), name
-      end
+  it 'sends the query and variables the fixture was recorded with' do
+    expect(JSON.parse(fixture('graphql/check-issue-24.request.json')))
+      .to eq('query' => described_class::ISSUE_QUERY, 'variables' => described_class.issue_variables(here, 24))
   end
 
   describe '#issue' do
@@ -79,49 +71,6 @@ RSpec.describe Do::CheckQuery do
       expect { query.issue(here, 24) }.to raise_error(SkillSupport::GraphqlError)
       expect { query.issue(here, 24) }.to raise_error(SkillSupport::UnexpectedResponse, /neither an issue/)
       2.times { expect { query.issue(here, 24) }.to raise_error(SkillSupport::UnexpectedResponse, /nameless/) }
-    end
-  end
-
-  describe '#base_commit' do
-    it "gives the commit the base branch points to, as recorded, or nil when it doesn't exist" do
-      expect_base_step
-      expect_base_step(base: 'feat/#24+no-such-branch', response: fixture('graphql/base-missing.json'))
-
-      expect([query.base_commit(here, 'master'), query.base_commit(here, 'feat/#24+no-such-branch')])
-        .to eq([Do::Testing::CheckCalls::BASE_SHA, nil])
-    end
-
-    it 'fails as a tool when no repository comes back' do
-      expect_base_step(response: { 'data' => { 'repository' => nil } })
-
-      expect { query.base_commit(here, 'master') }.to raise_error(SkillSupport::UnexpectedResponse)
-    end
-  end
-
-  describe '#pull_requests' do
-    it 'reads the recorded answer for a branch with none open' do
-      expect_pull_requests_step
-
-      expect(query.pull_requests(here, branch)).to eq([])
-    end
-
-    it 'reads each one with its author and head repository, nil when GitHub names none' do
-      expect_pull_requests_step(nodes: [pull_request_node(30, 'sgbett', viewer: true),
-                                        pull_request_node(31, nil, association: 'NONE', head: nil)])
-
-      expect(query.pull_requests(here, branch).map(&:to_h))
-        .to eq([{ number: 30, head_repository: here,
-                  author: SkillSupport::Author.new(login: 'sgbett', association: 'OWNER', viewer_did_author: true) },
-                { number: 31, head_repository: nil,
-                  author: SkillSupport::Author.new(login: nil, association: 'NONE', viewer_did_author: false) }])
-    end
-
-    it 'fails as a tool when they overflow a page' do
-      response = pull_requests_response([])
-      response['data']['repository']['pullRequests']['pageInfo']['hasNextPage'] = true
-      expect_pull_requests_step(response: response)
-
-      expect { query.pull_requests(here, branch) }.to raise_error(SkillSupport::IncompleteResults)
     end
   end
 end

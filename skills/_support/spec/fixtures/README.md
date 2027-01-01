@@ -42,6 +42,21 @@ gh api graphql --hostname github.com --input $F/graphql/labels-first-page.reques
 gh api graphql --hostname github.com --input $F/graphql/partial-data-with-errors.request.json \
   > $F/graphql/partial-data-with-errors.json 2> $F/graphql/partial-data-with-errors.stderr
 
+repository_request() {
+  ruby -I skills/_support/lib -r skill_support -r json -e '
+    puts JSON.pretty_generate("query" => SkillSupport::RepositoryQuery.const_get(ARGV[0]),
+                              "variables" => SkillSupport::RepositoryQuery.public_send(*ARGV.drop(1)))' "$@"
+}
+
+repository_request BASE_QUERY base_variables sgbett/dotfiles-claude master > $F/graphql/base-master.request.json
+gh api graphql --hostname github.com --input $F/graphql/base-master.request.json > $F/graphql/base-master.json
+repository_request BASE_QUERY base_variables sgbett/dotfiles-claude 'feat/#24+no-such-branch' \
+  > $F/graphql/base-missing.request.json
+gh api graphql --hostname github.com --input $F/graphql/base-missing.request.json > $F/graphql/base-missing.json
+repository_request PULL_REQUESTS_QUERY pull_request_variables sgbett/dotfiles-claude \
+  feat/24-hlr-do-and-copilot-check-move > $F/graphql/pull-requests-24.request.json
+gh api graphql --hostname github.com --input $F/graphql/pull-requests-24.request.json > $F/graphql/pull-requests-24.json
+
 gh repo view https://github.com/bettison-org/ai-software-architect --json nameWithOwner,parent \
   > $F/repo-view/fork.json
 gh repo view https://github.com/sgbett/dotfiles-claude.git --json nameWithOwner,parent,viewerPermission \

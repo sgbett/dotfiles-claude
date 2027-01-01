@@ -59,6 +59,7 @@ What every script needs is in `_support/lib/`:
 | `Gh#api`, `#graphql`, `#repo_view`, `#logged_in?`, `.path_segment` | `gh` on one named host; GraphQL through `--input -` with variables, failing on `errors` even beside `data`; whether gh's active account there is logged in; a value percent-encoded as one segment of an API path |
 | `Author.from_node` | Who wrote something on GitHub, from a GraphQL node: login, association, and whether it was the viewer |
 | `Trust#here` | Whether the author of something written in this repository is trusted, and why: the viewer, or one with an association the skill gives it |
+| `RepositoryQuery#base_commit`, `#pull_requests` | The commit a repository's branch points to, `nil` when there is no such branch, and the `PullRequest`s open into it from a branch of a given name |
 | `Pagination.ensure_complete!` | Fails when a GraphQL connection has another page, or can't show it hasn't |
 | `RepositoryFiles#read` | A file at a ref through GitHub's contents API: `nil` only for a 404 "Not Found" |
 | `WrittenFile.read`, `.path!` | A file the lead wrote, read as a regular file, never through a symlink; and the check on the path a flag gives |

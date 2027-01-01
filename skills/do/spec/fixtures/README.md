@@ -29,7 +29,7 @@ gh repo view https://github.com/sgbett/dotfiles-claude.git --json nameWithOwner,
 
 `issue-24.json` holds #24 once delivered: closed, every box of its breakdown comment ticked, a second comment after it and no branches left, so the specs that tick a box untick one first; `pull-request-25.json` what GitHub answers for a pull request's number, and `missing-issue.json` its `NOT_FOUND` for a number that names nothing.
 
-`preflight check`'s fixtures were recorded the same way, after also checking that `gh repo view bettison-org/ai-software-architect --json visibility` prints `PUBLIC`. Its three queries' requests come from `Do::CheckQuery`, and `check_query_spec.rb` checks them against the code in the same way. The contents call reads at the base commit `base-master.json` records.
+`preflight check`'s fixtures were recorded the same way, after also checking that `gh repo view bettison-org/ai-software-architect --json visibility` prints `PUBLIC`. Its three queries' requests come from `Do::CheckQuery`, and `check_query_spec.rb` checks the issue's against the code in the same way; the other two are `SkillSupport::RepositoryQuery`'s, and its spec checks them against the copies in `_support`, so a fixture recorded again goes in both places. The contents call reads at the base commit `base-master.json` records.
 
 ```sh
 F=skills/do/spec/fixtures
@@ -46,10 +46,6 @@ gh api graphql --hostname github.com --input $F/graphql/check-issue-24.request.j
 check_request BASE_QUERY base_variables sgbett/dotfiles-claude master > $F/graphql/base-master.request.json
 gh api graphql --hostname github.com --input $F/graphql/base-master.request.json > $F/graphql/base-master.json
 
-check_request BASE_QUERY base_variables sgbett/dotfiles-claude 'feat/#24+no-such-branch' \
-  > $F/graphql/base-missing.request.json
-gh api graphql --hostname github.com --input $F/graphql/base-missing.request.json > $F/graphql/base-missing.json
-
 check_request PULL_REQUESTS_QUERY pull_request_variables sgbett/dotfiles-claude feat/24-hlr-do-and-copilot-check-move \
   > $F/graphql/pull-requests-24.request.json
 gh api graphql --hostname github.com --input $F/graphql/pull-requests-24.request.json > $F/graphql/pull-requests-24.json
@@ -64,7 +60,7 @@ gh api --hostname github.com -X GET repos/sgbett/dotfiles-claude/contents/.claud
   > $F/contents/rules-not-found.json 2> $F/contents/rules-not-found.stderr
 ```
 
-`check-issue-24.json` is #24 as GitHub names its repository, with its default branch, `base-master.json` and `base-missing.json` a base branch that exists and one that doesn't, `pull-requests-24.json` the branch with no pull request open, `push-origin.json` this repository through its push URL, `fork.json` a fork and its parent, each with the viewer's permission on it, and `rules-not-found.json` the 404 for an absent `.claude/rules/`.
+`check-issue-24.json` is #24 as GitHub names its repository, with its default branch, `base-master.json` and `base-missing.json` a base branch that exists and one that doesn't (the second copied from `_support`, which records it), `pull-requests-24.json` the branch with no pull request open, `push-origin.json` this repository through its push URL, `fork.json` a fork and its parent, each with the viewer's permission on it, and `rules-not-found.json` the 404 for an absent `.claude/rules/`.
 
 `record`'s one recording is #24 through REST, recorded the same way after the same check: the issue body, which `closes` and `preflight facts` read. The GraphQL query is pre-flight's, so `record` reuses `issue-24.json`.
 
