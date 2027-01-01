@@ -1,9 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'finding_file'
-require_relative 'gate_edits'
-require_relative 'gate_file'
-require_relative 'gate_state'
 require_relative 'ledger_edits'
 require_relative 'reasons'
 require_relative 'record_issue'
@@ -24,7 +20,7 @@ module Do
       RecordIssue.locate(@options.reference, runner: @runner, writes: !@options.dry_run) do |issue|
         @issue = issue
         @path = issue.gate_path
-        @file = GateFile.read(@path)
+        @file = SkillSupport::GateFile.read(@path)
         run
       end
     end
@@ -50,7 +46,7 @@ module Do
       finding = @file.finding(k)
       return stop(Reasons::NO_SUCH_FINDING) unless finding
 
-      stop(Reasons::GATE_ADVISORY) if finding.answer == GateFile::ADVISORY
+      stop(Reasons::GATE_ADVISORY) if finding.answer == SkillSupport::GateFile::ADVISORY
     end
 
     # Writes +after+ over the ledger, unless this is a dry run, once the
@@ -85,9 +81,9 @@ module Do
       def run
         return stop(Reasons::NO_LEDGER) unless ledger
 
-        finding = FindingFile.read(@options.finding_file)
+        finding = SkillSupport::FindingFile.read(@options.finding_file)
         id = @file.next_id(ledger.gates.map(&:id))
-        GateFile.write(@path, GateEdits.add(@file, id, finding))
+        SkillSupport::GateFile.write(@path, SkillSupport::GateEdits.add(@file, id, finding))
         SkillSupport::Outcome.proceed(k: id)
       end
     end
@@ -103,7 +99,7 @@ module Do
         return answered(already: [:file]) if finding.answer == @options.answer
         return stop(Reasons::GATE_ANSWERED) if finding.answer
 
-        GateFile.write(@path, GateEdits.answer(@file, k, @options.answer))
+        SkillSupport::GateFile.write(@path, SkillSupport::GateEdits.answer(@file, k, @options.answer))
         answered(updated: [:file])
       end
 
@@ -122,7 +118,8 @@ module Do
         return refused if refused
         return done(already: [:ledger]) unless gate_lines.empty?
 
-        write_ledger(LedgerEdits.append(ledger.comment.body, "Gate #{k}: #{GateState::OPEN}"), GateState::OPEN)
+        state = SkillSupport::GateState::OPEN
+        write_ledger(LedgerEdits.append(ledger.comment.body, "Gate #{k}: #{state}"), state)
         done(updated: [:ledger])
       end
 
@@ -161,7 +158,9 @@ module Do
           write_ledger(LedgerEdits.replace(ledger.comment.body, gate_lines.map(&:line), "Gate #{k}: #{@options.state}"),
                        @options.state)
         end
-        GateFile.write(@path, GateEdits.mark(@file, k, @options.state)) if targets.include?(:file)
+        return unless targets.include?(:file)
+
+        SkillSupport::GateFile.write(@path, SkillSupport::GateEdits.mark(@file, k, @options.state))
       end
     end
   end

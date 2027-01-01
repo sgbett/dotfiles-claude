@@ -24,7 +24,7 @@ RSpec.describe Do::GateRecord do
   end
 
   def gate_file
-    Do::GateFile.read(gate_path)
+    SkillSupport::GateFile.read(gate_path)
   end
 
   def private_response(ledger_text)
@@ -103,7 +103,7 @@ RSpec.describe Do::GateRecord do
       File.symlink(finding_path, sandbox.path('link.md'))
 
       expect { gate('add', '--finding-file', sandbox.path('link.md')) }
-        .to raise_error(Do::UnusableFindingFile, /is a symlink/)
+        .to raise_error(SkillSupport::UnusableFindingFile, /is a symlink/)
       expect(File.exist?(gate_path)).to be(false)
     end
   end
@@ -115,7 +115,7 @@ RSpec.describe Do::GateRecord do
     # read-modify-write, until the spec lets it go on.
     def pause_first_edit(holding, release)
       paused = false
-      allow(Do::GateEdits).to receive(:add).and_wrap_original do |original, *arguments|
+      allow(SkillSupport::GateEdits).to receive(:add).and_wrap_original do |original, *arguments|
         unless paused
           paused = true
           holding << true

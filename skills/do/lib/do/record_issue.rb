@@ -3,7 +3,6 @@
 require_relative 'body_edit'
 require_relative 'checklist'
 require_relative 'checkout'
-require_relative 'gate_file'
 require_relative 'issue_file'
 require_relative 'issue_locator'
 require_relative 'issue_query'
@@ -123,7 +122,7 @@ module Do
     end
 
     def gate_path
-      GateFile.path(@common_directory, issue.id)
+      IssueFile::GATE.path(@common_directory, issue.id)
     end
 
     # This repository's nameWithOwner, as GitHub gives it now.

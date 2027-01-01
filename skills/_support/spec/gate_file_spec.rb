@@ -1,38 +1,16 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/gate_file'
-require_relative '../lib/do/ledger'
-
-RSpec.describe Do::GateFile do
-  let(:node_id) { 'I_kwDOExample' }
-  let(:common_directory) { File.join(sandbox.work_directory, '.git') }
-  let(:directory) { File.join(common_directory, 'do') }
-  let(:path) { described_class.path(common_directory, node_id) }
+RSpec.describe SkillSupport::GateFile do
+  let(:directory) { File.join(sandbox.work_directory, '.git', 'example-skill') }
+  let(:path) { File.join(directory, 'example-gate.md') }
 
   def gate_file(text)
     described_class.new(text)
   end
 
-  def ledger_gates(*lines)
-    lines.map { |line| Do::Ledger::Gate.new(id: line[0], state: line[1]) }
-  end
-
   def write_gate_file(text)
     FileUtils.mkdir_p(directory)
     File.write(path, text)
-  end
-
-  describe '.path' do
-    it "is <git common dir>/do/<issue node id>-gate.md, the directory's real path" do
-      expect(path).to eq(File.join(File.realpath(common_directory), 'do', "#{node_id}-gate.md"))
-    end
-
-    it 'refuses a node id that could leave that directory' do
-      ['../../config', '..', 'I_kw/../../x', "I_kw\n", '-I_kw', ''].each do |unsafe|
-        expect { described_class.path(common_directory, unsafe) }
-          .to raise_error(SkillSupport::InvalidIdentifier, 'invalid node_id'), unsafe.inspect
-      end
-    end
   end
 
   describe '.read' do
@@ -55,21 +33,6 @@ RSpec.describe Do::GateFile do
       File.symlink(target, path)
 
       expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
-    end
-
-    it 'refuses to follow a symlink as its directory' do
-      FileUtils.mkdir_p(sandbox.path('decoy'))
-      File.write(File.join(sandbox.path('decoy'), File.basename(path)), "## G1: fixed\n")
-      File.symlink(sandbox.path('decoy'), directory)
-
-      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /is a symlink/)
-    end
-
-    it 'refuses anything but a regular file, without waiting on a FIFO' do
-      FileUtils.mkdir_p(directory)
-      File.mkfifo(path)
-
-      expect { described_class.read(path) }.to raise_error(SkillSupport::UnsafePrivatePath, /not a regular file/)
     end
   end
 
@@ -109,6 +72,10 @@ RSpec.describe Do::GateFile do
     it 'reads a state it does not recognise as open' do
       expect(gate_file("## G1: Fixed\n## G2: done\n").findings.map(&:state)).to eq(%w[open open])
     end
+
+    it 'gives the ids of those open' do
+      expect(gate_file("## G1: fixed\n## G2: open\n## G3: user decided\n## G4: open\n").open_ids).to eq(%w[G2 G4])
+    end
   end
 
   describe 'what a change needs' do
@@ -123,47 +90,18 @@ RSpec.describe Do::GateFile do
         .to eq([false, true])
     end
 
-    it 'takes the lowest G<k> that neither the file nor the ledger uses' do
+    it 'takes the lowest G<k> that neither the file nor another record of the findings holds' do
       expect([gate_file(text).next_id(%w[G2]), gate_file(text).next_id(%w[G2 G4]), gate_file('').next_id([])])
         .to eq(%w[G4 G5 G1])
     end
   end
 
   describe '.write' do
-    it 'makes the do directory 0700 and the file 0600, and reads back what it wrote' do
+    it 'makes the directory 0700 and the file 0600, and reads back what it wrote' do
       described_class.write(path, "## G1: open\n")
 
       expect([File.stat(directory).mode & 0o777, File.stat(path).mode & 0o777]).to eq([0o700, 0o600])
       expect(described_class.read(path).findings.map(&:id)).to eq(['G1'])
-    end
-  end
-
-  describe '#status' do
-    it 'counts a finding open while the file or the ledger says so' do
-      status = gate_file("## G1: open\n## G2: fixed\n## G3: fixed\n")
-               .status(ledger_gates(%w[G1 open], %w[G2 open], %w[G3 fixed]))
-
-      expect(status.open).to eq(%w[G1 G2])
-    end
-
-    it 'lists an open finding answered advisory' do
-      status = gate_file("## G2: open\nAnswer: advisory\n## G1: open\nAnswer: fix here\n")
-               .status(ledger_gates(%w[G1 open]))
-
-      expect(status.to_h).to include(open: %w[G1 G2], advisory: ['G2'])
-    end
-
-    it 'lists an open ledger line the file lacks, and every one when there is no file' do
-      expect(gate_file("## G1: open\n").status(ledger_gates(%w[G1 open], %w[G2 open], %w[G3 fixed])).missing)
-        .to eq(['G2'])
-      expect(gate_file('').status(ledger_gates(%w[G1 open], %w[G10 open], %w[G2 open])).missing)
-        .to eq(%w[G1 G2 G10])
-    end
-
-    it 'lists an open finding the ledger has no line for as left part-way' do
-      status = gate_file("## G1: open\n## G2: open\n## G3: fixed\n").status(ledger_gates(%w[G1 open]))
-
-      expect(status.partial).to eq(['G2'])
     end
   end
 end

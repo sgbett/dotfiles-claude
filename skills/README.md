@@ -66,6 +66,9 @@ What every script needs is in `_support/lib/`:
 | `Git#run`, `#output`, `#line_or_nil` | git through the runner, raising `GitError` on an exit status the caller doesn't allow |
 | `Porcelain.entries` | `git status --porcelain=v1 -z` as entries |
 | `ScriptsCheckout#examine` | Whether the checkout a skill's scripts run from may hold unreviewed scripts, and the `scripts_unreviewed` ask, in the skill's words, whose yes `--accept-scripts <digest>` names that state |
+| `GateFile.read`, `.write`, `#findings`, `#open_ids` | The local record of the security gate's findings, each `G<k>` with its `GateState` and the owner's answer |
+| `GateEdits.add`, `.answer`, `.mark` | A `GateFile`'s text with one change made, once it reads back as asked |
+| `FindingFile.read` | The finding `gate add` files: a `WrittenFile` that isn't empty |
 | `Markdown.lines_with_fences` | Markdown's lines, each paired with whether a fenced code block holds it, so a heading quoted in one is never taken for a real one |
 | `FocusSections.extract` | A Markdown document's `## Security focus` sections, each to the next heading of level one or two, as GitHub renders it |
 | `GitTree#entries`, `TreeEntry` | A git tree at a branch or commit through GitHub's trees API, each level of it when recursive, as entries with their path, mode and object id; `nil` when GitHub cuts the listing off |

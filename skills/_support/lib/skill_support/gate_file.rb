@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'gate_state'
-require_relative 'issue_file'
+require_relative 'markdown'
+require_relative 'private_file'
 
-module Do
-  # The local record of an issue's security gate findings, kept in the
-  # repository's common git directory, where no commit or push can carry it:
-  # <git common dir>/do/<issue node id>-gate.md. Each finding reads
+module SkillSupport
+  # The local record of the security gate's findings on one thing a skill
+  # works on, kept among its LocalRecords, where no commit or push can carry
+  # it. Each finding reads
   #
   #   ## G<k>: <open | fixed | user decided>
   #   Answer: <fix here | advisory>
@@ -26,28 +27,18 @@ module Do
     ADVISORY = 'advisory'
 
     Finding = Struct.new(:id, :state, :answer, keyword_init: true)
-    # G<k> ids, the ledger and the file taken together: +open+ in either;
-    # +partial+, open in the file with no ledger line, so left part-way;
-    # +missing+, an open ledger line the file lacks; +advisory+, open and
-    # answered advisory.
-    Status = Struct.new(:open, :partial, :missing, :advisory, keyword_init: true)
 
     attr_reader :text
 
-    # Where the gate file of the issue with GraphQL node id +node_id+ lives.
-    def self.path(common_directory, node_id)
-      IssueFile.new(SUFFIX).path(common_directory, node_id)
-    end
-
     # The gate file at +path+, or an empty one when there is none.
     def self.read(path)
-      new(SkillSupport::PrivateFile.read(path) || '')
+      new(PrivateFile.read(path) || '')
     end
 
-    # Puts +text+ in place as the gate file at +path+, a path .path gave: the
-    # directory 0700, the file 0600, never through a symlink.
+    # Puts +text+ in place as the gate file at +path+: the directory 0700, the
+    # file 0600, never through a symlink.
     def self.write(path, text)
-      SkillSupport::PrivateFile.write(path, text)
+      PrivateFile.write(path, text)
     end
 
     def initialize(text)
@@ -55,13 +46,17 @@ module Do
       @findings = {}
       @headings = {}
       awaiting_answer = nil
-      SkillSupport::Markdown.lines_with_fences(text).each_with_index do |(line, fenced), index|
+      Markdown.lines_with_fences(text).each_with_index do |(line, fenced), index|
         awaiting_answer = read_line(line, index, awaiting_answer) unless fenced
       end
     end
 
     def findings
       @findings.values
+    end
+
+    def open_ids
+      findings.select { |finding| finding.state == GateState::OPEN }.map(&:id)
     end
 
     # The finding +id+ names, or nil.
@@ -79,22 +74,13 @@ module Do
       @headings.fetch(id, []).all? { |_index, heading_state| heading_state == state }
     end
 
-    # The lowest G<k> that neither this file nor the ledger, whose G<k> ids
-    # are +ledger_ids+, uses.
-    def next_id(ledger_ids)
-      used = @findings.keys | ledger_ids
+    # The lowest G<k> that neither this file nor +used_elsewhere+, the G<k>
+    # ids in any other record of the findings, holds.
+    def next_id(used_elsewhere)
+      used = @findings.keys | used_elsewhere
       number = 1
       number += 1 while used.include?("G#{number}")
       "G#{number}"
-    end
-
-    # +ledger_gates+ are the ledger's Gate lines.
-    def status(ledger_gates)
-      ledger_open = open_ids(ledger_gates)
-      file_open = open_ids(findings)
-      open = ordered(file_open | ledger_open)
-      Status.new(open: open, partial: ordered(file_open - ledger_gates.map(&:id)),
-                 missing: ordered(ledger_open - @findings.keys), advisory: open.select { |id| advisory?(id) })
     end
 
     private
@@ -110,14 +96,6 @@ module Do
       nil
     end
 
-    def open_ids(entries)
-      entries.select { |entry| entry.state == GateState::OPEN }.map(&:id)
-    end
-
-    def advisory?(id)
-      @findings.key?(id) && @findings[id].answer == ADVISORY
-    end
-
     def note_heading(id, state, index)
       (@headings[id] ||= []) << [index, state]
       finding = @findings[id] ||= Finding.new(id: id, state: state)
@@ -129,10 +107,6 @@ module Do
       return if answer.nil? || finding.answer == ADVISORY
 
       finding.answer = answer[:answer]
-    end
-
-    def ordered(ids)
-      ids.uniq.sort_by { |id| Integer(id.delete_prefix('G'), 10) }
     end
   end
 end

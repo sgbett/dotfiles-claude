@@ -3,10 +3,10 @@
 require_relative 'gate_file'
 require_relative 'gate_state'
 
-module Do
+module SkillSupport
   # A change to the gate file wouldn't read back as asked, as when a code
   # fence left open swallows whatever follows it.
-  class UnreadableGateFile < SkillSupport::Error; end
+  class UnreadableGateFile < Error; end
 
   # The changes `record gate` makes to a GateFile, in its format. Each
   # returns the whole new text, once it reads back with the change, and

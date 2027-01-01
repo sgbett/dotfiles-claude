@@ -16,6 +16,7 @@ module Do
       SkillSupport::LocalRecords.new(common_directory, directory: DIRECTORY, key: key).path(@suffix)
     end
 
+    GATE = new(SkillSupport::GateFile::SUFFIX)
     LOCK = new(SkillSupport::RecordLock::SUFFIX)
   end
 end

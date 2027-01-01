@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-module Do
-  # A security gate finding's state, as written in the ledger's
-  # "Gate G<k>: <state>" lines and the gate file's "## G<k>: <state>"
-  # headings.
+module SkillSupport
+  # A security gate finding's state, as written in the gate file's
+  # "## G<k>: <state>" headings.
   module GateState
     OPEN = 'open'
     CLOSED = ['fixed', 'user decided'].freeze

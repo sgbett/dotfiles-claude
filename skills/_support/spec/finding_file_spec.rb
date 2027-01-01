@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/finding_file'
-
-RSpec.describe Do::FindingFile do
+RSpec.describe SkillSupport::FindingFile do
   let(:path) { sandbox.path('finding.md') }
 
   it 'reads a regular file' do
@@ -18,7 +16,7 @@ RSpec.describe Do::FindingFile do
 
     { path => /doesn't exist/, sandbox.path('blank.md') => /is empty/, sandbox.path('link.md') => /is a symlink/,
       sandbox.path('fifo') => /not a regular file/, sandbox.root => /not a regular file/ }.each do |file, message|
-      expect { described_class.read(file) }.to raise_error(Do::UnusableFindingFile, message), file
+      expect { described_class.read(file) }.to raise_error(SkillSupport::UnusableFindingFile, message), file
     end
   end
 end

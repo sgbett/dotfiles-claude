@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-require_relative '../lib/do/gate_edits'
-
-RSpec.describe Do::GateEdits do
+RSpec.describe SkillSupport::GateEdits do
   def file(text)
-    Do::GateFile.new(text)
+    SkillSupport::GateFile.new(text)
   end
 
   describe '.add' do
@@ -19,7 +17,7 @@ RSpec.describe Do::GateEdits do
 
     it 'refuses a file whose code fence left open would swallow the finding' do
       expect { described_class.add(file("## G1: open\n```\nnever closed\n"), 'G2', 'A flaw.') }
-        .to raise_error(Do::UnreadableGateFile, /wouldn't read back with G2/)
+        .to raise_error(SkillSupport::UnreadableGateFile, /wouldn't read back with G2/)
     end
   end
 
