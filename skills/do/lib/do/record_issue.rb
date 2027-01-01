@@ -2,20 +2,19 @@
 
 require_relative 'body_edit'
 require_relative 'checklist'
-require_relative 'checkout'
-require_relative 'gate_file'
+require_relative 'issue_file'
 require_relative 'issue_locator'
 require_relative 'issue_query'
 require_relative 'issue_view'
 require_relative 'reasons'
-require_relative 'record_lock'
 
 module Do
   # The issue a `record` subcommand acts on: located and fetched as
   # pre-flight's facts are, read under the same rules, with the bodies and
   # the gate file record edits. A call that writes holds the issue's
-  # RecordLock from the moment the issue's node id, which names the lock, is
-  # known; one that only reads takes none, so creates no lock file.
+  # lock from the moment the issue's node id, which names it, is known; one
+  # that only reads takes none, so creates no lock file. A body on GitHub
+  # needs no lock: BodyEdit writes only over the body it read.
   class RecordIssue
     # Visibilities where what is pushed isn't public, so the owner needn't
     # choose between a fix in the open and a private security advisory.
@@ -34,7 +33,7 @@ module Do
         result = IssueQuery.new(github).fetch(reference.repository, reference.number)
         next Reasons.not_an_issue(result.kind) unless result.kind == :issue
 
-        open_issue(result, github, Checkout.new(runner).common_directory, writes: writes, &block)
+        open_issue(result, github, SkillSupport::Checkout.new(runner).common_directory, writes: writes, &block)
       end
     end
 
@@ -44,7 +43,7 @@ module Do
       issue = new(IssueView.new(result), github: github, common_directory: common_directory)
       return yield issue unless writes
 
-      RecordLock.hold(RecordLock.path(common_directory, result.issue.id)) { yield issue }
+      SkillSupport::RecordLock.hold(IssueFile::LOCK.path(common_directory, result.issue.id)) { yield issue }
     end
 
     private_class_method :open_issue
@@ -122,7 +121,7 @@ module Do
     end
 
     def gate_path
-      GateFile.path(@common_directory, issue.id)
+      IssueFile::GATE.path(@common_directory, issue.id)
     end
 
     # This repository's nameWithOwner, as GitHub gives it now.

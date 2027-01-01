@@ -91,7 +91,7 @@ module Do
     def pull_requests(ref, home)
       nodes(ref, 'associatedPullRequests')
         .select { |pull_request| pull_request.dig('baseRepository', 'nameWithOwner')&.casecmp?(home.name_with_owner) }
-        .map { |pull_request| PullRequest.new(number: pull_request['number'], author: author(pull_request)) }
+        .map { |node| SkillSupport::PullRequest.new(number: node['number'], author: author(node)) }
     end
 
     def issue_record(node, **sub_issue_fields)
@@ -105,7 +105,7 @@ module Do
     end
 
     def author(node)
-      Author.from_node(node)
+      SkillSupport::Author.from_node(node)
     end
 
     def edits(node)

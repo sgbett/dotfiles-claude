@@ -57,12 +57,27 @@ What every script needs is in `_support/lib/`:
 | `Outcome.proceed`, `.stop`, `.ask` | The JSON object; the only place exit codes are defined |
 | `CommandRunner#run(argv, stdin:)` | An argument array, never a shell, with `GH_REPO` and `GH_HOST` cleared and prompts off |
 | `Gh#api`, `#graphql`, `#repo_view`, `#logged_in?`, `.path_segment` | `gh` on one named host; GraphQL through `--input -` with variables, failing on `errors` even beside `data`; whether gh's active account there is logged in; a value percent-encoded as one segment of an API path |
+| `Author.from_node` | Who wrote something on GitHub, from a GraphQL node: login, association, and whether it was the viewer |
+| `Trust#here` | Whether the author of something written in this repository is trusted, and why: the viewer, or one with an association the skill gives it |
+| `RepositoryQuery#base_commit`, `#pull_requests` | The commit a repository's branch points to, `nil` when there is no such branch, and the `PullRequest`s open into it from a branch of a given name |
 | `Pagination.ensure_complete!` | Fails when a GraphQL connection has another page, or can't show it hasn't |
 | `RepositoryFiles#read` | A file at a ref through GitHub's contents API: `nil` only for a 404 "Not Found" |
 | `WrittenFile.read`, `.path!` | A file the lead wrote, read as a regular file, never through a symlink; and the check on the path a flag gives |
+| `PrivateFile.read`, `.write` | A file only its owner can read, in a directory only its owner can enter, written by rename and never through a symlink; `read` gives `nil` for no file |
+| `LocalRecords#path` | Where a skill keeps what only this checkout holds: `<git common dir>/<directory>/<key><suffix>`. Each skill names its own directory, as `/do` does `do/`, so none's files sit under another's name |
+| `RecordLock.hold` | One `record` call at a time on one thing: an exclusive lock on a file among its `LocalRecords`, held while the block runs |
 | `Git#run`, `#output`, `#line_or_nil` | git through the runner, raising `GitError` on an exit status the caller doesn't allow |
 | `Porcelain.entries` | `git status --porcelain=v1 -z` as entries |
+| `Checkout` | The working directory's git checkout: origin's URL, the git directory its worktrees share, its top level, its remotes, the URLs a push to one goes to, and its changes |
+| `RepositoryLocator#through_origin`, `#on_logged_in_host` | The host and repository origin resolves to, for an argument that names none, and whether `gh` is logged in to a host; else the `no_origin` ask or `host_not_logged_in` stop, in the skill's words |
+| `PushRemote#assess` | Whether every URL a remote pushes to is this repository or, with `forks: :writable`, a fork of it the user can write to; `forks: :none` accepts the exact repository alone |
+| `BranchFacts#collect` | The git facts about a branch here and on the push URLs: each tip, its configuration, and the commits the push remote lacks (`RemoteTips` finds which of its tips are here to measure against) |
+| `BranchAssessment` | What those facts let a run do: start the branch, resume it here or from the push remote, ask first in the skill's words, or stop |
+| `BranchPullRequests` | The `PullRequest`s open on the branch from where the push remote pushes, each with its author's trust |
 | `ScriptsCheckout#examine` | Whether the checkout a skill's scripts run from may hold unreviewed scripts, and the `scripts_unreviewed` ask, in the skill's words, whose yes `--accept-scripts <digest>` names that state |
+| `GateFile.read`, `.write`, `#findings`, `#open_ids` | The local record of the security gate's findings, each `G<k>` with its `GateState` and the owner's answer |
+| `GateEdits.add`, `.answer`, `.mark` | A `GateFile`'s text with one change made, once it reads back as asked |
+| `FindingFile.read` | The finding `gate add` files: a `WrittenFile` that isn't empty |
 | `Markdown.lines_with_fences` | Markdown's lines, each paired with whether a fenced code block holds it, so a heading quoted in one is never taken for a real one |
 | `FocusSections.extract` | A Markdown document's `## Security focus` sections, each to the next heading of level one or two, as GitHub renders it |
 | `GitTree#entries`, `TreeEntry` | A git tree at a branch or commit through GitHub's trees API, each level of it when recursive, as entries with their path, mode and object id; `nil` when GitHub cuts the listing off |

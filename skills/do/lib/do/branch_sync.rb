@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-require_relative 'checkout'
 require_relative 'open_pull_requests'
 require_relative 'pull_request_sync'
-require_relative 'push_remote'
 require_relative 'reasons'
 
 module Do
   # `record closes --branch`'s way to the pull request whose closing lines
   # it brings into line: the push remote resolved as `preflight check`
-  # resolves it (PushRemote), the pull requests open on the branch with
+  # resolves it (SkillSupport::PushRemote), the pull requests open on the branch with
   # their heads on it (OpenPullRequests), then PullRequestSync on the one
   # open. A push remote check would stop on, an untrusted author's pull
   # request, more than one, or one into another base stops the call first.
@@ -39,8 +37,10 @@ module Do
 
     def push_remote(issue)
       github = issue.github
-      PushRemote.new(checkout: Checkout.new(@runner), github: github, host: github.host, repository: issue.repository)
-                .assess(@options.push_remote)
+      checkout = SkillSupport::Checkout.new(@runner)
+      SkillSupport::PushRemote.new(checkout: checkout, github: github, host: github.host,
+                                   repository: issue.repository, forks: :writable)
+                              .assess(@options.push_remote)
     end
 
     # As check gives it, with the URLs, the forks and gh's answer only in

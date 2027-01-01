@@ -5,14 +5,7 @@
 # Do::ScriptsCheckout.
 RSpec.describe SkillSupport::ScriptsCheckout do
   let(:top) { sandbox.path('scripts') }
-  # Words the ask as a skill's Reasons does.
-  let(:reasons) do
-    Module.new do
-      def self.ask(reason, **details)
-        { reason: reason, message: "#{reason}, in the skill's words", **details }
-      end
-    end
-  end
+  let(:reasons) { SkillSupport::Testing::ExampleReasons }
 
   def git(*arguments)
     output, status = Open3.capture2e('git', '-C', top, *arguments)

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'checklist'
-require_relative 'gate_state'
 require_relative 'visibility'
 
 module Do
@@ -109,7 +108,7 @@ module Do
 
     def read(line, index)
       if (gate = GATE_LINE.match(line))
-        @gates << Gate.new(id: gate[:id], state: GateState.parse(gate[:state]), line: index)
+        @gates << Gate.new(id: gate[:id], state: SkillSupport::GateState.parse(gate[:state]), line: index)
       elsif line.rstrip == ADOPTED_CRITERIA
         @adopted_criteria = true
       end

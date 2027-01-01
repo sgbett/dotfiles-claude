@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'forwardable'
+require_relative 'gate_status'
 require_relative 'issue_view'
 require_relative 'reasons'
 require_relative 'reference_files'
@@ -18,12 +19,12 @@ module Do
 
     attr_reader :gate, :issue_boxes
 
-    # +view+ is the issue's IssueView, +gate_file+ its GateFile, and
-    # +issue_boxes+ its body's Checklist::Reading, nil when its acceptance
+    # +view+ is the issue's IssueView, +gate_file+ its SkillSupport::GateFile,
+    # and +issue_boxes+ its body's Checklist::Reading, nil when its acceptance
     # criteria live in the ledger instead.
     def initialize(view, gate_file, issue_boxes:)
       @view = view
-      @gate = gate_file.status(ledger ? ledger.gates : [])
+      @gate = GateStatus.new(gate_file, ledger ? ledger.gates : [])
       @issue_boxes = issue_boxes
     end
 

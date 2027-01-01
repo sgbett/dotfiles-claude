@@ -7,6 +7,8 @@ module Do
     # Builds the records preflight's pure modules work on. This repository
     # is example-owner/example-repo unless a spec says otherwise.
     module Records
+      include SkillSupport::Testing::Authors
+
       HOME = 'example-owner/example-repo'
 
       def home
@@ -16,10 +18,6 @@ module Do
       def repository(name_with_owner, visibility: 'PUBLIC')
         Do::Repository.new(name_with_owner: name_with_owner, owner: name_with_owner.split('/').first,
                            visibility: visibility)
-      end
-
-      def author(login = 'example-author', association: 'NONE', viewer: false)
-        Do::Author.new(login: login, association: association, viewer_did_author: viewer)
       end
 
       # Edited by its author alone unless +edits+ says otherwise.

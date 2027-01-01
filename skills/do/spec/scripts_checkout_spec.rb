@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
 require_relative '../lib/do/scripts_checkout'
-require_relative 'support/git_repositories'
 
 RSpec.describe Do::ScriptsCheckout do
-  include Do::Testing::GitRepositories
+  include SkillSupport::Testing::GitRepositories
 
   let(:top) { sandbox.path('scripts') }
   let(:skill_directory) { File.join(top, 'skills', 'do') }

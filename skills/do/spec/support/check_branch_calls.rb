@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative '../../lib/do/git'
 require_relative 'check_responses'
 
 module Do
@@ -14,7 +13,7 @@ module Do
       BRANCH_DEFAULTS = { branch: BRANCH, urls: [ORIGIN_URL], remote_tip: nil, remote_tips: nil, local_tip: nil,
                           other_branches: { 'refs/heads/master' => BASE_SHA }, other_tips_here: true, config: {},
                           base_here: true, lacking: [] }.freeze
-      REMOTE_READ = ['git', *Do::Git::NO_HOOKS_OR_FSMONITOR].freeze
+      REMOTE_READ = ['git', *SkillSupport::Git::NO_HOOKS_OR_FSMONITOR].freeze
 
       # Tips are nil for no such branch: each push URL in +urls+ answers
       # +remote_tip+, or its own of +remote_tips+, beside +other_branches+,

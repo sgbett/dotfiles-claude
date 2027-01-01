@@ -1,16 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'branch_assessment'
-require_relative 'branch_facts'
-require_relative 'branch_pull_requests'
 require_relative 'check_arguments'
 require_relative 'check_query'
 require_relative 'check_report'
-require_relative 'checkout'
 require_relative 'ci_signal'
 require_relative 'copilot_signal'
 require_relative 'issue_locator'
-require_relative 'push_remote'
 require_relative 'reasons'
 require_relative 'records'
 require_relative 'scripts_checkout'
@@ -31,7 +26,7 @@ module Do
       @arguments = arguments
       @runner = runner
       @skill_directory = skill_directory
-      @checkout = Checkout.new(runner)
+      @checkout = SkillSupport::Checkout.new(runner)
     end
 
     def call
@@ -73,8 +68,9 @@ module Do
     end
 
     def push_remote_stop
-      @remote = PushRemote.new(checkout: @checkout, github: @github, host: @host, repository: @issue.repository)
-                          .assess(@options.push_remote)
+      @remote = SkillSupport::PushRemote.new(checkout: @checkout, github: @github, host: @host,
+                                             repository: @issue.repository, forks: :writable)
+                                        .assess(@options.push_remote)
       @report.remote = @remote
       stop(@remote.stop_reason) if @remote.stop_reason
     end
@@ -86,16 +82,18 @@ module Do
     end
 
     def branch_stop
-      facts = BranchFacts.new(@runner, urls: @remote.checked_urls, base_commit: @base_commit).collect(@options.branch)
-      @branch = BranchAssessment.new(facts, branch: @options.branch, remote: @options.push_remote,
-                                            accepted_tip: @options.accept_local_branch)
+      facts = SkillSupport::BranchFacts.new(@runner, urls: @remote.checked_urls, base_commit: @base_commit)
+                                       .collect(@options.branch)
+      @branch = SkillSupport::BranchAssessment.new(facts, branch: @options.branch, remote: @options.push_remote,
+                                                          reasons: Reasons,
+                                                          accepted_tip: @options.accept_local_branch)
       @report.branch = @branch
       stop(@branch.stop_reason) if @branch.stop_reason
     end
 
     def pull_request_stop
-      pull_requests = BranchPullRequests.new(@query.pull_requests(@issue.repository, @options.branch),
-                                             push_repositories: @remote.repositories, trust: trust)
+      pull_requests = SkillSupport::BranchPullRequests.new(@query.pull_requests(@issue.repository, @options.branch),
+                                                           push_repositories: @remote.repositories, trust: trust)
       @report.pull_requests = pull_requests
       stop(Reasons::UNTRUSTED_PULL_REQUEST) if pull_requests.untrusted?
     end
