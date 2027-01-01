@@ -81,10 +81,9 @@ module Do
                                          stdout: as_json(response))
       end
 
-      # +nodes+ are pull request nodes, which pull_request_node builds, or
-      # +response+ a whole answer.
-      def expect_pull_requests_step(nodes: nil, response: nil, branch: BRANCH, repository: HERE)
-        response ||= nodes ? pull_requests_response(nodes) : fixture('graphql/pull-requests-24.json')
+      # +nodes+ are pull request nodes, which pull_request_node builds.
+      def expect_pull_requests_step(nodes: nil, branch: BRANCH, repository: HERE)
+        response = nodes ? pull_requests_response(nodes) : fixture('graphql/pull-requests-24.json')
         variables = Do::CheckQuery.pull_request_variables(repository, branch)
         fake_runner.expect_call(GRAPHQL, stdin: graphql_request(Do::CheckQuery::PULL_REQUESTS_QUERY, variables),
                                          stdout: as_json(response))

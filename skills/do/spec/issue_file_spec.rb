@@ -13,6 +13,10 @@ RSpec.describe Do::IssueFile do
       .to eq(["#{directory}/#{node_id}-gate.md", "#{directory}/#{node_id}.lock"])
   end
 
+  it 'takes a legacy node id' do
+    expect(File.basename(described_class::GATE.path(common_directory, 'MDU6SXNzdWUx=='))).to eq('MDU6SXNzdWUx==-gate.md')
+  end
+
   it 'refuses a node id that could leave that directory' do
     ['../../config', '..', 'I_kw/../../x', "I_kw\n", '-I_kw', ''].each do |unsafe|
       expect { described_class::GATE.path(common_directory, unsafe) }

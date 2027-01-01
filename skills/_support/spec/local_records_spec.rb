@@ -15,9 +15,10 @@ RSpec.describe SkillSupport::LocalRecords do
                .map { |name| File.join(File.realpath(common_directory), 'example-skill', name) })
   end
 
-  it 'refuses a key that leads out of that directory' do
-    ['../config', 'deeper/key', '..'].each do |key|
-      expect { path('', key: key) }.to raise_error(SkillSupport::UnsafePrivatePath, /is outside/), key
+  it 'refuses a key that could lead out of that directory, or that names nothing' do
+    ['../config', 'deeper/key', 'deeper/../key', '..', "key\n", '', nil].each do |key|
+      expect { path('', key: key) }
+        .to raise_error(SkillSupport::UnsafePrivatePath, "#{key.inspect} can't name a file"), key.inspect
     end
   end
 end
