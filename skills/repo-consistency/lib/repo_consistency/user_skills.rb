@@ -12,8 +12,8 @@ module RepoConsistency
   module UserSkills
     SKILLS = %w[
       architecture-review architecture-status concerns copilot-check create-adr do list-members
-      new-project-rails pragmatic-guard read-email repo-consistency repo-security-clean repo-security-purge
-      repo-security-scan setup-architect specialist-review zendesk
+      new-project-rails pragmatic-guard repo-consistency repo-security-clean repo-security-purge repo-security-scan
+      setup-architect specialist-review zendesk
     ].freeze
     COMMANDS = %w[config-cleaner deslop dotfiles-setup project:create transcript].freeze
     NAMES = (SKILLS + COMMANDS).freeze
